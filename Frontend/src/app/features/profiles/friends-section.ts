@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { actionState } from '../../core/actions/action-state';
 import { FriendRequestResult, OwnProfile as OwnProfileDto } from '../../core/api/models';
-import { MonogramTonePipe } from '../../pixel/profiles/monogram-tone.pipe';
+import { MonogramTonePipe } from '../../pixel/profiles/monogram-tone';
 import { ProfilePicker } from './profile-picker';
 import { addFriendProblem } from './profile-rules';
 

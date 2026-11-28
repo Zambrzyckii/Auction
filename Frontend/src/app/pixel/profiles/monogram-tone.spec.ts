@@ -1,4 +1,4 @@
-import { MONOGRAM_TONES, MonogramTonePipe } from './monogram-tone.pipe';
+import { MONOGRAM_TONES, MonogramTonePipe } from './monogram-tone';
 
 describe('MonogramTonePipe', () => {
   const pipe = new MonogramTonePipe();
