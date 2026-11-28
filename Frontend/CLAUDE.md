@@ -373,13 +373,13 @@ rules bind every change it makes.
     `price-bump.ts:4`) and sets `data-lead` to `me` or `other`. Unless motion is reduced
     (`price-bump.ts:86`) it also sets `data-bump` to `a` or `b`, alternating, for `POP_MS` (750),
     and adds eight sparks. The two values select the identical keyframes `auction-pop-a` and
-    `auction-pop-b` on `td.current-price` (`_auction.scss:431-437` and `:478-512`), so a second
-    bump changes the animation name and restarts it. `data-lead` lives for the full 2000 ms of the tag and not
-    only for the pop, because the tag colour reads `--bump-accent` from the host
+    `auction-pop-b` on `td.current-price` (`_auction.scss:418-424` and `:448-482`), so a second
+    bump changes the animation name and restarts it. `data-lead` lives for the full 2000 ms of the
+    tag and not only for the pop, because the tag colour reads `--bump-accent` from the host
     (`_auction.scss:279-284`). `app-extension-tag` sits after the countdown and shows `+N s`
     (`extensionText`, `extension-tag.ts:4`) for the same `TAG_MS` when `endsOn` grows. Both tags and
     the stamps keep their text in `data-text` and draw it with `::before` and
-    `content: attr(data-text)` (`_auction.scss:336-338`, `_hall.scss:127-129`), so no cell gets a
+    `content: attr(data-text)` (`_auction.scss:323-325`, `_hall.scss:127-129`), so no cell gets a
     text node and the old cell text stays the same.
   - `app-countdown` gets `data-left` from `leftBand` (`countdown.ts:4`), `red` under 10 s, `amber`
     under 60 s and no attribute otherwise. The bands colour it on the detail page
@@ -390,21 +390,24 @@ rules bind every change it makes.
     SALE for a Closed one without, WITHDRAWN for a Cancelled one, three dots for a Pending one and
     nothing for an Active one. The stamp gets `.in`, the slam animation, only when the status
     changes from open to ended while the component lives (`slamsFor`, `end-stamp.ts:67`), so a page
-    that loads on an ended auction shows the stamp already placed. The stamp box is 64 px by default, which is
-    what the `row` tiles of my auctions get with a 10 px stamp font (`_hall.scss:100-110` and
-    `:143-148`), 96 px next to a `lot` tile (`_hall.scss:112`) and 192 px on the detail page
-    (`_auction.scss:532`). The 192 px selector keeps `app-auction-detail` in front because a
-    plainer one loses to the 96 px rule, so do not simplify it.
+    that loads on an ended auction shows the stamp already placed. The stamp box is 64 px by default,
+    and the `row` tiles of my auctions use it with a 10 px stamp font (`_hall.scss:100-110` and
+    `:143-148`). Next to a `lot` tile the box is 96 px (`_hall.scss:112`), and on the detail page it
+    is 192 px (`_auction.scss:502`). The piece of the 192 px selector that matters is
+    `app-item-tile.lot ~`. A plain `app-auction-detail td.lot app-end-stamp` has specificity (0,1,3)
+    and loses to the 96 px rule `td.lot app-item-tile.lot ~ app-end-stamp` (0,2,3), while the 192 px
+    selector reaches (0,2,4). Do not simplify it back.
   - `_auction.scss` also holds the lot card and bid bar skin (`_auction.scss:81-275`), the YOU chip
-    on `span.you` (`_auction.scss:390`) and the grey `p.error.hint` (`_auction.scss:401-408`). The
+    on `span.you` (`_auction.scss:377`) and the grey `p.error.hint` (`_auction.scss:388-395`). The
     hint follows `!bidAmount()`, so an emptied field, where `valueAsNumber` is NaN, shows the grey
     hint like the initial 0. `_hall.scss` holds the status chips on `span.status[data-status]`, the
     end stamp, the list countdown bands and the Legendary edge on
     `app-item-tile[data-rarity='Legendary']` in the list and my auctions (`_hall.scss:226`).
 - The skin sets the page density in `_base.scss` and `_panels.scss`. `main` has no max width, a
   `4u` top padding, each routed page is a grid with a `4u` gap between its blocks, and panels have a
-  `4u` padding and a `3u` gap. `_base.scss` sets `max-width: none` on `main` because `src/styles.scss:18` still caps `main`
-  at 56rem outside the skin, so deleting the declaration narrows every inner page to 896 px.
+  `4u` padding and a `3u` gap. `_base.scss` sets `max-width: none` on `main` because
+  `src/styles.scss:18` still caps `main` at 56rem outside the skin, so deleting the declaration
+  narrows every inner page to 896 px.
   `_wallet.scss` turns the three wallet rows into counters with the icons from
   `public/pixel/wallet/`. `_alive.scss` holds the neon titles, the entrance of shelf cards, table
   rows and wallet rows, the hover lift, the stamped notices and the tile hop. The tile shine lives
@@ -412,11 +415,12 @@ rules bind every change it makes.
   held end frame with `opacity: 1` would beat the dimming of unfit cards while picking, as
   animation values outrank normal declarations. A shelf card drops once. `appDropOnce` marks it
   `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`, because a sort
-  press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and transition in `_alive.scss`,
-  `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_auction.scss`, `_hall.scss` and
-  `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
-  goes. The button and games link transition in `_controls.scss` sits outside it, and a
-  `prefers-reduced-motion: reduce` block there switches it off.
+  press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and
+  transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_auction.scss`,
+  `_hall.scss` and `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so the
+  hover lift itself stays and only its transition goes. The button and games link transition in
+  `_controls.scss` sits outside it, and a `prefers-reduced-motion: reduce` block there switches it
+  off.
 - The budgets in `angular.json` stay as they are unless the owner decides otherwise.
 
 ## Session

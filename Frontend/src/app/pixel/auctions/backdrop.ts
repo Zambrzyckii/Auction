@@ -115,7 +115,10 @@ export class AuctionBackdrop {
     afterNextRender(() => this.rendered.set(true));
     effect(() => {
       const disagrees = this.disagrees();
-      untracked(() => (disagrees ? this.hold() : this.settle()));
+      untracked(() => {
+        if (disagrees) this.hold();
+        else this.settle();
+      });
     });
     effect(() => {
       const feed = this.feed();

@@ -461,7 +461,10 @@ describe('BackdropEngine', () => {
       resized();
       expect(lastEnv().beat?.kind).toBe('surge');
       expect(lastEnv().beat?.k).toBeCloseTo(0.5, 6);
-      clock = 3000;
+      clock = 2880;
+      resized();
+      expect(lastEnv().beat?.kind).toBe('surge');
+      clock = 2920;
       resized();
       expect(lastEnv().beat).toBeNull();
     });

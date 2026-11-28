@@ -317,20 +317,7 @@
     color: var(--m-ink);
     background: var(--bump-accent);
     vertical-align: middle;
-    clip-path: polygon(
-      0 var(--u),
-      var(--u) var(--u),
-      var(--u) 0,
-      calc(100% - var(--u)) 0,
-      calc(100% - var(--u)) var(--u),
-      100% var(--u),
-      100% calc(100% - var(--u)),
-      calc(100% - var(--u)) calc(100% - var(--u)),
-      calc(100% - var(--u)) 100%,
-      var(--u) 100%,
-      var(--u) calc(100% - var(--u)),
-      0 calc(100% - var(--u))
-    );
+    @include tools.cut-corners;
   }
 
   :is(app-price-bump, app-extension-tag) > .tag::before {
@@ -438,23 +425,6 @@
 
     app-price-bump > .spark {
       animation: auction-spark 0.7s ease-out both;
-    }
-
-    @keyframes auction-beat {
-      0% {
-        transform: scale(1.1);
-        opacity: 1;
-      }
-
-      45% {
-        transform: none;
-        opacity: 0.72;
-      }
-
-      100% {
-        transform: none;
-        opacity: 1;
-      }
     }
 
     @keyframes auction-tag {

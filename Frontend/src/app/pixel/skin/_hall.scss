@@ -247,6 +247,23 @@
       animation: auction-edge 3.2s ease-in-out infinite;
     }
 
+    @keyframes auction-beat {
+      0% {
+        transform: scale(1.1);
+        opacity: 1;
+      }
+
+      45% {
+        transform: none;
+        opacity: 0.72;
+      }
+
+      100% {
+        transform: none;
+        opacity: 1;
+      }
+    }
+
     @keyframes auction-edge {
       0%,
       100% {
