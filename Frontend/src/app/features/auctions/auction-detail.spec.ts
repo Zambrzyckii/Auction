@@ -352,4 +352,62 @@ describe('AuctionDetail', () => {
       expect(backdropEl().getAttribute('data-mood')).toBe('lead');
     });
   });
+
+  describe('lot card and bid bar structure', () => {
+    function load(overrides: Partial<Auction>): void {
+      http.expectOne(URL).flush(auction(overrides));
+      flushBids([]);
+      fixture.detectChanges();
+    }
+
+    function lotTable(): HTMLTableElement {
+      return el().querySelector(':scope > table') as HTMLTableElement;
+    }
+
+    it('keeps the card rows in the order the grid placement assumes', () => {
+      load({});
+      const heads = Array.from(lotTable().querySelectorAll(':scope > tr > th')).map((th) =>
+        th.textContent?.trim(),
+      );
+      expect(heads).toEqual(['Item', 'Status', 'Current price', 'Ends in']);
+    });
+
+    it('keeps the tile, the name and the rarity chip in the item cell', () => {
+      load({});
+      const cell = lotTable().querySelector(':scope > tr:nth-child(1) > td.lot') as HTMLElement;
+      expect(cell.querySelector(':scope > span.lot-row > app-item-tile.lot')).not.toBeNull();
+      expect(cell.querySelector(':scope > span.rarity')).not.toBeNull();
+    });
+
+    it('keeps the price cell third and the countdown cell fourth', () => {
+      load({});
+      expect(
+        lotTable().querySelector(':scope > tr:nth-child(3) > td.current-price'),
+      ).not.toBeNull();
+      expect(
+        lotTable().querySelector(':scope > tr:nth-child(4) > td > app-countdown'),
+      ).not.toBeNull();
+    });
+
+    it('keeps the bid form as a label with its field, the block line and the button', () => {
+      load({});
+      const form = el().querySelector('form') as HTMLFormElement;
+      expect(Array.from(form.children).map((child) => child.tagName)).toEqual([
+        'LABEL',
+        'P',
+        'BUTTON',
+      ]);
+      expect(form.querySelector(':scope > label > input[type=number]')).not.toBeNull();
+      expect(form.querySelector(':scope > p.error')).not.toBeNull();
+      expect(form.querySelector(':scope > button[type=submit]')).not.toBeNull();
+    });
+
+    it('drops the block line when the bid is allowed', () => {
+      load({});
+      fixture.componentInstance.bidAmount.set(200);
+      fixture.detectChanges();
+      const form = el().querySelector('form') as HTMLFormElement;
+      expect(Array.from(form.children).map((child) => child.tagName)).toEqual(['LABEL', 'BUTTON']);
+    });
+  });
 });
