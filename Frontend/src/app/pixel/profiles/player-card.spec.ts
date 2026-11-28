@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type * as CardArtModule from './card-art';
 import { LVUP_MS, PlayerCard, REPRINT_MS, SLEEVE_OUT_MS, sheenOf } from './player-card';
+import type * as PlayerCardModule from './player-card';
 
 interface Inputs {
   readonly username: string;
@@ -404,5 +406,100 @@ describe('PlayerCard', () => {
       fixture.destroy();
       expect(vi.getTimerCount()).toBe(0);
     });
+  });
+});
+
+describe('PlayerCard on a guarded run', () => {
+  let Card: typeof PlayerCardModule.PlayerCard;
+  let fixture: ComponentFixture<PlayerCardModule.PlayerCard>;
+  let base: ReturnType<typeof vi.spyOn>;
+  let top: ReturnType<typeof vi.spyOn>;
+
+  const looseContext = () => {
+    const target: Record<string | symbol, unknown> = {};
+    return new Proxy(target, {
+      get: (t, prop) => (prop in t ? t[prop] : () => undefined),
+      set: (t, prop, value) => {
+        t[prop] = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+  };
+
+  beforeAll(() => {
+    vi.resetModules();
+  });
+
+  afterAll(() => {
+    vi.resetModules();
+  });
+
+  beforeEach(async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(looseContext() as never);
+    const art: typeof CardArtModule = await import('./card-art');
+    base = vi.spyOn(art, 'paintCardBase');
+    top = vi.spyOn(art, 'paintCardTop');
+    ({ PlayerCard: Card } = await import('./player-card'));
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  async function render(level: number | null): Promise<void> {
+    fixture = TestBed.createComponent(Card);
+    fixture.componentRef.setInput('username', DEFAULTS.username);
+    fixture.componentRef.setInput('level', level);
+    fixture.componentRef.setInput('memberSince', DEFAULTS.memberSince);
+    fixture.componentRef.setInput('userId', DEFAULTS.userId);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(base).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  function change(name: string, value: unknown): void {
+    fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+  }
+
+  it('paints the base and the top once after boot', async () => {
+    await render(9);
+    expect(base).toHaveBeenCalledTimes(1);
+    expect(top).toHaveBeenCalledTimes(1);
+  });
+
+  it('repaints neither when the inputs change but the face stays', async () => {
+    await render(9);
+    change('level', 5);
+    change('memberSince', '2026-03-20T12:00:00Z');
+    expect(base).toHaveBeenCalledTimes(1);
+    expect(top).toHaveBeenCalledTimes(1);
+  });
+
+  it('repaints only the base when the face changes inside a tier', async () => {
+    await render(9);
+    change('memberSince', '2025-01-02T12:00:00Z');
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(top).toHaveBeenCalledTimes(1);
+  });
+
+  it('repaints both when the level crosses a tier', async () => {
+    await render(9);
+    change('level', 10);
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(top).toHaveBeenCalledTimes(2);
   });
 });
