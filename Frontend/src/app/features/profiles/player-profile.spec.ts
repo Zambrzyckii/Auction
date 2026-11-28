@@ -119,6 +119,35 @@ describe('PlayerProfile', () => {
     expect(text).not.toContain('This profile is private');
   });
 
+  it('shows an open player card under the name of a public profile', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({}));
+    fixture.detectChanges();
+    const card = el().querySelector('h3 + app-player-card');
+    expect(card).not.toBeNull();
+    expect(card?.hasAttribute('data-sealed')).toBe(false);
+    expect(card?.querySelector('b')?.getAttribute('data-text')).toBe('4');
+  });
+
+  it('seals the player card of a private profile', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({ isPrivate: true, level: null, memberSince: null }));
+    fixture.detectChanges();
+    const card = el().querySelector('h3 + app-player-card');
+    expect(card?.hasAttribute('data-sealed')).toBe(true);
+    expect(card?.querySelector('b')?.getAttribute('data-text')).toBe('?');
+    expect(el().textContent).not.toContain('Level');
+  });
+
+  it('keeps the player card open for a private friend', () => {
+    flushMe({ friends: [{ userId: PLAYER_ID, username: 'alice' }] });
+    http.expectOne(PROFILE_URL).flush(profile({ isPrivate: true }));
+    fixture.detectChanges();
+    const card = el().querySelector('h3 + app-player-card');
+    expect(card).not.toBeNull();
+    expect(card?.hasAttribute('data-sealed')).toBe(false);
+  });
+
   it('says the player was not found on a 404', () => {
     flushMe({});
     http
@@ -126,6 +155,15 @@ describe('PlayerProfile', () => {
       .flush({ error: 'Profile not found' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
     expect(el().querySelector('.error')?.textContent).toContain('Player not found');
+  });
+
+  it('shows no player card on a 404', () => {
+    flushMe({});
+    http
+      .expectOne(PROFILE_URL)
+      .flush({ error: 'Profile not found' }, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    expect(el().querySelector('app-player-card')).toBeNull();
   });
 
   it('remembers the player and their friends in the directory', () => {

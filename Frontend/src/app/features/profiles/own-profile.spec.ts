@@ -74,6 +74,28 @@ describe('OwnProfile', () => {
     expect(text).toContain('Public');
   });
 
+  it('puts the player card right after the heading', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const card = el().querySelector('h2')?.nextElementSibling;
+    expect(card?.tagName).toBe('APP-PLAYER-CARD');
+    expect(card?.querySelector('.pc-name')?.getAttribute('data-text')).toBe('probe1');
+    expect(card?.querySelector('.pc-lv > b')?.getAttribute('data-text')).toBe('2');
+  });
+
+  it('seals the player card while the profile is private', () => {
+    http.expectOne(ME_URL).flush(ownProfile({ isPrivate: true }));
+    fixture.detectChanges();
+    expect(el().querySelector('app-player-card[data-sealed]')).not.toBeNull();
+  });
+
+  it('leaves the player card open while the profile is public', () => {
+    http.expectOne(ME_URL).flush(ownProfile({ isPrivate: false }));
+    fixture.detectChanges();
+    expect(el().querySelector('app-player-card')).not.toBeNull();
+    expect(el().querySelector('app-player-card[data-sealed]')).toBeNull();
+  });
+
   it('shows a provisioning note and retries after an early 404', () => {
     http
       .expectOne(ME_URL)
@@ -401,6 +423,13 @@ describe('OwnProfile', () => {
       fixture.detectChanges();
       expect(el().querySelector('.avatar-notice')?.textContent).toContain('Too many requests.');
       expect(el().querySelector('.notice')).toBeNull();
+    });
+
+    it('shows the avatar inside the card photo', () => {
+      http.expectOne(ME_URL).flush(ownProfile({ avatarUrl: AVATAR_PATH }));
+      fixture.detectChanges();
+      const img = el().querySelector('app-player-card .pc-photo app-profile-avatar img.avatar');
+      expect(img?.getAttribute('src')).toBe(AVATAR_PATH);
     });
 
     it('deletes the avatar and refreshes', () => {
