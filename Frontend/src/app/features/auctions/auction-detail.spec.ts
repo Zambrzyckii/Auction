@@ -437,4 +437,39 @@ describe('AuctionDetail', () => {
       expect(priceCell().textContent?.trim()).toBe('180');
     });
   });
+
+  describe('closing time', () => {
+    function load(endsOn: string): void {
+      http.expectOne(URL).flush(auction({ endsOn }));
+      flushBids([]);
+      fixture.detectChanges();
+    }
+
+    function endsCell(): HTMLElement {
+      return el().querySelector('table > tr:nth-child(4) > td') as HTMLElement;
+    }
+
+    it('holds the countdown and then the extension tag in the Ends in cell', () => {
+      load(new Date(Date.now() + 600_000).toISOString());
+      expect(Array.from(endsCell().children).map((child) => child.tagName)).toEqual([
+        'APP-COUNTDOWN',
+        'APP-EXTENSION-TAG',
+      ]);
+      expect(el().textContent).toMatch(/min.*s/);
+    });
+
+    it('colours the countdown amber under a minute', () => {
+      load(new Date(Date.now() + 45_000).toISOString());
+      expect(el().querySelector('app-countdown[data-left="amber"]')).not.toBeNull();
+    });
+
+    it('tags a poll that pushes the end out by 30 seconds', () => {
+      const first = Date.now() + 600_000;
+      load(new Date(first).toISOString());
+      expect(endsCell().querySelector('.tag')).toBeNull();
+      vi.advanceTimersByTime(2500);
+      load(new Date(first + 30_000).toISOString());
+      expect(endsCell().querySelector('app-extension-tag .tag[data-text="+30 s"]')).not.toBeNull();
+    });
+  });
 });

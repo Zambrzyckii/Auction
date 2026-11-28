@@ -36,7 +36,9 @@
       <th>Ends in</th>
       <td>
         @if (auction.status === 'Active') {
-          <app-countdown [endsOn]="auction.endsOn" [format]="timeLeft" />
+          <app-countdown [endsOn]="auction.endsOn" [format]="timeLeft" /><app-extension-tag
+            [endsOn]="auction.endsOn"
+          />
         } @else {
           —
         }

@@ -12,6 +12,7 @@ import { ProfileDirectory } from '../../core/profiles/profile-directory';
 import { AUCTION_SETTLE_MS } from '../../core/push/push-topics';
 import { idMatches, refreshOn } from '../../core/push/refresh-on';
 import { AuctionBackdrop } from '../../pixel/auctions/backdrop';
+import { ExtensionTag } from '../../pixel/auctions/extension-tag';
 import { PriceBump } from '../../pixel/auctions/price-bump';
 import { Countdown } from '../../pixel/items/countdown';
 import { ItemTile } from '../../pixel/items/item-tile';
@@ -22,7 +23,16 @@ const CONFIRM_WAIT_MS = 20_000;
 
 @Component({
   selector: 'app-auction-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, ItemTile, Countdown, AuctionBackdrop, PriceBump],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    ItemTile,
+    Countdown,
+    AuctionBackdrop,
+    PriceBump,
+    ExtensionTag,
+  ],
   templateUrl: './auction-detail.html',
 })
 export class AuctionDetail {
