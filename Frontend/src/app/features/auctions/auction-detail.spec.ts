@@ -410,4 +410,31 @@ describe('AuctionDetail', () => {
       expect(Array.from(form.children).map((child) => child.tagName)).toEqual(['LABEL', 'BUTTON']);
     });
   });
+
+  describe('price bump', () => {
+    function load(price: number, winner: string | null = null): void {
+      http.expectOne(URL).flush(auction({ currentPrice: price, currentWinningUserId: winner }));
+      flushBids([]);
+      fixture.detectChanges();
+    }
+
+    function priceCell(): HTMLElement {
+      return el().querySelector('td.current-price') as HTMLElement;
+    }
+
+    it('shows no tag on the first read', () => {
+      load(150);
+      expect(priceCell().querySelector('.tag')).toBeNull();
+    });
+
+    it('tags a changed price without adding text to the cell', () => {
+      load(150);
+      vi.advanceTimersByTime(2500);
+      load(180, 'cafebabe-0000-0000-0000-000000000000');
+      const tag = priceCell().querySelector('app-price-bump .tag[data-text="+30"]');
+      expect(tag).not.toBeNull();
+      expect(tag?.textContent).toBe('');
+      expect(priceCell().textContent?.trim()).toBe('180');
+    });
+  });
 });

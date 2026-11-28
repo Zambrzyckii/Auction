@@ -24,7 +24,13 @@
     </tr>
     <tr>
       <th>Current price</th>
-      <td class="current-price">{{ auction.currentPrice | number }}</td>
+      <td class="current-price">
+        {{ auction.currentPrice | number
+        }}<app-price-bump
+          [price]="auction.currentPrice"
+          [mine]="auction.currentWinningUserId === session.userId()"
+        />
+      </td>
     </tr>
     <tr>
       <th>Ends in</th>

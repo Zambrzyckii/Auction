@@ -273,4 +273,164 @@
       grid-row: 3;
     }
   }
+
+  app-price-bump {
+    display: contents;
+    --bump-accent: var(--m-taxi-hi);
+  }
+
+  app-price-bump[data-lead='me'] {
+    --bump-accent: var(--m-green);
+  }
+
+  app-auction-detail > table:has(td.lot) > tr:is(:nth-child(3), :nth-child(4)) > td {
+    position: relative;
+  }
+
+  app-auction-detail td.current-price {
+    position: relative;
+  }
+
+  app-price-bump > .tag {
+    display: inline-block;
+    margin-left: calc(var(--u) * 3);
+    padding: var(--u) calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-ink);
+    background: var(--bump-accent);
+    vertical-align: middle;
+    clip-path: polygon(
+      0 var(--u),
+      var(--u) var(--u),
+      var(--u) 0,
+      calc(100% - var(--u)) 0,
+      calc(100% - var(--u)) var(--u),
+      100% var(--u),
+      100% calc(100% - var(--u)),
+      calc(100% - var(--u)) calc(100% - var(--u)),
+      calc(100% - var(--u)) 100%,
+      var(--u) 100%,
+      var(--u) calc(100% - var(--u)),
+      0 calc(100% - var(--u))
+    );
+  }
+
+  app-price-bump > .tag::before {
+    content: attr(data-text);
+  }
+
+  app-auction-detail > table:has(td.lot) app-price-bump > .tag {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    translate: -50% 0;
+    margin: calc(var(--u) * 2) 0 0;
+    white-space: nowrap;
+  }
+
+  app-price-bump > .spark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--u) * 2);
+    height: calc(var(--u) * 2);
+    margin: calc(var(--u) * -1) 0 0 calc(var(--u) * -1);
+    background: var(--bump-accent);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  app-auction-detail td.current-price:has(> app-price-bump[data-bump]) {
+    transform-origin: center;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    app-price-bump > .tag {
+      animation: auction-tag 2s ease-out both;
+    }
+
+    app-auction-detail td.current-price:has(> app-price-bump[data-bump='a']) {
+      animation: auction-pop-a 0.45s ease-out;
+    }
+
+    app-auction-detail td.current-price:has(> app-price-bump[data-bump='b']) {
+      animation: auction-pop-b 0.45s ease-out;
+    }
+
+    app-price-bump > .spark {
+      animation: auction-spark 0.7s ease-out both;
+    }
+
+    @keyframes auction-tag {
+      0% {
+        opacity: 0;
+        transform: translateY(calc(var(--u) * 2));
+      }
+
+      12%,
+      80% {
+        opacity: 1;
+        transform: none;
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(calc(var(--u) * -2));
+      }
+    }
+
+    @keyframes auction-pop-a {
+      0% {
+        transform: scale(1);
+      }
+
+      35% {
+        transform: scale(1.22);
+      }
+
+      70% {
+        transform: scale(0.95);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    @keyframes auction-pop-b {
+      0% {
+        transform: scale(1);
+      }
+
+      35% {
+        transform: scale(1.22);
+      }
+
+      70% {
+        transform: scale(0.95);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    @keyframes auction-spark {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0);
+      }
+
+      45% {
+        opacity: 1;
+        transform: translate(var(--dx), var(--dy));
+      }
+
+      100% {
+        opacity: 0;
+        transform: translate(var(--dx), calc(var(--dy) + var(--u) * 8));
+      }
+    }
+  }
 }
