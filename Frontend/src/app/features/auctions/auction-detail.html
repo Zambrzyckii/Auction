@@ -60,7 +60,7 @@
         <input type="number" [value]="bidAmount()" (input)="setBidAmount($event)" />
       </label>
       @if (bidBlockReason(); as reason) {
-        <p class="error" [class.hint]="bidAmount() === 0">{{ reason }}</p>
+        <p class="error" [class.hint]="!bidAmount()">{{ reason }}</p>
       }
       <button type="submit" [disabled]="bidBlockReason() !== null || bidding.pending()">
         Place bid

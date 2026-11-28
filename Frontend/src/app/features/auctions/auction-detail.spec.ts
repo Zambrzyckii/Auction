@@ -500,6 +500,16 @@ describe('AuctionDetail', () => {
       expect(blockLine()?.classList.contains('hint')).toBe(true);
     });
 
+    it('keeps the block line soft when the field is emptied', () => {
+      load({});
+      const field = el().querySelector('form input[type=number]') as HTMLInputElement;
+      field.value = '';
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.bidAmount()).toBeNaN();
+      expect(blockLine()?.classList.contains('hint')).toBe(true);
+    });
+
     it('turns the block line back to an error once a too low amount is typed', () => {
       load({ currentPrice: 150 });
       fixture.componentInstance.bidAmount.set(100);
