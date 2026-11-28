@@ -112,11 +112,13 @@ rules bind every change it makes.
   specificity, for example `body main button` against the skin's `button`. The skin hooks only onto
   elements and classes the templates already have, so a new page gets the look without a template
   change and the three frame pages stay untouched. The exception is the item templates, the war
-  page, the three casino pages, the bank and transfers pages, the pawnshop page and the auction
-  detail and my auctions pages, which gained these hooks for the item tiles, the shelf, the war
-  scene, the casino scenes, the bank scene, the pawnshop scene and the auction extras, styled by
-  `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_casino.scss`,
-  `_bank.scss`, `_pawnshop.scss` and `_auction.scss`.
+  page, the three casino pages, the bank and transfers pages, the pawnshop page, the auction detail
+  and my auctions pages and the own and player profile pages with their friends and social links
+  sections, which gained these hooks for the item tiles, the shelf, the war scene, the casino
+  scenes, the bank scene, the pawnshop scene, the auction extras and the player card with its
+  binder, slips and stickers, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`,
+  `_workshop.scss`, `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`,
+  `_profiles.scss` and `_player-card.scss`.
   - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`, and no hook of its own for the
     auction extras. Its countdowns get `data-left` from `app-countdown` and its Legendary tiles an
     edge, both styled by `_hall.scss`.
@@ -213,6 +215,25 @@ rules bind every change it makes.
     `button.buy-premises`, `app-bot-section` and `app-stock-section` with `visibility: hidden` while
     the class is set, so the layout holds. Deliveries, sales and withdrawals are not staged, so
     nothing is hidden for them.
+  - `own-profile.html` has `<app-player-card>` at the top of the loaded profile with the inputs
+    `username`, `level`, `memberSince`, `userId` and `avatarUrl` and `[sealed]="profile.isPrivate"`
+    (`own-profile.html:3-12`). It projects `<app-profile-avatar>` into the card, so `img.avatar`
+    stays inside it, and `<app-profile-xp [level]="profile.level" />` follows the card
+    (`own-profile.html:13`). The table, the notice and the three sections keep their markup.
+  - `player-profile.html` has the same card block with `[sealed]="profile.level === null"` and no XP
+    bar (`player-profile.html:4-13`). Its friend `li` has `data-mono` (the first letter of the
+    username), `data-tone` from `friend.userId | monogramTone` and `data-long` when the username is
+    longer than 10 characters (`player-profile.html:61-63`). Its link `li` has `data-platform` set
+    to the platform name (`player-profile.html:77`).
+  - `friends-section.html` has the same three attributes on its friend `li`
+    (`friends-section.html:8-10`) and `<app-request-pager>` with `[count]` bound to
+    `incomingFriendRequests.length` right after `<h3>Friend requests</h3>`
+    (`friends-section.html:28`). The request `li` gets no hook. `_profiles.scss` tints a slip that
+    holds `button.accept` through `:has` (`_profiles.scss:412`).
+  - `social-links-section.html` has `data-platform` on its link `li`
+    (`social-links-section.html:8`). `_profiles.scss` maps each of the eight platform names to a
+    glyph PNG (`_profiles.scss:548-577`). None of these four hooks adds text to a page, and the old
+    `h3`, `ul`, `li` and button markup stays.
 - The skin holds no viewport media query (the `@font-face` reason above), sets no `animation` on form
   fields, because signal forms watch validity through their `ng-valid` and `ng-invalid` animations,
   and keeps `--u` at 3px at every width. A table wider than the page scrolls inside `main` or inside
@@ -403,6 +424,96 @@ rules bind every change it makes.
     hint like the initial 0. `_hall.scss` holds the status chips on `span.status[data-status]`, the
     end stamp, the list countdown bands and the Legendary edge on
     `app-item-tile[data-rarity='Legendary']` in the list and my auctions (`_hall.scss:226`).
+- `pixel/profiles/` holds the player card, `app-player-card`, on `/profile` and `/profiles/:id`, and
+  the small components `app-pixel-photo`, `app-xp-bar` and `app-request-pager`. `app-profile-xp`
+  lives in `features/profiles/profile-xp.ts`. The pure rules are `card-tier.ts`, `card-print.ts` and
+  `monogram-tone.ts` (the `monogramTone` pipe, `MONOGRAM_TONES` 8, `monogram-tone.ts:4`, a plain
+  name because the repo's pipes carry no `.pipe` suffix). `card-art.ts` is the canvas art, and the
+  components reach it only through `import type`. `cardArtDeps()` (`card-boot.ts:10`) is the
+  `StreetBootDeps` that the card, the photo and the pager each pass to `bootStreet`, and its
+  `loadScene` imports `./card-art` dynamically (`card-boot.ts:14`), so the art is its own lazy
+  chunk. `fontsReady` resolves at once (`card-boot.ts:13`). When `canRunScene` fails (no
+  `matchMedia`, no `IntersectionObserver` or no 2D context, `street-boot.ts:24-28`), nothing boots
+  and the page keeps its markup without the art.
+  - `readPalette` (`card-boot.ts:18`) reads the 17 `--m-*` tokens of `PALETTE_TOKENS`
+    (`card-art.ts:23-41`) once from the host after the boot. The tokens already live in
+    `pixel/street/_street-theme.scss`, none was added, and the ramp tones of the four tiers are
+    literals (`RAMP_TONES`, `card-art.ts:72`). The 18 fixed textures are PNGs in
+    `public/pixel/profiles/`. They are the bands `band-glint`, `band-holo` and `band-foil` (widths
+    `--bw` 84, 95 and 91 and `--half` 42, 47 and 45, `_player-card.scss:167-183`), `pocket`,
+    `pocket-small`, `ring`, `perf`, `plastic`, `peel`, `awning` and the eight `glyph-<platform>`
+    files, and the rules load them with `url('/pixel/profiles/...')`. The card faces, the pager and
+    the photo are runtime canvas.
+  - `tierOf` (`card-tier.ts:10-16`) gives `common` for a null level or one below 10, `rare` from 10,
+    `epic` from 30 and `legend` from 60. `TIER_WORD` prints COMMON, RARE, EPIC and LEGEND. Epic
+    sweeps a holo band and Legend a foil band (`sweepBandOf`), and Rare and Legend add the ring
+    glint (`hasRingGlint`). The face is a computed `CardFace` with `equal: sameFace`
+    (`player-card.ts:39-43` and `:77-86`) over the tier, `noPhoto`, the since text, the set code
+    `ST93` (`SET_CODE`, `card-print.ts:1`) and the number (`cardNumber`, `fnv1a(userId) % 300 + 1`
+    as `NNN/300`). The base canvas repaints only when one of those fields changes and the top canvas
+    only when the tier changes. The base prints NO PHOTO without an avatar (`card-art.ts:389`). A
+    name of 13 characters or more gets `data-long` on the card (`LONG_NAME_FROM`,
+    `card-print.ts:3`), and the binder's own `data-long` starts above 10.
+  - The moments follow `onLevel` (`player-card.ts:154`). The first level is a baseline, and a level
+    that is equal, lower or null on either side plays nothing, as does reduced motion. A rise sets
+    `data-lvup` to `a` or `b`, alternating (`flip`, `player-card.ts:45`), for `LVUP_MS` 1200
+    (`player-card.ts:22`). It plays `pc-pop` (0.5 s on the level digits) and `pc-sweep-once` (1.1 s
+    of the holo band). A rise that also changes the tier sets `data-reprint` for `REPRINT_MS` 1700
+    (`player-card.ts:23`) and plays `pc-reprint` (0.34 s), `pc-flash` (0.7 s) and `pc-stamp` (1.6 s,
+    the tier word). Sass emits the `a` and `b` rules and the keyframes `pc-pop-*`,
+    `pc-sweep-once-*`, `pc-reprint-*`, `pc-flash-*`, `pc-stamp-*`, `pg-buzz-*` and `pg-marks-*` from
+    one `@each $v in a, b` loop (`_player-card.scss:317`), so a second moment changes the animation
+    name and restarts it, as `app-price-bump` does. A pointer over `.pc-stage`
+    (`player-card.html:1`) sets `--sheen` through `sheenOf` (`player-card.ts:28-32`), the pointer x
+    clamped to 0 to 104 art pixels, and the sweeping bands of a Rare or higher card follow it
+    (`_player-card.scss:310-315`). The hover lift is one art pixel (`_player-card.scss:28-30`) and
+    there is no tilt, so a Common card only lifts. `app-request-pager` lights its screen and LED and
+    sets `data-buzz` to `a` or `b` for `BUZZ_MS` 820 (`request-pager.ts:18`) when `count` grows, and
+    plays `pg-buzz` and `pg-marks` for 0.8 s. The first count is a baseline, and under reduced
+    motion the pager lights but nothing buzzes. Every timer is cleared on destroy.
+  - `[sealed]` goes through `onSealed` (`player-card.ts:169`). The first value sets `shown` with no
+    animation, and the host has `data-sealed` while `shown()` is true, which shows `.pc-sleeve` with
+    the Private sticker (`_player-card.scss:273-275`). A later change slides the sleeve in for 0.4 s
+    (`.pc-sleeve.in`) or out for 0.4 s (`.pc-sleeve.out`) and clears `shown` after `SLEEVE_OUT_MS`
+    420 (`player-card.ts:24`), or at once under reduced motion. The own page seals with `isPrivate`
+    and the player page with `level === null`, which prints `?` as the level (`levelText`,
+    `card-print.ts:25`).
+  - `app-pixel-photo` is one 40 by 40 canvas laid over the projected `img.avatar`
+    (`.pc-photo > app-pixel-photo`, `_player-card.scss:70-81`). `follow` (`pixel-photo.ts:57`) runs
+    when the avatar URL changes. It clears the canvas at once (`cv.width = cv.width`,
+    `pixel-photo.ts:61`), so the sharp image shows while the new one decodes (`pixel-photo.ts:69`),
+    and it drops a decode whose URL is no longer the requested one (`pixel-photo.ts:73`).
+    `pixelPhoto` (`card-art.ts:446`) draws the centred square with smoothing.
+  - `.pc-name`, `.pc-lv b`, `.pc-stamp` and `.pc-sticker` keep their words in `data-text` and draw
+    them with `::before` and `content: attr(data-text)` (`_player-card.scss:125-129`), so the card
+    adds no text node to a page. `aria-hidden="true"` sits on the two card canvases, `.pc-name`,
+    `.pc-lv`, `.pc-stamp` and `.pc-sleeve` (`player-card.html:11`, `:16`, `:19`, `:23`, `:41` and
+    `:43`) and on the hosts of `app-pixel-photo` (`pixel-photo.ts:20`) and `app-request-pager`
+    (`request-pager.ts:33`). The card host stays visible, so the projected `img.avatar` with the alt
+    "Avatar" is the accessible photo.
+  - `app-profile-xp` reads `HudData.wallet` (`profile-xp.ts:18`), the signal the nav strip reads
+    too, and renders nothing while it is null. Otherwise `playerXp(level, lifetimeTurnover)`
+    (`hub-rules.ts:26`) gives `share` and `nextAt`, and `app-xp-bar` gets `share`, `turnover` and
+    `nextAt` (`profile-xp.ts:21-24`). The bar fills `round(share * XP_SEGMENTS)` segments, with
+    `XP_SEGMENTS` 23 (`xp-bar.ts:3`), and prints `turnover / nextAt` through `xpLabel`. It follows
+    the 5 s poll of `HudData`. `own-profile.spec.ts` provides a stub `HudData` with a null wallet
+    signal (`own-profile.spec.ts:46` and `:54`), the one change to an old spec's setup, so the spec
+    makes no wallet request.
+  - `_profiles.scss` makes `main:has(> app-own-profile, > app-player-profile)`,
+    `app-friends-section`, `app-social-links-section` and `app-player-profile` containers
+    (`_profiles.scss:24-28`). The own page grid answers at 760 and 1240 px (`:40`, `:117`), the
+    player page at 760 px (`:215`) and the forms at 620 px (`:582`). The binder sizes its pockets
+    with `round()`, and `@supports not (width: round(down, 1px, 1px))` hides the pocket tiles where
+    it is missing (`_profiles.scss:386-390`). The ring and the flash keep a prefixed `-webkit-mask`
+    next to the standard `mask` (`_player-card.scss:147-148` and `:189-190`). Two selectors are
+    strong on purpose. The card back resets `tr:hover > *` inside its `table` block
+    (`_profiles.scss:130` and `:178`), whose selector starts with
+    `:is(app-own-profile, app-player-profile):has(> app-player-card)`, because the plain
+    `tr:hover > *` of `_tables.scss:47` would turn the cream back dark. The booth is
+    `app-own-profile > app-avatar-section` (`_profiles.scss:452`), because the bare
+    `app-avatar-section` ties with the panel rule at `_profiles.scss:6-9`. The player table rule in
+    the 760 query (`:215`) ties with the card back block (`:130`), so it must stay after it, and
+    `_skin.scss:10-11` loads `_profiles.scss` before `_player-card.scss`.
 - The skin sets the page density in `_base.scss` and `_panels.scss`. `main` has no max width, a
   `4u` top padding, each routed page is a grid with a `4u` gap between its blocks, and panels have a
   `4u` padding and a `3u` gap. `_base.scss` sets `max-width: none` on `main` because
@@ -417,10 +528,10 @@ rules bind every change it makes.
   `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`, because a sort
   press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and
   transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_auction.scss`,
-  `_hall.scss` and `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so the
-  hover lift itself stays and only its transition goes. The button and games link transition in
-  `_controls.scss` sits outside it, and a `prefers-reduced-motion: reduce` block there switches it
-  off.
+  `_hall.scss`, `_player-card.scss` and `item-tile.scss` sits inside
+  `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
+  goes. The button and games link transition in `_controls.scss` sits outside it, and a
+  `prefers-reduced-motion: reduce` block there switches it off.
 - The budgets in `angular.json` stay as they are unless the owner decides otherwise.
 
 ## Session
