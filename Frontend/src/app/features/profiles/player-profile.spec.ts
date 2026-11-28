@@ -99,6 +99,17 @@ describe('PlayerProfile', () => {
     expect(text).toContain('https://github.com/alice');
   });
 
+  it('marks each link with its platform for the sticker glyph', () => {
+    flushMe({});
+    http
+      .expectOne(PROFILE_URL)
+      .flush(profile({ socialLinks: [{ platform: 'GitHub', url: 'https://github.com/alice' }] }));
+    fixture.detectChanges();
+    expect(el().querySelector('ul.social-links > li')?.getAttribute('data-platform')).toBe(
+      'GitHub',
+    );
+  });
+
   it('shows only the username and a note for a private profile', () => {
     flushMe({});
     http.expectOne(PROFILE_URL).flush(profile({ isPrivate: true, level: null, memberSince: null }));

@@ -317,6 +317,14 @@ describe('OwnProfile', () => {
       expect(el().textContent).toContain(GITHUB_LINK.url);
     });
 
+    it('marks each link with its platform for the sticker glyph', () => {
+      http.expectOne(ME_URL).flush(ownProfile({ socialLinks: [GITHUB_LINK] }));
+      fixture.detectChanges();
+      const item = el().querySelector('ul.social-links > li');
+      expect(item?.getAttribute('data-platform')).toBe('GitHub');
+      expect(item?.textContent).toContain(GITHUB_LINK.url);
+    });
+
     it('blocks a duplicate platform with a reason', () => {
       http.expectOne(ME_URL).flush(ownProfile({ socialLinks: [GITHUB_LINK] }));
       fixture.detectChanges();

@@ -448,4 +448,158 @@
       display: block;
     }
   }
+
+  app-own-profile > app-avatar-section {
+    position: relative;
+    padding-top: calc(var(--u) * 13);
+    align-self: start;
+    grid-template-columns: max-content max-content;
+    justify-content: start;
+    align-items: center;
+    background:
+      linear-gradient(var(--m-red-lo) 0 0) 0 calc(var(--u) * 8) / 100% var(--u) no-repeat,
+      var(--m-panel);
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: calc(var(--u) * 8);
+      background: url('/pixel/profiles/awning.png') 0 0 / calc(var(--u) * 12) calc(var(--u) * 8)
+        repeat-x;
+      image-rendering: pixelated;
+    }
+
+    > :is(h3, input, p) {
+      grid-column: 1 / -1;
+    }
+
+    input[type='file']::file-selector-button {
+      color: var(--m-paper);
+      background: var(--m-red);
+      box-shadow:
+        inset 0 var(--u) 0 var(--m-red-hi),
+        inset 0 calc(var(--u) * -2) 0 var(--m-red-lo);
+    }
+  }
+
+  ul.social-links {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 84)), 1fr));
+    gap: calc(var(--u) * 5);
+    padding: var(--u);
+    filter: drop-shadow(var(--u) 0 0 var(--m-ink)) drop-shadow(calc(var(--u) * -1) 0 0 var(--m-ink))
+      drop-shadow(0 var(--u) 0 var(--m-ink)) drop-shadow(0 calc(var(--u) * -1) 0 var(--m-ink))
+      drop-shadow(0 calc(var(--u) * 2) 0 rgba(13, 11, 18, 0.6));
+
+    > li {
+      position: relative;
+      display: grid;
+      grid-template-columns: calc(var(--u) * 15) minmax(0, 1fr);
+      align-items: start;
+      align-content: start;
+      gap: calc(var(--u) * 2) calc(var(--u) * 3);
+      padding: calc(var(--u) * 3);
+      color: var(--m-ink);
+      background: var(--m-paper);
+      border: calc(var(--u) * 2) solid #fffaf0;
+      box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-paper2);
+      overflow-wrap: anywhere;
+      min-width: 0;
+      text-transform: none;
+      clip-path: polygon(
+        calc(var(--u) * 2) 0,
+        calc(100% - var(--u) * 2) 0,
+        calc(100% - var(--u) * 2) var(--u),
+        calc(100% - var(--u)) var(--u),
+        calc(100% - var(--u)) calc(var(--u) * 2),
+        100% calc(var(--u) * 2),
+        100% calc(100% - var(--u) * 2),
+        calc(100% - var(--u)) calc(100% - var(--u) * 2),
+        calc(100% - var(--u)) calc(100% - var(--u)),
+        calc(100% - var(--u) * 2) calc(100% - var(--u)),
+        calc(100% - var(--u) * 2) 100%,
+        calc(var(--u) * 2) 100%,
+        calc(var(--u) * 2) calc(100% - var(--u)),
+        var(--u) calc(100% - var(--u)),
+        var(--u) calc(100% - var(--u) * 2),
+        0 calc(100% - var(--u) * 2),
+        0 calc(var(--u) * 2),
+        var(--u) calc(var(--u) * 2),
+        var(--u) var(--u),
+        calc(var(--u) * 2) var(--u)
+      );
+
+      &::before {
+        content: '';
+        width: calc(var(--u) * 15);
+        height: calc(var(--u) * 15);
+        grid-row: span 2;
+        background: var(--g) 0 0 / 100% 100%;
+        image-rendering: pixelated;
+      }
+
+      > button {
+        grid-column: 2;
+        justify-self: start;
+      }
+
+      &[data-platform='Twitch'] {
+        --g: url('/pixel/profiles/glyph-twitch.png');
+      }
+
+      &[data-platform='YouTube'] {
+        --g: url('/pixel/profiles/glyph-youtube.png');
+      }
+
+      &[data-platform='X'] {
+        --g: url('/pixel/profiles/glyph-x.png');
+      }
+
+      &[data-platform='Instagram'] {
+        --g: url('/pixel/profiles/glyph-instagram.png');
+      }
+
+      &[data-platform='GitHub'] {
+        --g: url('/pixel/profiles/glyph-github.png');
+      }
+
+      &[data-platform='Steam'] {
+        --g: url('/pixel/profiles/glyph-steam.png');
+      }
+
+      &[data-platform='Discord'] {
+        --g: url('/pixel/profiles/glyph-discord.png');
+      }
+
+      &[data-platform='Website'] {
+        --g: url('/pixel/profiles/glyph-website.png');
+      }
+    }
+  }
+
+  @container (min-width: 620px) {
+    form.friend-form {
+      max-width: calc(var(--u) * 200);
+      grid-template-columns: minmax(0, 1fr) max-content;
+      align-items: end;
+      column-gap: calc(var(--u) * 3);
+
+      > p {
+        grid-column: 1 / -1;
+      }
+    }
+
+    form.link-form {
+      max-width: calc(var(--u) * 200);
+      grid-template-columns: max-content minmax(0, 1fr) max-content;
+      align-items: end;
+      column-gap: calc(var(--u) * 3);
+
+      > p {
+        grid-column: 1 / -1;
+      }
+    }
+  }
 }

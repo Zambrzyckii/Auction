@@ -5,7 +5,7 @@
   } @else {
     <ul class="social-links">
       @for (link of links; track link.platform) {
-        <li>
+        <li [attr.data-platform]="link.platform">
           {{ link.platform }}: {{ link.url }}
           <button type="button" class="remove-link" (click)="removeLink(link.platform)">
             Remove

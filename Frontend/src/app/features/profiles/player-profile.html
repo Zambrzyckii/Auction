@@ -74,7 +74,7 @@
     } @else {
       <ul class="social-links">
         @for (link of profile.socialLinks; track link.platform) {
-          <li>{{ link.platform }}: {{ link.url }}</li>
+          <li [attr.data-platform]="link.platform">{{ link.platform }}: {{ link.url }}</li>
         }
       </ul>
     }
