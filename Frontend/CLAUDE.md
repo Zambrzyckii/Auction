@@ -112,14 +112,24 @@ rules bind every change it makes.
   specificity, for example `body main button` against the skin's `button`. The skin hooks only onto
   elements and classes the templates already have, so a new page gets the look without a template
   change and the three frame pages stay untouched. The exception is the item templates, the war
-  page, the three casino pages, the bank and transfers pages and the pawnshop page, which gained
-  these hooks for the item tiles, the shelf, the war scene, the casino scenes, the bank scene and
-  the pawnshop scene, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss` and `_pawnshop.scss`.
-  - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`.
-  - `my-auctions.html` has `td.lot` and `span.lot-row` in both tables, and no `.rarity`.
+  page, the three casino pages, the bank and transfers pages, the pawnshop page and the auction
+  detail and my auctions pages, which gained these hooks for the item tiles, the shelf, the war
+  scene, the casino scenes, the bank scene, the pawnshop scene and the auction extras, styled by
+  `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_casino.scss`,
+  `_bank.scss`, `_pawnshop.scss` and `_auction.scss`.
+  - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`, and no hook of its own for the
+    auction extras. Its countdowns get `data-left` from `app-countdown` and its Legendary tiles an
+    edge, both styled by `_hall.scss`.
+  - `my-auctions.html` has `td.lot` and `span.lot-row` in both tables, and no `.rarity`. Both
+    tables also have `span.status[data-status]` in the status cell, and the finished table has
+    `app-end-stamp` inside `span.lot-row`.
   - `auction-detail.html` has `td.lot`, `span.lot-row`, `.rarity` and `tr.leading`, the only auction
-    template with the leading row.
+    template with the leading row. It also has `<app-auction-backdrop>` right after the `h2` with
+    the `auction`, `bids`, `me` and `labelOf` inputs, `span.status[data-status]` in the status cell,
+    `app-end-stamp` inside `span.lot-row`, `app-price-bump` inside `td.current-price` and
+    `app-extension-tag` after the countdown. The `p.error` of the bid reason gets the class `hint`
+    through `[class.hint]="!bidAmount()"`. A bidder label that is not a link sits in `span.you`,
+    which has the class `you` only on your own bids. None of these adds text to a cell.
   - `warehouse-detail.html` (the manifest) and `stock-section.html` have `td.lot`, `span.lot-row`
     and `.rarity`.
   - `warehouse-detail.html` also has four war scene additions: the `<app-war-scene>` element,
@@ -318,6 +328,75 @@ rules bind every change it makes.
   keeps one x for the whole plant, so a walker does not skate. `gait.spec.ts:79-93` checks it at
   40 px/s over x 150 to 380 and back, with at least 5 frames per plant and 18 to 27 plants per
   direction.
+- `pixel/auctions/` holds the trading floor backdrop, `app-auction-backdrop`, on the auction detail
+  page, and the small components `app-price-bump`, `app-extension-tag` and `app-end-stamp`. The pure
+  rules are in `mood.ts` (`moodOf`, `infoOf` and `coherent`), which imports nothing at runtime.
+  `backdrop-engine.ts` is `BackdropEngine`, the loop, and `scenes/board.ts` exports the `BOARD`
+  scene, with `board-layout.ts`, `board-art.ts` and `board-live.ts` behind it. The engine and the
+  scenes import nothing from Angular. They load as one lazy chunk through the dynamic imports in
+  `backdropDeps()` (`backdrop.ts:41-46`), so `backdrop.ts` reaches them only through `import type`.
+  The host holds two `.bd-pane` cells with one canvas each, `data-side` left and right, and
+  `_auction.scss` puts them in the page's side gutters behind the 240u column, with
+  `pointer-events: none`, `z-index: -1` and `isolation: isolate` on the page host
+  (`_auction.scss:5` and `:13-35`).
+  - `moodOf` returns one of six moods. A missing auction, a Pending auction, your own Active auction
+    and an Active auction where you hold no bid are `idle`. On an Active auction you are `lead`
+    when you hold the winning bid and `outbid` when you only hold an older bid. A Closed auction is
+    `won` for the winner, `lost` for a bidder who did not win and `ended` for everyone else, and a
+    Cancelled one is `ended`.
+  - The backdrop feeds the engine nothing until the `bids` input is not null, so nothing boots on a
+    half known page. `coherent` checks that the newest bid matches `currentPrice` and
+    `currentWinningUserId`, or that there are no bids and no winner. The auction and its bids come
+    from two polls, so when the pair disagrees the previous pair stays on screen for up to
+    `HOLD_MS` (3000, `backdrop.ts:22`) and then the new pair is fed anyway. `first` is true when the
+    auction id differs from the last fed id (`backdrop.ts:148`), which means the boot and an id
+    change, and it suppresses the beat and clears `bidT` and `extT`. The template binds `labelOf`
+    as the arrow `(bid) => bidderLabel(bid)` because `bidderLabel` reads `this`, and the `feed`
+    computed calls it, so a username that resolves later reaches the board.
+  - The engine draws at 30 fps (`fps` in `scenes/board.ts:111`, the throttle at
+    `backdrop-engine.ts:246`). A pane is `floor(clientWidth / u)` by `floor(clientHeight / u)` art
+    pixels, with `u` read from `--u` (3 when it is missing), and a pane smaller than `MIN_W` 28 by
+    `MIN_H` 60 hides its canvas (`backdrop-engine.ts:12-13` and `:130-137`). The loop runs only when
+    motion is allowed, the host is on screen, the tab is visible and at least one pane is drawn
+    (`wanted()`, `backdrop-engine.ts:233`). Under reduced motion nothing loops and each repaint
+    draws one still at `since + 5` seconds (`backdrop-engine.ts:228`), on resize and on a mood or
+    info change. `beatKind` (`backdrop-engine.ts:15`) maps a mood change to a beat, `surge` for
+    entering `lead` (0.9 s), `hit` for `lead` to `outbid` (0.5 s), `cheer` for `won` (2 s) and
+    `fade` for `lost` (1 s), and none of them plays on `first` or under reduced motion
+    (`backdrop-engine.ts:160-161`). `bidT` is stamped when the price changes and `extT` when the
+    time left jumps up by more than 5 s (`backdrop-engine.ts:173-174`), and the scene reads both
+    from the env.
+  - `app-price-bump` sits in `td.current-price`. A new price puts a `.tag` with the signed change
+    in `data-text` (`deltaText`, `price-bump.ts:19`) on the cell for `TAG_MS` (2000,
+    `price-bump.ts:4`) and sets `data-lead` to `me` or `other`. Unless motion is reduced
+    (`price-bump.ts:86`) it also sets `data-bump` to `a` or `b`, alternating, for `POP_MS` (750),
+    and adds eight sparks. The two names run the same pop keyframe under different names, so a
+    second bump restarts the animation. `data-lead` lives for the full 2000 ms of the tag and not
+    only for the pop, because the tag colour reads `--bump-accent` from the host
+    (`_auction.scss:279-284`). `app-extension-tag` sits after the countdown and shows `+N s`
+    (`extensionText`, `extension-tag.ts:4`) for the same `TAG_MS` when `endsOn` grows. Both tags and
+    the stamps keep their text in `data-text` and draw it with `::before` and
+    `content: attr(data-text)` (`_auction.scss:336-338`, `_hall.scss:127-129`), so no cell gets a
+    text node and the old cell text stays the same.
+  - `app-countdown` gets `data-left` from `leftBand` (`countdown.ts:4`), `red` under 10 s, `amber`
+    under 60 s and no attribute otherwise. The bands colour it on the detail page
+    (`_auction.scss:290-301`) and in the list and the running table of my auctions
+    (`_hall.scss:213-224`), and `red` also pulses every second.
+  - `app-end-stamp` sits in `span.lot-row` on the detail page and in the finished table of my
+    auctions. `endStampOf` (`end-stamp.ts:10`) gives SOLD for a Closed auction with a winner, NO
+    SALE for a Closed one without, WITHDRAWN for a Cancelled one, three dots for a Pending one and
+    nothing for an Active one. The stamp gets `.in`, the slam animation, only when the status
+    changes from open to ended while the component lives (`slamsFor`, `end-stamp.ts:67`), so a page
+    that loads on an ended auction shows the stamp already placed. The stamp box is 96 px in
+    `_hall.scss:112` and 192 px on the detail page in `_auction.scss:532`. That selector keeps
+    `app-auction-detail` in front because a plainer one loses to the 96 px rule, so do not simplify
+    it.
+  - `_auction.scss` also holds the lot card and bid bar skin (`_auction.scss:81-275`), the YOU chip
+    on `span.you` (`_auction.scss:390`) and the grey `p.error.hint` (`_auction.scss:401-408`). The
+    hint follows `!bidAmount()`, so an emptied field, where `valueAsNumber` is NaN, shows the grey
+    hint like the initial 0. `_hall.scss` holds the status chips on `span.status[data-status]`, the
+    end stamp, the list countdown bands and the Legendary edge on
+    `app-item-tile[data-rarity='Legendary']` in the list and my auctions (`_hall.scss:226`).
 - The skin sets the page density in `_base.scss` and `_panels.scss`. `main` has no max width, a
   `4u` top padding, each routed page is a grid with a `4u` gap between its blocks, and panels have a
   `4u` padding and a `3u` gap. `_base.scss` sets `max-width: none` on `main` because `src/styles.scss:18` still caps `main`
@@ -330,8 +409,8 @@ rules bind every change it makes.
   animation values outrank normal declarations. A shelf card drops once. `appDropOnce` marks it
   `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`, because a sort
   press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and transition in `_alive.scss`,
-  `_inventory.scss`, `_workshop.scss`, `_war.scss` and `item-tile.scss` sits inside
-  `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
+  `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_auction.scss`, `_hall.scss` and
+  `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
   goes. The button and games link transition in `_controls.scss` sits outside it, and a
   `prefers-reduced-motion: reduce` block there switches it off.
 - The budgets in `angular.json` stay as they are unless the owner decides otherwise.
