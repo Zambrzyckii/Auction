@@ -148,6 +148,24 @@ describe('PlayerProfile', () => {
     expect(card?.hasAttribute('data-sealed')).toBe(false);
   });
 
+  it('starts the page with heading, name, card and the relation button', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({}));
+    fixture.detectChanges();
+    const tags = Array.from(el().children).map((child) => child.tagName.toLowerCase());
+    expect(tags.slice(0, 4)).toEqual(['h2', 'h3', 'app-player-card', 'button']);
+  });
+
+  it('labels the card back rows in order', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({}));
+    fixture.detectChanges();
+    const labels = Array.from(el().querySelectorAll(':scope > table th')).map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Level', 'Member since']);
+  });
+
   it('says the player was not found on a 404', () => {
     flushMe({});
     http

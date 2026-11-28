@@ -20,4 +20,203 @@
     border: var(--u) solid var(--m-ink);
     background: var(--m-panel2);
   }
+
+  main:has(> app-own-profile, > app-player-profile),
+  app-friends-section,
+  app-social-links-section,
+  app-player-profile {
+    container-type: inline-size;
+  }
+
+  :is(app-own-profile, app-player-profile) {
+    width: 100%;
+    margin-inline: auto;
+
+    &:has(> app-player-card) {
+      max-width: calc(var(--u) * 560);
+    }
+  }
+
+  @container (min-width: 760px) {
+    app-own-profile:has(> app-player-card) {
+      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-areas:
+        'h h'
+        'card back'
+        'card note'
+        'card booth'
+        'xp booth'
+        'friends friends'
+        'links links';
+      align-items: start;
+      column-gap: calc(var(--u) * 8);
+
+      > h2 {
+        grid-area: h;
+      }
+
+      > app-player-card {
+        grid-area: card;
+      }
+
+      > app-profile-xp {
+        grid-area: xp;
+      }
+
+      > table {
+        grid-area: back;
+      }
+
+      > p.notice {
+        grid-area: note;
+      }
+
+      > app-avatar-section {
+        grid-area: booth;
+        align-self: stretch;
+      }
+
+      > app-friends-section {
+        grid-area: friends;
+      }
+
+      > app-social-links-section {
+        grid-area: links;
+      }
+    }
+
+    app-player-profile:has(> app-player-card) {
+      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-rows: auto auto repeat(7, auto) 1fr;
+      align-items: start;
+      column-gap: calc(var(--u) * 8);
+
+      > * {
+        grid-column: 2;
+      }
+
+      > :is(h2, h3) {
+        grid-column: 1 / -1;
+      }
+
+      > app-player-card {
+        grid-column: 1;
+        grid-row: 3 / 11;
+      }
+
+      > button {
+        justify-self: start;
+      }
+
+      ul.friends {
+        --avail: calc(100cqi - var(--u) * 120);
+      }
+    }
+  }
+
+  @container (min-width: 1240px) {
+    app-own-profile:has(> app-player-card) {
+      grid-template-columns: max-content minmax(0, 1fr) minmax(0, 0.8fr);
+      grid-template-areas:
+        'h h h'
+        'card back back'
+        'card note note'
+        'card booth booth'
+        'xp booth booth'
+        'friends friends links';
+    }
+  }
+
+  :is(app-own-profile, app-player-profile):has(> app-player-card) > table {
+    --edge: var(--m-common);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: start;
+    width: 100%;
+    background: var(--m-paper);
+    color: var(--m-ink);
+    border: calc(var(--u) * 3) solid var(--edge);
+    box-shadow:
+      0 0 0 var(--u) var(--m-ink),
+      inset 0 0 0 var(--u) var(--m-ink),
+      0 calc(var(--u) * 3) 0 var(--u) rgba(13, 11, 18, 0.7);
+    padding: 0 calc(var(--u) * 4) calc(var(--u) * 4);
+
+    &::before {
+      content: '';
+      display: block;
+      height: calc(var(--u) * 7);
+      margin: 0 calc(var(--u) * -4) calc(var(--u) * 2);
+      background:
+        linear-gradient(var(--m-ink) 0 0) 0 100% / 100% var(--u) no-repeat,
+        repeating-linear-gradient(
+          90deg,
+          var(--edge) 0 calc(var(--u) * 2),
+          var(--m-paper2) calc(var(--u) * 2) calc(var(--u) * 4)
+        );
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: calc(var(--u) * 38) minmax(0, 1fr);
+      align-items: baseline;
+      background: linear-gradient(
+          90deg,
+          var(--m-paper3) 0 var(--u),
+          transparent var(--u) calc(var(--u) * 2)
+        )
+        0 100% / calc(var(--u) * 2) var(--u) repeat-x;
+    }
+
+    :is(th, td) {
+      border-bottom: 0;
+      background: none;
+      width: auto;
+      padding: calc(var(--u) * 2) var(--u);
+    }
+
+    tr:hover > * {
+      background: none;
+    }
+
+    th {
+      color: var(--m-slat);
+      white-space: normal;
+    }
+
+    td {
+      color: var(--m-ink);
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    tr:last-child {
+      background: none;
+    }
+
+    td button {
+      margin-left: calc(var(--u) * 2);
+      vertical-align: 3px;
+    }
+  }
+
+  :is(app-own-profile, app-player-profile):has(.pc-card[data-tier='rare']) > table {
+    --edge: var(--m-rare);
+  }
+
+  :is(app-own-profile, app-player-profile):has(.pc-card[data-tier='epic']) > table {
+    --edge: var(--m-epic);
+  }
+
+  :is(app-own-profile, app-player-profile):has(.pc-card[data-tier='legend']) > table {
+    --edge: var(--m-legend);
+  }
+
+  @container (min-width: 760px) {
+    app-player-profile:has(> app-player-card) > table {
+      width: auto;
+      justify-self: start;
+      max-width: 100%;
+    }
+  }
 }

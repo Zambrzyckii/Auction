@@ -171,6 +171,52 @@ describe('OwnProfile', () => {
     expect((el().querySelector('button.privacy') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  function childTags(): string[] {
+    return Array.from(el().children).map((child) => child.tagName.toLowerCase());
+  }
+
+  it('lays the page out as heading, card, back and the three sections', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    expect(childTags()).toEqual([
+      'h2',
+      'app-player-card',
+      'table',
+      'app-avatar-section',
+      'app-friends-section',
+      'app-social-links-section',
+    ]);
+  });
+
+  it('puts the privacy notice right after the card back', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    (el().querySelector('button.privacy') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/profiles/me/privacy')
+      .flush({ error: 'Too many requests.' }, { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+    expect(childTags()).toEqual([
+      'h2',
+      'app-player-card',
+      'table',
+      'p',
+      'app-avatar-section',
+      'app-friends-section',
+      'app-social-links-section',
+    ]);
+    expect(el().querySelector('table')?.nextElementSibling?.matches('p.notice')).toBe(true);
+  });
+
+  it('labels the card back rows in order', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const labels = Array.from(el().querySelectorAll(':scope > table th')).map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Username', 'Level', 'Member since', 'Your player id', 'Visibility']);
+  });
+
   describe('social links editor', () => {
     const GITHUB_LINK = { platform: 'GitHub' as const, url: 'https://github.com/probe' };
 
