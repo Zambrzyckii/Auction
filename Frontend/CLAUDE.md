@@ -229,10 +229,10 @@ rules bind every change it makes.
     (`friends-section.html:8-10`) and `<app-request-pager>` with `[count]` bound to
     `incomingFriendRequests.length` right after `<h3>Friend requests</h3>`
     (`friends-section.html:28`). The request `li` gets no hook. `_profiles.scss` tints a slip that
-    holds `button.accept` through `:has` (`_profiles.scss:412`).
+    holds `button.accept` through `:has` (`_profiles.scss:416`).
   - `social-links-section.html` has `data-platform` on its link `li`
     (`social-links-section.html:8`). `_profiles.scss` maps each of the eight platform names to a
-    glyph PNG (`_profiles.scss:548-577`). The card, the photo, the pager and the attribute hooks add
+    glyph PNG (`_profiles.scss:552-581`). The card, the photo, the pager and the attribute hooks add
     no text node to a page, and the old `h3`, `ul`, `li` and button markup stays. The one addition
     that shows text is `app-profile-xp`. Once `HudData.wallet` is set it renders the label `XP`
     (`xp-bar.html:1`) and the value `turnover / nextAt` with `en-US` grouping (`xpLabel`,
@@ -440,8 +440,9 @@ rules bind every change it makes.
   and the page keeps its markup without the art.
   - `readPalette` (`card-boot.ts:18`) reads the 17 `--m-*` tokens of `PALETTE_TOKENS`
     (`card-art.ts:23-41`) once from the host after the boot. The tokens already live in
-    `pixel/street/_street-theme.scss`, none was added, and the ramp tones of the four tiers are
-    literals (`RAMP_TONES`, `card-art.ts:72`). The 18 fixed textures are PNGs in
+    `pixel/street/_street-theme.scss`, and none was added. `RAMP_TONES` (`card-art.ts:72-77`) holds
+    the literal `hi`, `lo` and `dk` tones of the four tiers, and `rampOf` (`card-art.ts:79-82`)
+    takes `mid` from the `--m-common` to `--m-legend` tokens. The 18 fixed textures are PNGs in
     `public/pixel/profiles/`. They are the bands `band-glint`, `band-holo` and `band-foil` (widths
     `--bw` 84, 95 and 91 and `--half` 42, 47 and 45, `_player-card.scss:167-183`), `pocket`,
     `pocket-small`, `ring`, `perf`, `plastic`, `peel`, `awning` and the eight `glyph-<platform>`
@@ -451,12 +452,13 @@ rules bind every change it makes.
     `epic` from 30 and `legend` from 60. `TIER_WORD` prints COMMON, RARE, EPIC and LEGEND. Epic
     sweeps a holo band and Legend a foil band (`sweepBandOf`), and Rare and Legend add the ring
     glint (`hasRingGlint`). The face is a computed `CardFace` with `equal: sameFace`
-    (`player-card.ts:39-43` and `:77-86`) over the tier, `noPhoto`, the since text, the set code
-    `ST93` (`SET_CODE`, `card-print.ts:1`) and the number (`cardNumber`, `fnv1a(userId) % 300 + 1`
-    as `NNN/300`). The base canvas repaints only when one of those fields changes and the top canvas
-    only when the tier changes. The base prints NO PHOTO without an avatar (`card-art.ts:389`). A
-    name of 13 characters or more gets `data-long` on the card (`LONG_NAME_FROM`,
-    `card-print.ts:3`), and the binder's own `data-long` starts above 10.
+    (`player-card.ts:39-43` and `:78-87`). `sameFace` compares the tier, `noPhoto`, the since text
+    and the number (`cardNumber`, `fnv1a(userId) % 300 + 1` as `NNN/300`), and skips the set code
+    `ST93` (`SET_CODE`, `card-print.ts:1`), which is a constant. The base canvas repaints only when
+    one of the compared fields changes and the top canvas only when the tier changes. The base
+    prints NO PHOTO without an avatar (`card-art.ts:389`). A name of 13 characters or more gets
+    `data-long` on the card (`LONG_NAME_FROM`, `card-print.ts:3`), and the binder's own `data-long`
+    starts above 10.
   - The moments follow `onLevel` (`player-card.ts:154`). The first level is a baseline, and a level
     that is equal, lower or null on either side plays nothing, as does reduced motion. A rise sets
     `data-lvup` to `a` or `b`, alternating (`flip`, `player-card.ts:45`), for `LVUP_MS` 1200
@@ -504,18 +506,21 @@ rules bind every change it makes.
     makes no wallet request.
   - `_profiles.scss` makes `main:has(> app-own-profile, > app-player-profile)`,
     `app-friends-section`, `app-social-links-section` and `app-player-profile` containers
-    (`_profiles.scss:24-28`). The own page grid answers at 760 and 1240 px (`:40`, `:117`), the
-    player page at 760 px (`:215`) and the forms at 620 px (`:582`). The binder sizes its pockets
-    with `round()`, and `@supports not (width: round(down, 1px, 1px))` hides the pocket tiles where
-    it is missing (`_profiles.scss:386-390`). The ring and the flash keep a prefixed `-webkit-mask`
-    next to the standard `mask` (`_player-card.scss:147-148` and `:189-190`). Two selectors are
-    strong on purpose. The card back resets `tr:hover > *` inside its `table` block
-    (`_profiles.scss:130` and `:178`), whose selector starts with
+    (`_profiles.scss:24-29`). The `main` of the player page scrolls sideways itself
+    (`main:has(> app-player-profile)`, `_profiles.scss:31-33`), because a sealed page has no table
+    for the `main:has(table)` rule (`_tables.scss:58-60`) and its 112u stage (`.pc-stage`,
+    `_player-card.scss:15-18`) is wider than a 320 px window. The own page grid answers at 760 and
+    1240 px (`:44`, `:121`), the player page at 760 px (`:219`) and the forms at 620 px (`:586`).
+    The binder sizes its pockets with `round()`, and `@supports not (width: round(down, 1px, 1px))`
+    hides the pocket tiles where it is missing (`_profiles.scss:390-394`). The ring and the flash
+    keep a prefixed `-webkit-mask` next to the standard `mask` (`_player-card.scss:147-148` and
+    `:189-190`). Two selectors are strong on purpose. The card back resets `tr:hover > *` inside
+    its `table` block (`_profiles.scss:134` and `:182`), whose selector starts with
     `:is(app-own-profile, app-player-profile):has(> app-player-card)`, because the plain
     `tr:hover > *` of `_tables.scss:47` would turn the cream back dark. The booth is
-    `app-own-profile > app-avatar-section` (`_profiles.scss:452`), because the bare
-    `app-avatar-section` ties with the panel rule at `_profiles.scss:6-9`. The player table rule in
-    the 760 query (`:215`) ties with the card back block (`:130`), so it must stay after it, and
+    `app-own-profile > app-avatar-section` (`_profiles.scss:456`), because the bare
+    `app-avatar-section` ties with the panel rule at `_profiles.scss:5-9`. The player table rule in
+    the 760 query (`:219`) ties with the card back block (`:134`), so it must stay after it, and
     `_skin.scss:10-11` loads `_profiles.scss` before `_player-card.scss`.
 - The skin sets the page density in `_base.scss` and `_panels.scss`. `main` has no max width, a
   `4u` top padding, each routed page is a grid with a `4u` gap between its blocks, and panels have a
