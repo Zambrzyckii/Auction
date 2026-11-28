@@ -335,6 +335,15 @@ $ring-mask:
         animation: pc-stamp-#{$v} 1.6s var(--m-ease);
       }
 
+      app-request-pager[data-buzz='#{$v}'] canvas {
+        animation: pg-buzz-#{$v} 0.8s ease-in-out;
+      }
+
+      app-request-pager[data-buzz='#{$v}']::before,
+      app-request-pager[data-buzz='#{$v}']::after {
+        animation: pg-marks-#{$v} 0.8s ease-in-out;
+      }
+
       @keyframes pc-pop-#{$v} {
         0% {
           transform: scale(1);
@@ -402,6 +411,41 @@ $ring-mask:
         100% {
           opacity: 0;
           transform: scale(1);
+        }
+      }
+
+      @keyframes pg-buzz-#{$v} {
+        0%,
+        100% {
+          transform: none;
+        }
+
+        15% {
+          transform: translateX(calc(var(--u) * -1)) rotate(-5deg);
+        }
+
+        35% {
+          transform: translateX(var(--u)) rotate(5deg);
+        }
+
+        55% {
+          transform: translateX(calc(var(--u) * -1)) rotate(-4deg);
+        }
+
+        75% {
+          transform: translateX(var(--u)) rotate(3deg);
+        }
+      }
+
+      @keyframes pg-marks-#{$v} {
+        0%,
+        100% {
+          opacity: 0;
+        }
+
+        20%,
+        70% {
+          opacity: 1;
         }
       }
     }
@@ -490,5 +534,38 @@ $ring-mask:
   .xp-v {
     grid-column: 2;
     font-variant-numeric: tabular-nums;
+  }
+
+  app-request-pager canvas {
+    display: block;
+    width: calc(var(--u) * 34);
+    height: calc(var(--u) * 20);
+    image-rendering: pixelated;
+    transform-origin: 50% 80%;
+  }
+
+  app-request-pager::before,
+  app-request-pager::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--u) * 6);
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 9);
+    opacity: 0;
+    background:
+      linear-gradient(var(--m-taxi-hi) 0 0) 0 0 / var(--u) calc(var(--u) * 3) no-repeat,
+      linear-gradient(var(--m-taxi-hi) 0 0) calc(var(--u) * 2) calc(var(--u) * 3) / var(--u)
+        calc(var(--u) * 3) no-repeat,
+      linear-gradient(var(--m-taxi-hi) 0 0) 0 calc(var(--u) * 6) / var(--u) calc(var(--u) * 3)
+        no-repeat;
+  }
+
+  app-request-pager::before {
+    left: calc(var(--u) * -5);
+  }
+
+  app-request-pager::after {
+    right: calc(var(--u) * -5);
+    transform: scaleX(-1);
   }
 }

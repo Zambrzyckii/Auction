@@ -5,12 +5,13 @@ import { Observable } from 'rxjs';
 import { actionState } from '../../core/actions/action-state';
 import { FriendRequestResult, OwnProfile as OwnProfileDto } from '../../core/api/models';
 import { MonogramTonePipe } from '../../pixel/profiles/monogram-tone';
+import { RequestPager } from '../../pixel/profiles/request-pager';
 import { ProfilePicker } from './profile-picker';
 import { addFriendProblem } from './profile-rules';
 
 @Component({
   selector: 'app-friends-section',
-  imports: [MonogramTonePipe, ProfilePicker, RouterLink],
+  imports: [MonogramTonePipe, ProfilePicker, RequestPager, RouterLink],
   templateUrl: './friends-section.html',
 })
 export class FriendsSection {

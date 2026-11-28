@@ -25,6 +25,7 @@
 }
 
 <h3>Friend requests</h3>
+<app-request-pager [count]="profile().incomingFriendRequests.length" />
 @if (
   profile().incomingFriendRequests.length === 0 && profile().outgoingFriendRequests.length === 0
 ) {

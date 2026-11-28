@@ -157,6 +157,36 @@ describe('OwnProfile', () => {
     expect(long.hasAttribute('data-long')).toBe(true);
   });
 
+  it('puts the request pager right after the Friend requests heading', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const heading = Array.from(el().querySelectorAll('h3')).find(
+      (h) => h.textContent === 'Friend requests',
+    );
+    expect(heading?.nextElementSibling?.tagName).toBe('APP-REQUEST-PAGER');
+  });
+
+  it('buzzes the pager when a poll brings a new incoming request', () => {
+    const request = (id: string, name: string) => ({
+      publicFriendshipId: id,
+      userId: `u-${id}`,
+      username: name,
+    });
+    http.expectOne(ME_URL).flush(ownProfile({ incomingFriendRequests: [request('fr-1', 'bob')] }));
+    fixture.detectChanges();
+    const pager = el().querySelector('app-request-pager') as HTMLElement;
+    expect(pager.hasAttribute('data-buzz')).toBe(false);
+
+    vi.advanceTimersByTime(5000);
+    http
+      .expectOne(ME_URL)
+      .flush(
+        ownProfile({ incomingFriendRequests: [request('fr-1', 'bob'), request('fr-2', 'eve')] }),
+      );
+    fixture.detectChanges();
+    expect(pager.hasAttribute('data-buzz')).toBe(true);
+  });
+
   it('keeps polling every 5 seconds', () => {
     http.expectOne(ME_URL).flush(ownProfile({}));
     vi.advanceTimersByTime(5000);
