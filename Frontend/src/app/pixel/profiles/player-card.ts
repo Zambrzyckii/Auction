@@ -16,7 +16,7 @@ import { bootStreet } from '../street/street-boot';
 import type { CardFace, CardPalette } from './card-art';
 import { cardArtDeps, CardArtHandle, readPalette } from './card-boot';
 import { cardNumber, isLongName, levelText, SET_CODE, sinceText } from './card-print';
-import { hasRingGlint, sweepBandOf, TIER_WORD, tierOf } from './card-tier';
+import { type CardTier, hasRingGlint, sweepBandOf, TIER_WORD, tierOf } from './card-tier';
 import { PixelPhoto } from './pixel-photo';
 
 export const LVUP_MS = 1200;
@@ -93,7 +93,7 @@ export class PlayerCard {
   private readonly painter = signal<Painter | null>(null);
 
   private alive = true;
-  private previous: { readonly level: number | null; readonly tier: string } | null = null;
+  private previous: { readonly level: number | null; readonly tier: CardTier } | null = null;
   private previousSealed: boolean | null = null;
   private lvups = 0;
   private reprints = 0;
