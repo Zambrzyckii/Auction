@@ -18,7 +18,7 @@ export function cardNumber(userId: string): string {
 export function sinceText(memberSince: string | null): string | null {
   if (!memberSince) return null;
   return new Date(memberSince)
-    .toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .toLocaleString('en-US', { month: 'short', year: 'numeric' })
     .toUpperCase();
 }
 

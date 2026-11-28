@@ -26,7 +26,7 @@ describe('cardNumber', () => {
 });
 
 describe('sinceText', () => {
-  it('prints the upper-case month and year in UTC', () => {
+  it('prints the upper-case month and year', () => {
     expect(sinceText('2026-11-15T12:00:00Z')).toBe('NOV 2026');
   });
 
