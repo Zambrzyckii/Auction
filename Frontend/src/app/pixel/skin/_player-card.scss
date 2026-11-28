@@ -70,6 +70,7 @@ $ring-mask:
   .pc-photo > app-pixel-photo {
     position: absolute;
     inset: 0;
+    display: block;
   }
 
   .pc-photo > app-pixel-photo > canvas {

@@ -117,6 +117,14 @@ describe('PlayerCard', () => {
       const img = card().querySelector('.pc-photo img.avatar') as HTMLImageElement;
       expect(img.getAttribute('src')).toBe('/a.png');
     });
+
+    it('stands the pixel photo after the projected avatar', () => {
+      render();
+      const photo = card().querySelector('.pc-photo') as HTMLElement;
+      const parts = Array.from(photo.children).map((c) => c.tagName.toLowerCase());
+      expect(parts).toEqual(['img', 'app-pixel-photo']);
+      expect(photo.querySelector(':scope > app-pixel-photo > canvas')).not.toBeNull();
+    });
   });
 
   describe('printed parts', () => {

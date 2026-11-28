@@ -17,6 +17,7 @@ import type { CardFace, CardPalette } from './card-art';
 import { cardArtDeps, CardArtHandle, readPalette } from './card-boot';
 import { cardNumber, isLongName, levelText, SET_CODE, sinceText } from './card-print';
 import { hasRingGlint, sweepBandOf, TIER_WORD, tierOf } from './card-tier';
+import { PixelPhoto } from './pixel-photo';
 
 export const LVUP_MS = 1200;
 export const REPRINT_MS = 1700;
@@ -47,6 +48,7 @@ function flip(count: number): 'a' | 'b' {
 
 @Component({
   selector: 'app-player-card',
+  imports: [PixelPhoto],
   templateUrl: './player-card.html',
   host: {
     '[attr.data-sealed]': "shown() ? '' : null",

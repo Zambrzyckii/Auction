@@ -9,7 +9,10 @@
     #card
   >
     <canvas class="pc-base" width="104" height="146" aria-hidden="true" #base></canvas>
-    <div class="pc-photo"><ng-content /></div>
+    <div class="pc-photo">
+      <ng-content />
+      <app-pixel-photo [avatarUrl]="avatarUrl()" />
+    </div>
     <canvas class="pc-top" width="104" height="146" aria-hidden="true" #top></canvas>
     <span
       class="pc-name"
