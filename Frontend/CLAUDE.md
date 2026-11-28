@@ -128,8 +128,8 @@ rules bind every change it makes.
     the `auction`, `bids`, `me` and `labelOf` inputs, `span.status[data-status]` in the status cell,
     `app-end-stamp` inside `span.lot-row`, `app-price-bump` inside `td.current-price` and
     `app-extension-tag` after the countdown. The `p.error` of the bid reason gets the class `hint`
-    through `[class.hint]="!bidAmount()"`. A bidder label that is not a link sits in `span.you`,
-    which has the class `you` only on your own bids. None of these adds text to a cell.
+    through `[class.hint]="!bidAmount()"`. A bidder label that is not a link sits in a `span`,
+    which gets the class `you` only on your own bids. None of these adds text to a cell.
   - `warehouse-detail.html` (the manifest) and `stock-section.html` have `td.lot`, `span.lot-row`
     and `.rarity`.
   - `warehouse-detail.html` also has four war scene additions: the `<app-war-scene>` element,
@@ -333,12 +333,13 @@ rules bind every change it makes.
   rules are in `mood.ts` (`moodOf`, `infoOf` and `coherent`), which imports nothing at runtime.
   `backdrop-engine.ts` is `BackdropEngine`, the loop, and `scenes/board.ts` exports the `BOARD`
   scene, with `board-layout.ts`, `board-art.ts` and `board-live.ts` behind it. The engine and the
-  scenes import nothing from Angular. They load as one lazy chunk through the dynamic imports in
+  scenes import nothing from Angular. Each loads in its own lazy chunk through the dynamic imports in
   `backdropDeps()` (`backdrop.ts:41-46`), so `backdrop.ts` reaches them only through `import type`.
   The host holds two `.bd-pane` cells with one canvas each, `data-side` left and right, and
   `_auction.scss` puts them in the page's side gutters behind the 240u column, with
-  `pointer-events: none`, `z-index: -1` and `isolation: isolate` on the page host
-  (`_auction.scss:5` and `:13-35`).
+  `pointer-events: none` and `z-index: -1` on `app-auction-backdrop` (`_auction.scss:18-27`) and
+  `isolation: isolate` on the page host (`_auction.scss:13-16`). The column is set at
+  `_auction.scss:5` and the pane cells at `:29-35`.
   - `moodOf` returns one of six moods. A missing auction, a Pending auction, your own Active auction
     and an Active auction where you hold no bid are `idle`. On an Active auction you are `lead`
     when you hold the winning bid and `outbid` when you only hold an older bid. A Closed auction is
@@ -347,8 +348,9 @@ rules bind every change it makes.
   - The backdrop feeds the engine nothing until the `bids` input is not null, so nothing boots on a
     half known page. `coherent` checks that the newest bid matches `currentPrice` and
     `currentWinningUserId`, or that there are no bids and no winner. The auction and its bids come
-    from two polls, so when the pair disagrees the previous pair stays on screen for up to
-    `HOLD_MS` (3000, `backdrop.ts:22`) and then the new pair is fed anyway. `first` is true when the
+    from two polls, so when the pair disagrees the previous pair stays on screen, or
+    nothing is fed when it is the first pair (`backdrop.ts:92`), for up to `HOLD_MS` (3000,
+    `backdrop.ts:22`) and then the new pair is fed anyway. `first` is true when the
     auction id differs from the last fed id (`backdrop.ts:148`), which means the boot and an id
     change, and it suppresses the beat and clears `bidT` and `extT`. The template binds `labelOf`
     as the arrow `(bid) => bidderLabel(bid)` because `bidderLabel` reads `this`, and the `feed`
@@ -370,8 +372,9 @@ rules bind every change it makes.
     in `data-text` (`deltaText`, `price-bump.ts:19`) on the cell for `TAG_MS` (2000,
     `price-bump.ts:4`) and sets `data-lead` to `me` or `other`. Unless motion is reduced
     (`price-bump.ts:86`) it also sets `data-bump` to `a` or `b`, alternating, for `POP_MS` (750),
-    and adds eight sparks. The two names run the same pop keyframe under different names, so a
-    second bump restarts the animation. `data-lead` lives for the full 2000 ms of the tag and not
+    and adds eight sparks. The two values select the identical keyframes `auction-pop-a` and
+    `auction-pop-b` on `td.current-price` (`_auction.scss:431-437` and `:478-512`), so a second
+    bump changes the animation name and restarts it. `data-lead` lives for the full 2000 ms of the tag and not
     only for the pop, because the tag colour reads `--bump-accent` from the host
     (`_auction.scss:279-284`). `app-extension-tag` sits after the countdown and shows `+N s`
     (`extensionText`, `extension-tag.ts:4`) for the same `TAG_MS` when `endsOn` grows. Both tags and
@@ -387,10 +390,11 @@ rules bind every change it makes.
     SALE for a Closed one without, WITHDRAWN for a Cancelled one, three dots for a Pending one and
     nothing for an Active one. The stamp gets `.in`, the slam animation, only when the status
     changes from open to ended while the component lives (`slamsFor`, `end-stamp.ts:67`), so a page
-    that loads on an ended auction shows the stamp already placed. The stamp box is 96 px in
-    `_hall.scss:112` and 192 px on the detail page in `_auction.scss:532`. That selector keeps
-    `app-auction-detail` in front because a plainer one loses to the 96 px rule, so do not simplify
-    it.
+    that loads on an ended auction shows the stamp already placed. The stamp box is 64 px by default, which is
+    what the `row` tiles of my auctions get with a 10 px stamp font (`_hall.scss:100-110` and
+    `:143-148`), 96 px next to a `lot` tile (`_hall.scss:112`) and 192 px on the detail page
+    (`_auction.scss:532`). The 192 px selector keeps `app-auction-detail` in front because a
+    plainer one loses to the 96 px rule, so do not simplify it.
   - `_auction.scss` also holds the lot card and bid bar skin (`_auction.scss:81-275`), the YOU chip
     on `span.you` (`_auction.scss:390`) and the grey `p.error.hint` (`_auction.scss:401-408`). The
     hint follows `!bidAmount()`, so an emptied field, where `valueAsNumber` is NaN, shows the grey
