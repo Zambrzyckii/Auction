@@ -28,6 +28,10 @@
     container-type: inline-size;
   }
 
+  main:has(> app-player-profile) {
+    overflow-x: auto;
+  }
+
   :is(app-own-profile, app-player-profile) {
     width: 100%;
     margin-inline: auto;
