@@ -1,5 +1,11 @@
 <h2>Auction</h2>
 @if (poller.value(); as auction) {
+  <app-auction-backdrop
+    [auction]="auction"
+    [bids]="bidsPoller.value()"
+    [me]="session.userId()"
+    [labelOf]="(bid) => bidderLabel(bid)"
+  />
   <table>
     <tr>
       <th>Item</th>

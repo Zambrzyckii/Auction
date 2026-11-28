@@ -1,0 +1,77 @@
+@use 'tools';
+
+@include tools.inside {
+  app-root > main > app-auction-detail {
+    grid-template-columns: minmax(0, calc(var(--u) * 240));
+    justify-content: center;
+  }
+
+  app-auction-detail > h2 {
+    justify-self: center;
+  }
+
+  app-auction-detail:has(> app-auction-backdrop) {
+    position: relative;
+    isolation: isolate;
+  }
+
+  app-auction-detail > app-auction-backdrop {
+    position: absolute;
+    z-index: -1;
+    top: calc(var(--u) * -4);
+    bottom: calc(var(--u) * -10);
+    left: calc(-1 * max(16px, var(--u) * 6));
+    right: calc(-1 * max(16px, var(--u) * 6));
+    display: block;
+    pointer-events: none;
+  }
+
+  app-auction-backdrop > .bd-pane {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: max(0px, (100% - var(--u) * 240) / 2 - var(--u) * 4);
+    overflow: hidden;
+  }
+
+  app-auction-backdrop > .bd-pane[data-side='left'] {
+    left: 0;
+    mask-image: linear-gradient(
+      to left,
+      transparent 0 calc(var(--u) * 2),
+      rgb(0 0 0 / 0.3) calc(var(--u) * 2) calc(var(--u) * 8),
+      rgb(0 0 0 / 0.65) calc(var(--u) * 8) calc(var(--u) * 14),
+      #000 calc(var(--u) * 14)
+    );
+  }
+
+  app-auction-backdrop > .bd-pane[data-side='right'] {
+    right: 0;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0 calc(var(--u) * 2),
+      rgb(0 0 0 / 0.3) calc(var(--u) * 2) calc(var(--u) * 8),
+      rgb(0 0 0 / 0.65) calc(var(--u) * 8) calc(var(--u) * 14),
+      #000 calc(var(--u) * 14)
+    );
+  }
+
+  app-auction-backdrop canvas {
+    position: absolute;
+    bottom: 0;
+    display: block;
+    image-rendering: pixelated;
+  }
+
+  app-auction-backdrop canvas[hidden] {
+    display: none;
+  }
+
+  app-auction-backdrop > .bd-pane[data-side='left'] > canvas {
+    left: 0;
+  }
+
+  app-auction-backdrop > .bd-pane[data-side='right'] > canvas {
+    right: 0;
+  }
+}

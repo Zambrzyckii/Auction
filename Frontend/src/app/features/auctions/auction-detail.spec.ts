@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { pushStub, PushStub } from '../../../testing/push-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
@@ -10,6 +11,7 @@ import { Auction, AuctionBid } from '../../core/api/models';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { ProfileDirectory, shortId } from '../../core/profiles/profile-directory';
 import { PushClient } from '../../core/push/push-client';
+import { AuctionBackdrop } from '../../pixel/auctions/backdrop';
 import { AuctionDetail } from './auction-detail';
 
 const URL = '/api/auctions/abc';
@@ -292,6 +294,62 @@ describe('AuctionDetail', () => {
         .flush({ error: 'Bid already in progress.' }, { status: 409, statusText: 'Conflict' });
       fixture.detectChanges();
       expect(el().querySelector('.notice')?.textContent).toContain('already in progress');
+    });
+  });
+
+  describe('trading floor backdrop', () => {
+    const OTHER_ID = 'cafebabe-0000-0000-0000-000000000000';
+
+    function backdrop(): AuctionBackdrop {
+      return fixture.debugElement.query(By.directive(AuctionBackdrop)).componentInstance;
+    }
+
+    function backdropEl(): HTMLElement {
+      return el().querySelector('app-auction-backdrop') as HTMLElement;
+    }
+
+    function loadAgreeing(): void {
+      http.expectOne(URL).flush(auction({ currentPrice: 220, currentWinningUserId: OTHER_ID }));
+      fixture.detectChanges();
+    }
+
+    it('sits right after the heading', () => {
+      loadAgreeing();
+      flushBids([bid({ amount: 220 }), bid({ amount: 200 })]);
+      fixture.detectChanges();
+      expect(el().querySelector(':scope > h2')?.nextElementSibling?.tagName).toBe(
+        'APP-AUCTION-BACKDROP',
+      );
+    });
+
+    it('waits for the bids before it shows a mood', () => {
+      loadAgreeing();
+      expect(backdrop().bids()).toBeNull();
+      expect(backdropEl().hasAttribute('data-mood')).toBe(false);
+      flushBids([bid({ amount: 220 }), bid({ amount: 200 })]);
+      fixture.detectChanges();
+      expect(backdrop().bids()).toHaveLength(2);
+      expect(backdropEl().hasAttribute('data-mood')).toBe(true);
+    });
+
+    it('labels bidders like the bids table', () => {
+      loadAgreeing();
+      flushBids([bid({ amount: 220 }), bid({ amount: 200 })]);
+      fixture.detectChanges();
+      expect(backdrop().labelOf()(bid({ bidderUserId: MY_ID }))).toBe('You');
+      expect(backdrop().labelOf()(bid({}))).toBe('cafebabe');
+      expect(backdrop().feed()?.info.list[1].who).toBe('cafebabe');
+      directoryNames.set(new Map([[OTHER_ID, 'alice']]));
+      fixture.detectChanges();
+      expect(backdrop().feed()?.info.list[1].who).toBe('alice');
+    });
+
+    it('shows the lead mood to the winning bidder', () => {
+      http.expectOne(URL).flush(auction({ currentPrice: 220, currentWinningUserId: MY_ID }));
+      fixture.detectChanges();
+      flushBids([bid({ bidderUserId: MY_ID, amount: 220 })]);
+      fixture.detectChanges();
+      expect(backdropEl().getAttribute('data-mood')).toBe('lead');
     });
   });
 });
