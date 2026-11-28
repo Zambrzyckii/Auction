@@ -60,7 +60,7 @@
         <input type="number" [value]="bidAmount()" (input)="setBidAmount($event)" />
       </label>
       @if (bidBlockReason(); as reason) {
-        <p class="error">{{ reason }}</p>
+        <p class="error" [class.hint]="bidAmount() === 0">{{ reason }}</p>
       }
       <button type="submit" [disabled]="bidBlockReason() !== null || bidding.pending()">
         Place bid
@@ -95,7 +95,9 @@
               @if (session.isLoggedIn() && bid.bidderUserId !== session.userId()) {
                 <a [routerLink]="['/profiles', bid.bidderUserId]">{{ bidderLabel(bid) }}</a>
               } @else {
-                {{ bidderLabel(bid) }}
+                <span [class.you]="bid.bidderUserId === session.userId()">{{
+                  bidderLabel(bid)
+                }}</span>
               }
             </td>
             <td>{{ bid.amount | number }}</td>

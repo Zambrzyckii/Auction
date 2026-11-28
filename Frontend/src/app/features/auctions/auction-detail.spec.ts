@@ -473,6 +473,50 @@ describe('AuctionDetail', () => {
     });
   });
 
+  describe('own bids and bid hint', () => {
+    function load(overrides: Partial<Auction>): void {
+      http.expectOne(URL).flush(auction(overrides));
+      flushBids([]);
+      fixture.detectChanges();
+    }
+
+    function blockLine(): HTMLElement | null {
+      return el().querySelector('form > p.error');
+    }
+
+    it('wraps my label in a you chip and leaves other bidders as links', () => {
+      http.expectOne(URL).flush(auction({}));
+      flushBids([bid({}), bid({ bidderUserId: MY_ID, amount: 180 })]);
+      fixture.detectChanges();
+      const chips = el().querySelectorAll('td > span.you');
+      expect(chips).toHaveLength(1);
+      expect(chips[0].textContent?.trim()).toBe('You');
+      expect(el().querySelectorAll('td > a')).toHaveLength(1);
+      expect(el().querySelector('td > a > span.you')).toBeNull();
+    });
+
+    it('softens the block line while nothing is typed', () => {
+      load({});
+      expect(blockLine()?.classList.contains('hint')).toBe(true);
+    });
+
+    it('turns the block line back to an error once a too low amount is typed', () => {
+      load({ currentPrice: 150 });
+      fixture.componentInstance.bidAmount.set(100);
+      fixture.detectChanges();
+      expect(blockLine()?.classList.contains('error')).toBe(true);
+      expect(blockLine()?.classList.contains('hint')).toBe(false);
+    });
+
+    it('keeps the seller refusal as an error', () => {
+      load({ sellerUserId: MY_ID });
+      fixture.componentInstance.bidAmount.set(200);
+      fixture.detectChanges();
+      expect(blockLine()?.classList.contains('error')).toBe(true);
+      expect(blockLine()?.classList.contains('hint')).toBe(false);
+    });
+  });
+
   describe('status chip and end stamp', () => {
     function load(overrides: Partial<Auction>): void {
       http.expectOne(URL).flush(auction(overrides));
@@ -513,5 +557,53 @@ describe('AuctionDetail', () => {
       expect(stamp()?.getAttribute('data-end')).toBe('nosale');
       expect(stamp()?.classList.contains('in')).toBe(true);
     });
+  });
+});
+
+describe('AuctionDetail without a session', () => {
+  let fixture: ComponentFixture<AuctionDetail>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    installStorageStub();
+    await TestBed.configureTestingModule({
+      imports: [AuctionDetail],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ProfileDirectory, useValue: { ensure: vi.fn(), label: shortId } },
+        { provide: PushClient, useValue: pushStub() },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'abc' }) } },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AuctionDetail);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  it('shows every bidder as a plain label with no chip and no link', () => {
+    http.expectOne(URL).flush(auction({}));
+    http.expectOne(BIDS_URL).flush([bid({}), bid({ bidderUserId: MY_ID, amount: 180 })]);
+    fixture.detectChanges();
+    const labels = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'tr:has(> td) > td:first-child',
+    );
+    expect(labels).toHaveLength(2);
+    labels.forEach((cell) => {
+      expect(cell.querySelector(':scope > span')).not.toBeNull();
+      expect(cell.querySelector('span.you')).toBeNull();
+    });
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('td a')).toHaveLength(0);
   });
 });

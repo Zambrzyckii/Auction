@@ -375,9 +375,49 @@
     transform-origin: center;
   }
 
+  app-auction-detail tr.leading > td:first-child::after {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    margin-left: calc(var(--u) * 3);
+    vertical-align: -3px;
+    background: var(--m-green);
+    -webkit-mask: var(--auction-gavel) center / 100% 100% no-repeat;
+    mask: var(--auction-gavel) center / 100% 100% no-repeat;
+  }
+
+  app-auction-detail span.you {
+    display: inline-block;
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-ink);
+    background: var(--m-taxi);
+    padding: var(--u) calc(var(--u) * 2);
+    vertical-align: middle;
+    @include tools.cut-corners;
+  }
+
+  app-auction-detail form p.error.hint {
+    color: var(--m-mute);
+  }
+
+  app-auction-detail form p.error.hint::before {
+    background: var(--m-line);
+    color: var(--m-text);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     app-auction-detail app-countdown[data-left] {
       transition: color 0.3s ease-out;
+    }
+
+    app-auction-detail form p.error {
+      transition: color 0.2s ease-out;
+    }
+
+    app-auction-detail form p.error::before {
+      transition: background-color 0.2s ease-out;
     }
 
     app-auction-detail app-countdown[data-left='red'] {
