@@ -232,8 +232,11 @@ rules bind every change it makes.
     holds `button.accept` through `:has` (`_profiles.scss:412`).
   - `social-links-section.html` has `data-platform` on its link `li`
     (`social-links-section.html:8`). `_profiles.scss` maps each of the eight platform names to a
-    glyph PNG (`_profiles.scss:548-577`). None of these four hooks adds text to a page, and the old
-    `h3`, `ul`, `li` and button markup stays.
+    glyph PNG (`_profiles.scss:548-577`). The card, the photo, the pager and the attribute hooks add
+    no text node to a page, and the old `h3`, `ul`, `li` and button markup stays. The one addition
+    that shows text is `app-profile-xp`. Once `HudData.wallet` is set it renders the label `XP`
+    (`xp-bar.html:1`) and the value `turnover / nextAt` with `en-US` grouping (`xpLabel`,
+    `xp-bar.ts:7-9`), for example `1,250 / 4,000`.
 - The skin holds no viewport media query (the `@font-face` reason above), sets no `animation` on form
   fields, because signal forms watch validity through their `ng-valid` and `ng-invalid` animations,
   and keeps `--u` at 3px at every width. A table wider than the page scrolls inside `main` or inside
