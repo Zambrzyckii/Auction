@@ -11,6 +11,7 @@ import {
 } from '../../core/api/models';
 import { startPolling } from '../../core/polling/poll';
 import { ProfileDirectory } from '../../core/profiles/profile-directory';
+import { MonogramTonePipe } from '../../pixel/profiles/monogram-tone.pipe';
 import { PlayerCard } from '../../pixel/profiles/player-card';
 import { ProfileAvatar } from './avatar';
 import { Relation, relationTo } from './profile-rules';
@@ -20,7 +21,7 @@ const ME_POLL_MS = 5000;
 
 @Component({
   selector: 'app-player-profile',
-  imports: [DatePipe, PlayerCard, ProfileAvatar],
+  imports: [DatePipe, MonogramTonePipe, PlayerCard, ProfileAvatar],
   templateUrl: './player-profile.html',
 })
 export class PlayerProfile {

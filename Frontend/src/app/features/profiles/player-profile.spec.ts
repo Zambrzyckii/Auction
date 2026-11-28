@@ -193,6 +193,18 @@ describe('PlayerProfile', () => {
     expect(remember).toHaveBeenCalledWith('friend-1', 'bob');
   });
 
+  it('gives each friend pocket a monogram and a tone', () => {
+    flushMe({});
+    http
+      .expectOne(PROFILE_URL)
+      .flush(profile({ friends: [{ userId: 'friend-1', username: 'bob' }] }));
+    fixture.detectChanges();
+    const pocket = el().querySelector('ul.friends > li');
+    expect(pocket?.getAttribute('data-mono')).toBe('b');
+    expect(pocket?.getAttribute('data-tone')).toBe('3');
+    expect(pocket?.hasAttribute('data-long')).toBe(false);
+  });
+
   it('keeps polling every 10 seconds', () => {
     flushMe({});
     http.expectOne(PROFILE_URL).flush(profile({}));

@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { actionState } from '../../core/actions/action-state';
 import { FriendRequestResult, OwnProfile as OwnProfileDto } from '../../core/api/models';
+import { MonogramTonePipe } from '../../pixel/profiles/monogram-tone.pipe';
 import { ProfilePicker } from './profile-picker';
 import { addFriendProblem } from './profile-rules';
 
 @Component({
   selector: 'app-friends-section',
-  imports: [ProfilePicker, RouterLink],
+  imports: [MonogramTonePipe, ProfilePicker, RouterLink],
   templateUrl: './friends-section.html',
 })
 export class FriendsSection {

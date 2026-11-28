@@ -140,6 +140,23 @@ describe('OwnProfile', () => {
     expect(sendLink?.getAttribute('href')).toBe('/transfers?to=friend-1');
   });
 
+  it('gives each friend pocket a monogram and a tone', () => {
+    http.expectOne(ME_URL).flush(
+      ownProfile({
+        friends: [
+          { userId: 'friend-1', username: 'alice' },
+          { userId: 'u-2', username: 'kid_nickel_x' },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const [short, long] = Array.from(el().querySelectorAll('ul.friends > li'));
+    expect(short.getAttribute('data-mono')).toBe('a');
+    expect(short.getAttribute('data-tone')).toBe('3');
+    expect(short.hasAttribute('data-long')).toBe(false);
+    expect(long.hasAttribute('data-long')).toBe(true);
+  });
+
   it('keeps polling every 5 seconds', () => {
     http.expectOne(ME_URL).flush(ownProfile({}));
     vi.advanceTimersByTime(5000);

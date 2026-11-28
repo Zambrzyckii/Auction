@@ -219,4 +219,173 @@
       max-width: 100%;
     }
   }
+
+  ul.friends {
+    --pw: 44;
+    --ph: 58;
+    --avail: 100cqi;
+    --field: calc(
+      round(down, var(--avail) - var(--u) * 17, var(--u) * (var(--pw) + 3)) - var(--u) * 3
+    );
+    --t-pocket: url('/pixel/profiles/pocket.png');
+    grid-template-columns: repeat(auto-fill, calc(var(--u) * var(--pw)));
+    grid-auto-rows: calc(var(--u) * var(--ph));
+    gap: calc(var(--u) * 3);
+    position: relative;
+    width: 100%;
+    justify-content: center;
+    padding: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 14);
+    background:
+      url('/pixel/profiles/ring.png') calc(var(--u) * 2) calc(var(--u) * 3) / calc(var(--u) * 10)
+        calc(var(--u) * 22) repeat-y,
+      var(--m-slat-lo);
+    image-rendering: pixelated;
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 var(--u) 0 #3d3746,
+      0 calc(var(--u) * 2) 0 rgba(13, 11, 18, 0.6);
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: calc(var(--u) * 4);
+      bottom: calc(var(--u) * 4);
+      width: var(--field);
+      left: calc(var(--u) * 14 + (var(--avail) - var(--u) * 20 - var(--field)) / 2);
+      background: var(--t-pocket) 0 0 / calc(var(--u) * (var(--pw) + 3))
+        calc(var(--u) * (var(--ph) + 3)) repeat;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    > li {
+      position: relative;
+      display: grid;
+      grid-template-rows: calc(var(--u) * 18) minmax(0, 1fr) auto auto;
+      justify-items: stretch;
+      align-items: center;
+      gap: var(--u);
+      margin: calc(var(--u) * 2);
+      padding: calc(var(--u) * 2);
+      background: var(--m-paper);
+      color: var(--m-ink);
+      border: var(--u) solid var(--m-ink);
+      box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-paper2);
+      text-align: center;
+      font: 16px/16px var(--m-pixel);
+      text-transform: uppercase;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+
+      &::before {
+        content: attr(data-mono);
+        justify-self: center;
+        width: calc(var(--u) * 18);
+        height: calc(var(--u) * 18);
+        display: grid;
+        place-items: center;
+        font: 54px/54px var(--m-head);
+        text-transform: uppercase;
+        color: var(--m-ink);
+        background: var(--tone, var(--m-common));
+        border: var(--u) solid var(--m-ink);
+        box-shadow:
+          inset var(--u) var(--u) 0 rgba(255, 255, 255, 0.35),
+          inset calc(var(--u) * -1) calc(var(--u) * -1) 0 rgba(23, 18, 28, 0.25);
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          url('/pixel/profiles/plastic.png') 0 0 / calc(var(--u) * 16) calc(var(--u) * 16) no-repeat,
+          linear-gradient(rgba(255, 255, 255, 0.22) 0 0) 0 0 / 100% var(--u) no-repeat;
+      }
+
+      > :is(a, button) {
+        display: block;
+        width: 100%;
+        padding: var(--u) 0;
+        text-align: center;
+        font: 16px/16px var(--m-pixel);
+        justify-self: stretch;
+      }
+
+      > a {
+        color: var(--m-ink);
+        background: var(--m-taxi);
+        border: var(--u) solid var(--m-ink);
+        text-decoration: none;
+        box-shadow:
+          inset 0 var(--u) 0 var(--m-taxi-hi),
+          inset 0 calc(var(--u) * -1) 0 var(--m-taxi-lo);
+
+        &:hover {
+          color: var(--m-ink);
+          background: var(--m-taxi-hi);
+        }
+      }
+
+      &[data-long] {
+        font:
+          20px/16px 'Micro 5',
+          var(--m-pixel);
+        overflow-wrap: normal;
+        white-space: nowrap;
+
+        > :is(a, button) {
+          font: 16px/16px var(--m-pixel);
+        }
+      }
+
+      &[data-tone='0'] {
+        --tone: var(--m-taxi);
+      }
+
+      &[data-tone='1'] {
+        --tone: var(--m-rare);
+      }
+
+      &[data-tone='2'] {
+        --tone: var(--m-epic);
+      }
+
+      &[data-tone='3'] {
+        --tone: var(--m-green);
+      }
+
+      &[data-tone='4'] {
+        --tone: var(--m-pink);
+      }
+
+      &[data-tone='5'] {
+        --tone: var(--m-red-hi);
+      }
+
+      &[data-tone='6'] {
+        --tone: var(--m-common);
+      }
+
+      &[data-tone='7'] {
+        --tone: var(--m-lamp);
+      }
+    }
+  }
+
+  app-player-profile ul.friends {
+    --ph: 34;
+    --t-pocket: url('/pixel/profiles/pocket-small.png');
+
+    > li {
+      grid-template-rows: calc(var(--u) * 18) minmax(0, 1fr);
+    }
+  }
+
+  @supports not (width: round(down, 1px, 1px)) {
+    ul.friends::before {
+      display: none;
+    }
+  }
 }
