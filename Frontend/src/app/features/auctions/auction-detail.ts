@@ -12,6 +12,7 @@ import { ProfileDirectory } from '../../core/profiles/profile-directory';
 import { AUCTION_SETTLE_MS } from '../../core/push/push-topics';
 import { idMatches, refreshOn } from '../../core/push/refresh-on';
 import { AuctionBackdrop } from '../../pixel/auctions/backdrop';
+import { EndStamp } from '../../pixel/auctions/end-stamp';
 import { ExtensionTag } from '../../pixel/auctions/extension-tag';
 import { PriceBump } from '../../pixel/auctions/price-bump';
 import { Countdown } from '../../pixel/items/countdown';
@@ -32,6 +33,7 @@ const CONFIRM_WAIT_MS = 20_000;
     AuctionBackdrop,
     PriceBump,
     ExtensionTag,
+    EndStamp,
   ],
   templateUrl: './auction-detail.html',
 })

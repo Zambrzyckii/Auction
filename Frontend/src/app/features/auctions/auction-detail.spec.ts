@@ -472,4 +472,46 @@ describe('AuctionDetail', () => {
       expect(endsCell().querySelector('app-extension-tag .tag[data-text="+30 s"]')).not.toBeNull();
     });
   });
+
+  describe('status chip and end stamp', () => {
+    function load(overrides: Partial<Auction>): void {
+      http.expectOne(URL).flush(auction(overrides));
+      flushBids([]);
+      fixture.detectChanges();
+    }
+
+    const stamp = () => el().querySelector('.lot-row > app-end-stamp .stamp') as HTMLElement | null;
+
+    it('wraps the status text in a chip carrying the status', () => {
+      load({});
+      const chip = el().querySelector('td > span.status[data-status="Active"]');
+      expect(chip?.textContent).toBe('Active');
+    });
+
+    it('puts the end stamp in the lot row without adding text to it', () => {
+      load({});
+      expect(el().querySelector('.lot-row > app-end-stamp')).not.toBeNull();
+      expect(el().querySelector('.lot-row')?.textContent).toBe('Rusty Sword');
+    });
+
+    it('shows the dots for a pending auction', () => {
+      load({ status: 'Pending' });
+      expect(el().querySelectorAll('.lot-row app-end-stamp .dots > i')).toHaveLength(3);
+    });
+
+    it('shows a sold stamp without the slam when the page loads on a closed auction', () => {
+      load({ status: 'Closed', currentWinningUserId: 'cafebabe-0000-0000-0000-000000000000' });
+      expect(el().querySelector('.stamp[data-end=sold]')).not.toBeNull();
+      expect(stamp()?.classList.contains('in')).toBe(false);
+    });
+
+    it('slams the stamp in when a poll sees the auction close', () => {
+      load({});
+      expect(stamp()).toBeNull();
+      vi.advanceTimersByTime(2500);
+      load({ status: 'Closed' });
+      expect(stamp()?.getAttribute('data-end')).toBe('nosale');
+      expect(stamp()?.classList.contains('in')).toBe(true);
+    });
+  });
 });

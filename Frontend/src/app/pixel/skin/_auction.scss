@@ -488,4 +488,29 @@
       }
     }
   }
+
+  app-auction-detail td.lot app-item-tile.lot ~ app-end-stamp {
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+    width: calc(192px + var(--u) * 2);
+    height: calc(192px + var(--u) * 2);
+  }
+
+  app-auction-detail td.lot app-end-stamp > .stamp {
+    font: 24px/24px var(--m-pixel);
+    padding: var(--u) calc(var(--u) * 3);
+    border-width: calc(var(--u) * 2);
+  }
+
+  app-auction-detail td.lot app-end-stamp > .dots {
+    gap: calc(var(--u) * 3);
+    margin-bottom: calc(var(--u) * 4);
+    padding: calc(var(--u) * 2) calc(var(--u) * 3);
+  }
+
+  app-auction-detail td.lot app-end-stamp > .dots i {
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 3);
+  }
 }

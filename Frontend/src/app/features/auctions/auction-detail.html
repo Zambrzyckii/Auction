@@ -13,14 +13,16 @@
         <span class="lot-row"
           ><app-item-tile size="lot" [name]="auction.itemName" [rarity]="auction.itemRarity" />{{
             auction.itemName
-          }}</span
-        >
+          }}<app-end-stamp [status]="auction.status" [winner]="auction.currentWinningUserId"
+        /></span>
         <span class="rarity" [attr.data-rarity]="auction.itemRarity">{{ auction.itemRarity }}</span>
       </td>
     </tr>
     <tr>
       <th>Status</th>
-      <td>{{ auction.status }}</td>
+      <td>
+        <span class="status" [attr.data-status]="auction.status">{{ auction.status }}</span>
+      </td>
     </tr>
     <tr>
       <th>Current price</th>
