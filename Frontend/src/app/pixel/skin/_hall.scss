@@ -209,4 +209,53 @@
       }
     }
   }
+
+  :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left] {
+    display: inline-block;
+    transform-origin: left center;
+  }
+
+  :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left='amber'] {
+    color: var(--m-taxi);
+  }
+
+  :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left='red'] {
+    color: var(--m-red-hi);
+  }
+
+  :is(app-auction-list, app-my-auctions) app-item-tile[data-rarity='Legendary']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 var(--u) var(--m-taxi-hi),
+      inset 0 0 0 calc(var(--u) * 2) var(--m-glint-soft);
+    opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left] {
+      transition: color 0.3s ease-out;
+    }
+
+    :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left='red'] {
+      animation: auction-beat 1s ease-out infinite;
+    }
+
+    :is(app-auction-list, app-my-auctions) app-item-tile[data-rarity='Legendary']::before {
+      animation: auction-edge 3.2s ease-in-out infinite;
+    }
+
+    @keyframes auction-edge {
+      0%,
+      100% {
+        opacity: 0.8;
+      }
+
+      50% {
+        opacity: 0.15;
+      }
+    }
+  }
 }

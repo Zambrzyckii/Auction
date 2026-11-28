@@ -80,6 +80,20 @@ describe('AuctionList', () => {
     expect(el().querySelector('a[href="/auctions/abc"]')).not.toBeNull();
   });
 
+  it('colours the countdown of a row that ends within a minute', () => {
+    http
+      .expectOne('/api/auctions?limit=50')
+      .flush([auction({ endsOn: new Date(Date.now() + 45_000).toISOString() })]);
+    fixture.detectChanges();
+    expect(el().querySelector('tr app-countdown[data-left="amber"]')).not.toBeNull();
+  });
+
+  it('marks the tile of a Legendary row', () => {
+    http.expectOne('/api/auctions?limit=50').flush([auction({ itemRarity: 'Legendary' })]);
+    fixture.detectChanges();
+    expect(el().querySelector('td.lot app-item-tile[data-rarity="Legendary"]')).not.toBeNull();
+  });
+
   it('shows an empty-state message', () => {
     http.expectOne('/api/auctions?limit=50').flush([]);
     fixture.detectChanges();

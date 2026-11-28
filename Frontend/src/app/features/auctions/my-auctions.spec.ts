@@ -135,6 +135,12 @@ describe('MyAuctions', () => {
     expect(el().querySelector('.error')).not.toBeNull();
   });
 
+  it('colours the countdown of a running auction that ends within a minute', () => {
+    http.expectOne(URL).flush([auction({ endsOn: new Date(Date.now() + 45_000).toISOString() })]);
+    fixture.detectChanges();
+    expect(el().querySelector('table.running app-countdown[data-left="amber"]')).not.toBeNull();
+  });
+
   describe('status chips and end stamps', () => {
     function load(): void {
       http.expectOne(URL).flush([
