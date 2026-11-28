@@ -1,0 +1,9 @@
+<span class="xp-k">XP</span>
+<span
+  class="xp-bar"
+  role="progressbar"
+  aria-label="Progress to the next level"
+  [attr.aria-valuenow]="percent()"
+  ><i [style.--seg]="segments()"></i
+></span>
+<span class="xp-v">{{ label() }}</span>

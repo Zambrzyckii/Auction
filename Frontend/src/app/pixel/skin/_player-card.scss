@@ -449,4 +449,46 @@ $ring-mask:
       }
     }
   }
+
+  app-xp-bar {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: calc(var(--u) * 2) calc(var(--u) * 3);
+    align-items: center;
+    justify-content: start;
+    padding-inline: calc(var(--u) * 4);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  .xp-k {
+    color: var(--m-green);
+  }
+
+  .xp-bar {
+    display: block;
+    width: calc(var(--u) * 94);
+    height: calc(var(--u) * 7);
+    padding: var(--u);
+    background: var(--m-ink);
+    box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-panel2);
+  }
+
+  .xp-bar > i {
+    display: block;
+    height: 100%;
+    width: calc(var(--u) * 4 * var(--seg));
+    background: repeating-linear-gradient(
+      90deg,
+      var(--m-green) 0 calc(var(--u) * 3),
+      transparent calc(var(--u) * 3) calc(var(--u) * 4)
+    );
+    box-shadow: inset 0 var(--u) 0 rgba(255, 255, 255, 0.25);
+  }
+
+  .xp-v {
+    grid-column: 2;
+    font-variant-numeric: tabular-nums;
+  }
 }

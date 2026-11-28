@@ -1,12 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { tokenWithClaims } from '../../../testing/token-fixture';
-import { OwnProfile as OwnProfileDto } from '../../core/api/models';
+import { OwnProfile as OwnProfileDto, Wallet } from '../../core/api/models';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { ProfileDirectory } from '../../core/profiles/profile-directory';
+import { HudData } from '../hub/hud-data';
 import { OwnProfile } from './own-profile';
 
 const USER_ID = '26a451d4-dd74-4a58-859f-636aca258443';
@@ -32,6 +34,7 @@ describe('OwnProfile', () => {
   let fixture: ComponentFixture<OwnProfile>;
   let http: HttpTestingController;
   let remember: ReturnType<typeof vi.fn>;
+  let hud: { wallet: ReturnType<typeof signal<Wallet | null>> };
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -40,6 +43,7 @@ describe('OwnProfile', () => {
       tokenWithClaims({ nameid: USER_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
     );
     remember = vi.fn();
+    hud = { wallet: signal<Wallet | null>(null) };
     await TestBed.configureTestingModule({
       imports: [OwnProfile],
       providers: [
@@ -47,6 +51,7 @@ describe('OwnProfile', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ProfileDirectory, useValue: { remember } },
+        { provide: HudData, useValue: hud },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -181,6 +186,7 @@ describe('OwnProfile', () => {
     expect(childTags()).toEqual([
       'h2',
       'app-player-card',
+      'app-profile-xp',
       'table',
       'app-avatar-section',
       'app-friends-section',
@@ -199,6 +205,7 @@ describe('OwnProfile', () => {
     expect(childTags()).toEqual([
       'h2',
       'app-player-card',
+      'app-profile-xp',
       'table',
       'p',
       'app-avatar-section',
@@ -206,6 +213,24 @@ describe('OwnProfile', () => {
       'app-social-links-section',
     ]);
     expect(el().querySelector('table')?.nextElementSibling?.matches('p.notice')).toBe(true);
+  });
+
+  it('puts the XP bar right after the player card', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    hud.wallet.set({ availableFunds: 0, lockedFunds: 0, lifetimeTurnover: 6500 });
+    fixture.detectChanges();
+    const xp = el().querySelector('app-player-card')?.nextElementSibling;
+    expect(xp?.tagName).toBe('APP-PROFILE-XP');
+    expect(xp?.querySelector('.xp-v')?.textContent).toBe('6,500 / 9,000');
+    const lit = (xp?.querySelector('.xp-bar > i') as HTMLElement).style.getPropertyValue('--seg');
+    expect(lit).toBe('12');
+  });
+
+  it('renders no XP bar while the wallet is unknown', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    expect(el().querySelector('app-xp-bar')).toBeNull();
   });
 
   it('labels the card back rows in order', () => {
