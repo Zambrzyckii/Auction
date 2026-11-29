@@ -113,12 +113,13 @@ rules bind every change it makes.
   elements and classes the templates already have, so a new page gets the look without a template
   change and the three frame pages stay untouched. The exception is the item templates, the war
   page, the three casino pages, the bank and transfers pages, the pawnshop page, the auction detail
-  and my auctions pages and the own and player profile pages with their friends and social links
-  sections, which gained these hooks for the item tiles, the shelf, the war scene, the casino
-  scenes, the bank scene, the pawnshop scene, the auction extras and the player card with its
-  binder, slips and stickers, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`,
-  `_workshop.scss`, `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`,
-  `_profiles.scss` and `_player-card.scss`.
+  and my auctions pages, the own and player profile pages with their friends and social links
+  sections and the warehouse list and my wars pages, which gained these hooks for the item tiles,
+  the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the auction
+  extras, the player card with its binder, slips and stickers and the storage yard, styled by
+  `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_casino.scss`,
+  `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_profiles.scss`, `_player-card.scss` and
+  `_warehouses.scss`.
   - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`, and no hook of its own for the
     auction extras. Its countdowns get `data-left` from `app-countdown` and its Legendary tiles an
     edge, both styled by `_hall.scss`.
@@ -237,6 +238,17 @@ rules bind every change it makes.
     that shows text is `app-profile-xp`. Once `HudData.wallet` is set it renders the label `XP`
     (`xp-bar.html:1`) and the value `turnover / nextAt` with `en-US` grouping (`xpLabel`,
     `xp-bar.ts:7-9`), for example `1,250 / 4,000`.
+  - `warehouse-list.html` has `p.no-wars` for an empty list (`warehouse-list.html:32`). Each war
+    `tr` has `[attr.data-tier]="war.tier"`, `[attr.data-status]="war.status"` and
+    `[attr.data-unit]="war.publicWarehouseId | unitNumber"` (`warehouse-list.html:48-50`), and the
+    players `td` has `[attr.data-players]="war.players"` (`warehouse-list.html:58`).
+    `UnitNumberPipe` sits in the component's `imports` (`warehouse-list.ts:20`).
+  - `warehouse-history.html` has `p.no-history` for an empty history (`warehouse-history.html:5`)
+    and `[attr.data-outcome]="warOutcome(war)"` on `td.outcome` (`warehouse-history.html:23`). The
+    value is `running`, `won`, `lost` or `cancelled` (`WarOutcome`, `warehouse-rules.ts:3`), and
+    the cell keeps its text. The `tr` of this table has no hook.
+  - Both tables keep their header row and every cell's text. `_warehouses.scss` adds its labels
+    through pseudo-element `content`, so these hooks add no text node.
 - The skin holds no viewport media query (the `@font-face` reason above), sets no `animation` on form
   fields, because signal forms watch validity through their `ng-valid` and `ng-invalid` animations,
   and keeps `--u` at 3px at every width. A table wider than the page scrolls inside `main` or inside
@@ -265,6 +277,10 @@ rules bind every change it makes.
   stylesheet, because `_war.scss` dresses it. At 1200 px and up the scene is sticky and
   `_war.scss` sets `overflow-x: clip` on `main`, so a wide table is clipped there instead of
   scrolling, because any scrolling ancestor of a sticky element disables the stickiness.
+  `unit-number.ts` holds the pure `UnitNumberPipe` (`unitNumber`, a plain name like `monogramTone`,
+  `unit-number.ts:4`), which the war list uses for the number on each unit door. It returns
+  `String((fnv1a(id) % 900) + 100)` (`unit-number.ts:7`), so the number runs from 100 to 999, with
+  `fnv1a` from `profiles/card-print.ts:5`.
 - `pixel/casino/` holds the three casino scenes, the cage on `/casino`, the roulette table and the
   blackjack table. The art modules are `sprites.ts` (chips, cards, plates, neon and the carpet and
   wallpaper builders), `floor.ts` (people, props and the slot machine), `rooms.ts` (the three baked
@@ -522,6 +538,40 @@ rules bind every change it makes.
     `app-avatar-section` ties with the panel rule at `_profiles.scss:5-9`. The player table rule in
     the 760 query (`:219`) ties with the card back block (`:134`), so it must stay after it, and
     `_skin.scss:10-11` loads `_profiles.scss` before `_player-card.scss`.
+- `_warehouses.scss` dresses the war list and my wars as a storage yard, and its first block
+  (`:3-21`) is older and lays out `p.invites` and `p.raises` of the war page. The yard block makes
+  `app-warehouse-list` and `app-warehouse-history` blocks and declares the `--y-*` colours and the
+  two padlock SVGs on them (`:24-42`). Everything else comes from the street's `--m-*` tokens, the
+  `--m-pixel` and `--m-head` fonts and `--u`. Both tables keep their header row for assistive tech
+  and clip it to 1 px (`:73-79`, `:641-647`).
+  - The list is a grid of unit doors, `repeat(auto-fit, minmax(min(100%, 340px), 1fr))`
+    (`:46-72`). Each `tr:has(> td)` is one door with a named grid of six rows and is its own inline-size
+    container (`:80-102`). Its `::before` is the `UNIT` plate that prints `attr(data-unit)`
+    (`:112-125`) and its `::after` is the roll-up door (`:126-153`). On a `Bidding` war the door
+    rides up and leaves a lit gap at the bottom (`:154-179`).
+  - The nine cells are styled by position. 1 is the tier stencil, painted `--y-paint` by
+    `data-tier` `Small`, `Medium` or `Large` and sized with `16cqi` of the door (`:180-208`). 2 is
+    the status lamp, green, or amber on a `Bidding` war with a beacon in `::after` (`:209-265`).
+    3 is the estimate on cardboard (`:266-299`), 4 the fee tag (`:300-325`), 5 the price slate
+    (`:326-353`), 6 the item crate (`:354-377`), 8 the LED timing strip, which shows `- - : - -`
+    while empty (`:378-403`), 7 the padlocks (`:404-468`) and 9 the Detail pull bar (`:469-490`).
+    Cells 3 to 6 print their captions through `::before` or `::after`, and the template text stays.
+  - The padlocks are one `::before` background of five hasps. `data-players` `1` to `5` closes that
+    many, and any other count leaves all five open (`:444-468`). `maxPlayers` comes from the server
+    options (`WarehousesOptions.cs:6`). Assumption, not checked against the deployed config: the
+    value is 5, as in the specs (`warehouse-list.spec.ts:29`), so a larger limit would need more
+    hasps.
+  - `section.invites` is a fence with one pinned note per `li` (`:491-562`) and the Decline button
+    shrinks (`:563-569`). `p.no-wars` is a closed gate (`:570-616`).
+  - My wars is a clipboard with its clip at the top, and each `tr:has(> td)` is a receipt stub,
+    with two rows in three tilted slightly (`:620-667`). Each cell is labelled by `::before` (`:679-711`), the Reason is
+    handwritten and hidden while empty (`:712-723`) and the stamp is `td.outcome::after`
+    (`:732-766`), `YOU WON` for `won`, `SOLD` for `lost`, `VOID` for `cancelled` and `LIVE` for
+    `running`. `p.no-history` is an empty clipboard (`:767-791`).
+  - The only animation is the beacon `y-beacon`, a 2 s rotation inside
+    `prefers-reduced-motion: no-preference` (`:794-806`). Outside it the beam stays at
+    `opacity: 0` (`:264`). One `@container (max-width: 699px)` block trims the door padding and gap
+    (`:808-817`).
 - The skin sets the page density in `_base.scss` and `_panels.scss`. `main` has no max width, a
   `4u` top padding, each routed page is a grid with a `4u` gap between its blocks, and panels have a
   `4u` padding and a `3u` gap. `_base.scss` sets `max-width: none` on `main` because
@@ -535,7 +585,8 @@ rules bind every change it makes.
   animation values outrank normal declarations. A shelf card drops once. `appDropOnce` marks it
   `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`, because a sort
   press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and
-  transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_auction.scss`,
+  transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_warehouses.scss`,
+  `_auction.scss`,
   `_hall.scss`, `_player-card.scss` and `item-tile.scss` sits inside
   `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
   goes. The button and games link transition in `_controls.scss` sits outside it, and a
