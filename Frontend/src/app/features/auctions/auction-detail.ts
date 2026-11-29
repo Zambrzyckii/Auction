@@ -114,8 +114,11 @@ export class AuctionDetail {
     refreshOn(this.bidsPoller, 'AuctionChanged', thisAuction, AUCTION_SETTLE_MS);
     effect(() => {
       const status = this.poller.value()?.status;
-      if (status === 'Closed' || status === 'Cancelled') {
-        this.poller.stop();
+      if (status !== 'Closed' && status !== 'Cancelled') {
+        return;
+      }
+      this.poller.stop();
+      if (this.bidsPoller.value() !== null) {
         this.bidsPoller.stop();
       }
     });

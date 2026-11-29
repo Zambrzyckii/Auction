@@ -144,6 +144,35 @@ describe('AuctionDetail', () => {
     http.expectNone(BIDS_URL);
   });
 
+  it('loads the bids of a closed auction whose read lands first', () => {
+    http.expectOne(URL).flush(
+      auction({
+        status: 'Closed',
+        currentPrice: 220,
+        currentWinningUserId: 'cafebabe-0000-0000-0000-000000000000',
+      }),
+    );
+    fixture.detectChanges();
+    flushBids([bid({ amount: 220 })]);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('220');
+    expect(el().textContent).not.toContain('No bids yet');
+    vi.advanceTimersByTime(10_000);
+    http.expectNone(URL);
+    http.expectNone(BIDS_URL);
+  });
+
+  it('loads the bids of a cancelled auction whose read lands first', () => {
+    http.expectOne(URL).flush(auction({ status: 'Cancelled' }));
+    fixture.detectChanges();
+    flushBids([]);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('No bids yet');
+    vi.advanceTimersByTime(10_000);
+    http.expectNone(URL);
+    http.expectNone(BIDS_URL);
+  });
+
   it('says not found on a 404', () => {
     http.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
     http.expectOne(BIDS_URL).flush(null, { status: 404, statusText: 'Not Found' });
