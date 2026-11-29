@@ -43,6 +43,7 @@ export class Blackjack {
   readonly actionBalance = signal<number | null>(null);
   private lostHandId: string | null = null;
   private staleCasino: CasinoDto | null = null;
+  private balanceBeforeRun: number | null = null;
 
   readonly balance = computed<number | null>(() => {
     const casino = this.casinoPoller.value();
@@ -132,14 +133,17 @@ export class Blackjack {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.holdTimer));
     effect(() => {
       const casino = this.casinoPoller.value();
-      if (casino === null || casino === this.staleCasino || this.action.pending()) {
+      const pending = this.action.pending();
+      const balanceBefore = this.balanceBeforeRun;
+      this.balanceBeforeRun = untracked(this.balance);
+      if (casino === null || casino === this.staleCasino || pending) {
         return;
       }
       const before = untracked(this.hand);
       const next = reconcileHand(before, casino.activeBlackjackHand);
       const vanished = before !== null && before.status === 'InProgress' && next === null;
       if (vanished) {
-        untracked(() => this.hold());
+        untracked(() => this.hold(balanceBefore));
       }
       if (next !== before) {
         this.hand.set(next);
@@ -189,11 +193,11 @@ export class Blackjack {
     }
   }
 
-  private hold(): void {
+  private hold(balance: number | null = this.shownBalance()): void {
     if (this.held() !== null) {
       return;
     }
-    this.held.set({ hand: this.shownHand(), balance: this.shownBalance() });
+    this.held.set({ hand: this.shownHand(), balance });
     this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
   }
 

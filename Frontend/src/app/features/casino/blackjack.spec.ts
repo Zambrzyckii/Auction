@@ -529,6 +529,7 @@ describe('Blackjack with a staging scene', () => {
     expect(button('button.stand')).not.toBeNull();
     expect(button('button.stand')!.disabled).toBe(true);
     expect(el().querySelector('.deal-form')).toBeNull();
+    expect(el().textContent).toContain('Chip balance: 90');
 
     stub().settled.emit(null);
     fixture.detectChanges();
@@ -545,6 +546,7 @@ describe('Blackjack with a staging scene', () => {
     settle();
     expect(el().querySelector('.auto-stood')).not.toBeNull();
     expect(el().querySelector('.outcome')?.textContent).toContain('Lose');
+    expect(el().textContent).toContain('Chip balance: 110');
   });
 
   it('shows the result after RESULT_HOLD_MS without a settle', () => {
