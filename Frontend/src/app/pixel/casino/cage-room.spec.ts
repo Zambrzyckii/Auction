@@ -97,7 +97,7 @@ describe('CageRoom', () => {
 
   it('builds and resizes without throwing', () => {
     const r = room();
-    expect(() => r.resize(960, 400)).not.toThrow();
+    expect(() => r.resize(960)).not.toThrow();
     expect(r.focusX).toBe(240);
   });
 
@@ -175,7 +175,7 @@ describe('CageRoom', () => {
     { kind: 'cashout', amount: 350.5 },
   ] as const)('playMove runs $kind to its end', (move) => {
     const r = room();
-    r.resize(960, 400);
+    r.resize(960);
     r.set({ chips: 1250, cash: 2840, pending: move.kind === 'pending' });
     expect(() => {
       r.playMove(move);

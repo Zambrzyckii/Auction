@@ -1,10 +1,8 @@
 import { fontsReady } from '../street/fonts';
 import { bootStreet, canRunScene, StreetBootDeps } from '../street/street-boot';
 
-const HEIGHT_SHARE = 0.5;
-
 export interface RoomHandle {
-  resize(cssWidth?: number, maxHeight?: number): void;
+  resize(cssWidth?: number): void;
   readonly size: { scale: number; width: number; height: number };
   readonly focusX: number;
   pause(): void;
@@ -88,7 +86,7 @@ export class RoomHost<O, H extends RoomHandle> {
     const room = this.room;
     if (!room) return;
     const frame = this.parts.frame();
-    room.resize(frame.clientWidth, Math.round(innerHeight * HEIGHT_SHARE));
+    room.resize(frame.clientWidth);
     const { scale, width } = room.size;
     if (width > frame.clientWidth) {
       frame.scrollLeft = Math.max(0, room.focusX * scale - frame.clientWidth / 2);

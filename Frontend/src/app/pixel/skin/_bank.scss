@@ -11,8 +11,11 @@
     overflow-y: hidden;
     background: var(--m-field-lo);
     border: var(--u) solid var(--m-ink);
-    scrollbar-width: thin;
-    scrollbar-color: var(--m-line) var(--m-ink);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   app-bank-scene canvas.scene {

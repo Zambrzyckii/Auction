@@ -250,8 +250,8 @@ rules bind every change it makes.
     holds `app-roulette` is the container `roulette` (`_casino.scss:81-83`), and from a `main` 1550
     px wide (`@container roulette (min-width: 1550px)`, `:85`) the page grid has two columns, the
     forms on the left and the scene on the right across 24 rows, with the scene column at least
-    `960px + var(--u) * 2` so `Room.resize` keeps scale 2 at 1906 px. Below that the page stays one
-    column. The rule has no media query, as the global stylesheet may hold none.
+    `960px + var(--u) * 2`, so the frame is 960 px wide and `Room.resize` picks scale 2 with nothing
+    trimmed. Below that the page stays one column. The rule has no media query, as the global stylesheet may hold none.
   - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
     right after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format`
     inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
@@ -391,10 +391,13 @@ rules bind every change it makes.
   constructor callback, and import nothing from Angular. The components
   `app-cage-scene`, `app-roulette-scene` and `app-blackjack-scene` take their data as inputs, the
   last two also emit `settled`, and carry no stylesheet, because `_casino.scss` dresses them. Their
-  canvas is `aria-hidden`. `Room.resize` picks the largest whole scale, at most 4 and at least 1,
-  that fits both the frame width and half the window height (`HEIGHT_SHARE` in `room-host.ts`). A
-  frame narrower than the 480 px canvas scrolls inside itself and `RoomHost` centres the scene's
-  `focusX`. The rooms read every number from the server. The roulette room stages `pocket`,
+  canvas is `aria-hidden`. `Room.resize` takes `coverScale` of the frame width, the smallest whole
+  scale whose canvas covers the frame (`ceil(width / 480)`), one step less when that would trim more
+  than a third of the canvas, clamped to 1 through 6 (`MAX_SCALE`). It has no height bound, so a
+  scene may cover most of the window and the page scrolls. The canvas is then wider than the frame,
+  the frame scrolls sideways inside itself (its scrollbar is hidden in `_casino.scss`, `_bank.scss`
+  and `_pawnshop.scss`) and `RoomHost` centres the scene's `focusX`. `DeskView.resize` takes only a
+  width, so the wallet desk is not affected. The rooms read every number from the server. The roulette room stages `pocket`,
   `totalStake`, `totalPayout` and each bet's `payout`, and the blackjack room stages the totals,
   outcome and payout of the hand. Neither
   computes a rule or a payout. The arithmetic on those numbers, in the rooms and the watch helpers,

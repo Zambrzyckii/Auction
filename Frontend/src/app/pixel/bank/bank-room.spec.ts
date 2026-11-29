@@ -132,11 +132,11 @@ describe('BankRoom', () => {
     expect(mod.STAMP_PAID).toEqual(['#3a2a08', '#7a5a14', '#d9a520', '#ffd75e']);
   });
 
-  it('builds, resizes to scale 2 and focuses the loan window', () => {
+  it('builds, resizes to scale 4 and focuses the loan window', () => {
     const r = make();
     expect(requests).toBe(0);
-    r.resize(1906, 458);
-    expect(r.size).toEqual({ scale: 2, width: 960, height: 400 });
+    r.resize(1906);
+    expect(r.size).toEqual({ scale: 4, width: 1920, height: 800 });
     expect(r.focusX).toBe(244);
   });
 
@@ -367,7 +367,7 @@ describe('BankRoom', () => {
 
     it('requests no frame in a reduced room', () => {
       const r = make({ reduced: true });
-      r.resize(960, 400);
+      r.resize(960);
       r.place(shown(overdue()));
       r.setOffers(offers);
       r.setWallet({ availableFunds: 1, lifetimeTurnover: 1 });

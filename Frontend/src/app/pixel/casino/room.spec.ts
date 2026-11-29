@@ -91,49 +91,56 @@ describe('Room', () => {
 
   describe('resize', () => {
     it.each([
-      [1906, 458, 2],
-      [400, 917, 1],
-      [3000, 2000, 4],
-      [2000, 300, 1],
-    ])('fits %i x %i at scale %i', (width, height, scale) => {
+      [1906, 4],
+      [1864, 4],
+      [1180, 3],
+      [980, 3],
+      [640, 2],
+      [600, 1],
+      [400, 1],
+      [480, 1],
+      [2400, 5],
+      [3000, 6],
+      [5000, 6],
+    ])('covers a frame %i px wide at scale %i', (width, scale) => {
       const r = room();
-      r.resize(width, height);
+      r.resize(width);
       expect(r.s).toBe(scale);
       expect(r.size).toEqual({ scale, width: 480 * scale, height: 200 * scale });
     });
 
     it('keeps the current scale with no arguments', () => {
       const r = room();
-      r.resize(1906, 458);
+      r.resize(1906);
       r.resize();
-      expect(r.size.scale).toBe(2);
+      expect(r.size.scale).toBe(4);
     });
   });
 
   describe('resize with an unchanged size', () => {
     it('leaves the canvas width alone on a second identical resize', () => {
       const r = room();
-      r.resize(1906, 458);
+      r.resize(1906);
       const width = vi.spyOn(HTMLCanvasElement.prototype, 'width', 'set');
-      r.resize(1906, 458);
-      r.resize(1950, 458);
+      r.resize(1906);
+      r.resize(1900);
       expect(width).not.toHaveBeenCalled();
       width.mockRestore();
     });
 
     it('still resizes when the scale changes', () => {
       const r = room();
-      r.resize(1906, 458);
+      r.resize(1906);
       const width = vi.spyOn(HTMLCanvasElement.prototype, 'width', 'set');
-      r.resize(2900, 800);
-      expect(width).toHaveBeenCalledWith(480 * 4);
+      r.resize(2900);
+      expect(width).toHaveBeenCalledWith(480 * 6);
       width.mockRestore();
     });
 
     it('sizes the first call even when the scale stays at one', () => {
       const cv = document.createElement('canvas');
       const r = new TestRoom(cv);
-      r.resize(480, 200);
+      r.resize(480);
       expect(cv.style.width).toBe('480px');
       expect(cv.style.height).toBe('200px');
     });

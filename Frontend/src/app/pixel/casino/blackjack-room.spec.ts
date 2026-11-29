@@ -153,7 +153,7 @@ describe('BlackjackRoom', () => {
   it('builds and resizes without throwing and requests no frame', () => {
     const { r } = make();
     expect(requests).toBe(0);
-    expect(() => r.resize(960, 400)).not.toThrow();
+    expect(() => r.resize(960)).not.toThrow();
     expect(r.focusX).toBe(240);
     expect(r.idle).toBe(true);
     expect(r.felt).toEqual({ player: [], dealer: [], hole: false, circle: 0 });
