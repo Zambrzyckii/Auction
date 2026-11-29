@@ -3,6 +3,8 @@ services:
     ports: !reset []
 
   gateway:
+    build: !reset null
+    image: ghcr.io/zambrzyckii/auction-gateway:${IMAGE_TAG:?IMAGE_TAG is required}
     ports: !override
       - "127.0.0.1:8080:80"
 
