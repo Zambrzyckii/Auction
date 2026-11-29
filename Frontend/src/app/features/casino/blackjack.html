@@ -1,8 +1,9 @@
 <h2>Blackjack</h2>
 <p><a routerLink="/casino">Back to the casino</a></p>
+<app-blackjack-scene [hand]="hand()" [chips]="balance()" (settled)="onSettled($event)" />
 @if (casinoPoller.value(); as casino) {
-  <p>Chip balance: {{ balance() | number }}</p>
-  @if (hand(); as current) {
+  <p class="chip-balance">Chip balance: {{ shownBalance() | number }}</p>
+  @if (shownHand(); as current) {
     <section class="table">
       <p class="dealer">
         Dealer:
@@ -30,17 +31,27 @@
       </p>
       @if (current.status === 'InProgress') {
         <p class="auto-stand">Auto-stand in {{ autoStandIn(current) }}</p>
-        <button type="button" class="hit" (click)="act('Hit')" [disabled]="action.pending()">
+        <button
+          type="button"
+          class="hit"
+          (click)="act('Hit')"
+          [disabled]="action.pending() || holding()"
+        >
           Hit
         </button>
-        <button type="button" class="stand" (click)="act('Stand')" [disabled]="action.pending()">
+        <button
+          type="button"
+          class="stand"
+          (click)="act('Stand')"
+          [disabled]="action.pending() || holding()"
+        >
           Stand
         </button>
         <button
           type="button"
           class="double"
           (click)="act('Double')"
-          [disabled]="action.pending() || !doubleAllowed()"
+          [disabled]="action.pending() || holding() || !doubleAllowed()"
         >
           Double
         </button>
@@ -54,7 +65,7 @@
         <button type="button" class="new-hand" (click)="newHand()">New hand</button>
       }
     </section>
-  } @else if (balance() === 0) {
+  } @else if (shownBalance() === 0) {
     <p class="buy-first">Buy chips first. <a routerLink="/casino">Go to the casino</a></p>
   } @else {
     <form class="deal-form" (submit)="$event.preventDefault(); deal()">
@@ -65,7 +76,7 @@
       <button
         type="submit"
         class="deal"
-        [disabled]="action.pending() || dealFormProblem() !== null"
+        [disabled]="action.pending() || holding() || dealFormProblem() !== null"
       >
         Deal
       </button>

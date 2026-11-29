@@ -1,0 +1,278 @@
+@use 'tools';
+
+@include tools.inside {
+  td.lot {
+    font: 27px/27px var(--m-head);
+    vertical-align: middle;
+  }
+
+  tr:has(> td.lot) > td {
+    vertical-align: middle;
+  }
+
+  td.lot app-item-tile {
+    margin-right: calc(var(--u) * 4);
+  }
+
+  .rarity {
+    display: inline-block;
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-ink);
+    padding: var(--u) calc(var(--u) * 2);
+    background: var(--m-common);
+    @include tools.cut-corners;
+  }
+
+  .rarity:not([data-rarity]) {
+    display: none;
+  }
+
+  .rarity[data-rarity='Rare'] {
+    background: var(--m-rare);
+  }
+
+  .rarity[data-rarity='Epic'] {
+    background: var(--m-epic);
+  }
+
+  .rarity[data-rarity='Legendary'] {
+    background: var(--m-legend);
+  }
+
+  tr.leading > td:first-child {
+    box-shadow: inset calc(var(--u) * 2) 0 0 var(--m-green);
+  }
+
+  td.lot .lot-row {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  td.lot .rarity {
+    vertical-align: middle;
+  }
+
+  :is(app-auction-detail, app-my-auctions) span.status[data-status] {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-text);
+    background: var(--m-panel2);
+    padding: var(--u) calc(var(--u) * 2);
+    vertical-align: middle;
+    @include tools.cut-corners;
+  }
+
+  :is(app-auction-detail, app-my-auctions) span.status[data-status='Pending'] {
+    color: var(--m-mute);
+    background: var(--m-slat-lo);
+  }
+
+  :is(app-auction-detail, app-my-auctions) span.status[data-status='Active'] {
+    color: var(--m-green);
+    background: var(--m-felt);
+  }
+
+  :is(app-auction-detail, app-my-auctions) span.status[data-status='Active']::before {
+    content: '';
+    width: calc(var(--u) * 2);
+    height: calc(var(--u) * 2);
+    background: var(--m-green);
+  }
+
+  :is(app-auction-detail, app-my-auctions) span.status[data-status='Closed'] {
+    color: var(--m-text);
+    background: var(--m-slat-lo);
+  }
+
+  :is(app-auction-detail, app-my-auctions) span.status[data-status='Cancelled'] {
+    color: var(--m-paper);
+    background: var(--m-red-lo);
+  }
+
+  .lot-row:has(> app-end-stamp) {
+    position: relative;
+  }
+
+  app-end-stamp {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    translate: 0 -50%;
+    width: calc(64px + var(--u) * 2);
+    height: calc(64px + var(--u) * 2);
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  td.lot app-item-tile.lot ~ app-end-stamp {
+    width: calc(96px + var(--u) * 2);
+    height: calc(96px + var(--u) * 2);
+  }
+
+  app-end-stamp > .stamp {
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: var(--u) calc(var(--u) * 2);
+    border: var(--u) solid currentColor;
+    background: color-mix(in srgb, var(--m-ink) 82%, transparent);
+    transform: rotate(-10deg);
+  }
+
+  app-end-stamp > .stamp::before {
+    content: attr(data-text);
+  }
+
+  app-end-stamp > .stamp[data-end='sold'] {
+    color: var(--m-green);
+  }
+
+  app-end-stamp > .stamp[data-end='nosale'] {
+    color: var(--m-paper2);
+  }
+
+  app-end-stamp > .stamp[data-end='withdrawn'] {
+    color: var(--m-red-hi);
+  }
+
+  td.lot:not(:has(app-item-tile.lot)) app-end-stamp > .stamp {
+    font-size: 10px;
+    line-height: 10px;
+    padding: 1px 2px;
+    border-width: 2px;
+  }
+
+  app-end-stamp > .dots {
+    align-self: end;
+    display: flex;
+    gap: calc(var(--u) * 2);
+    margin-bottom: calc(var(--u) * 2);
+    padding: var(--u) calc(var(--u) * 2);
+    background: var(--m-ink);
+  }
+
+  app-end-stamp > .dots i {
+    width: calc(var(--u) * 2);
+    height: calc(var(--u) * 2);
+    background: var(--m-taxi-hi);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    app-end-stamp > .stamp.in {
+      animation: auction-stamp 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+    }
+
+    app-end-stamp > .dots i {
+      animation: auction-dot 1.2s ease-in-out infinite;
+    }
+
+    app-end-stamp > .dots i:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    app-end-stamp > .dots i:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes auction-stamp {
+      0% {
+        opacity: 0;
+        transform: rotate(-10deg) scale(1.9);
+      }
+
+      60% {
+        opacity: 1;
+      }
+
+      100% {
+        opacity: 1;
+        transform: rotate(-10deg) scale(1);
+      }
+    }
+
+    @keyframes auction-dot {
+      0%,
+      60%,
+      100% {
+        opacity: 1;
+        transform: none;
+      }
+
+      30% {
+        opacity: 0.25;
+        transform: translateY(calc(var(--u) * -1));
+      }
+    }
+  }
+
+  :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left] {
+    display: inline-block;
+    transform-origin: left center;
+  }
+
+  :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left='amber'] {
+    color: var(--m-taxi);
+  }
+
+  :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left='red'] {
+    color: var(--m-red-hi);
+  }
+
+  :is(app-auction-list, app-my-auctions) app-item-tile[data-rarity='Legendary']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 var(--u) var(--m-taxi-hi),
+      inset 0 0 0 calc(var(--u) * 2) var(--m-glint-soft);
+    opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left] {
+      transition: color 0.3s ease-out;
+    }
+
+    :is(app-auction-list, app-my-auctions table.running) app-countdown[data-left='red'] {
+      animation: auction-beat 1s ease-out infinite;
+    }
+
+    :is(app-auction-list, app-my-auctions) app-item-tile[data-rarity='Legendary']::before {
+      animation: auction-edge 3.2s ease-in-out infinite;
+    }
+
+    @keyframes auction-beat {
+      0% {
+        transform: scale(1.1);
+        opacity: 1;
+      }
+
+      45% {
+        transform: none;
+        opacity: 0.72;
+      }
+
+      100% {
+        transform: none;
+        opacity: 1;
+      }
+    }
+
+    @keyframes auction-edge {
+      0%,
+      100% {
+        opacity: 0.8;
+      }
+
+      50% {
+        opacity: 0.15;
+      }
+    }
+  }
+}

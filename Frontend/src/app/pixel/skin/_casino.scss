@@ -1,0 +1,106 @@
+@use 'tools';
+
+@include tools.inside {
+  app-cage-scene,
+  app-roulette-scene,
+  app-blackjack-scene {
+    display: block;
+    min-width: 0;
+  }
+
+  app-cage-scene .room,
+  app-roulette-scene .room,
+  app-blackjack-scene .room {
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--m-field-lo);
+    border: var(--u) solid var(--m-ink);
+    scrollbar-width: thin;
+    scrollbar-color: var(--m-line) var(--m-ink);
+  }
+
+  app-cage-scene canvas.scene,
+  app-roulette-scene canvas.scene,
+  app-blackjack-scene canvas.scene {
+    display: block;
+    margin-inline: auto;
+    image-rendering: pixelated;
+  }
+
+  section.table {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--u) * 3);
+    background: var(--m-felt);
+
+    > p {
+      flex: 1 1 100%;
+      margin: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    app-roulette:has(> app-roulette-scene.rolling)
+      :is(p.chip-balance, section.last-spin, table.history) {
+      visibility: hidden;
+    }
+
+    app-blackjack:has(> app-blackjack-scene.dealing)
+      :is(p.chip-balance, p.dealer, p.player, p.outcome, p.auto-stood, table.history) {
+      visibility: hidden;
+    }
+  }
+
+  p.dealer,
+  p.player {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--u) * 2);
+  }
+
+  span.card {
+    display: inline-grid;
+    place-items: center;
+    width: calc(var(--u) * 12);
+    height: calc(var(--u) * 16);
+    font: 27px/27px var(--m-head);
+    color: var(--m-ink);
+    background: var(--m-paper);
+    border: var(--u) solid var(--m-ink);
+    box-shadow: inset 0 calc(var(--u) * -2) 0 var(--m-paper2);
+  }
+
+  span.hidden-card {
+    color: var(--m-mute);
+    background: var(--m-panel2);
+    box-shadow: none;
+  }
+
+  main:has(> app-roulette) {
+    container: roulette / inline-size;
+  }
+
+  @container roulette (min-width: 1550px) {
+    main > app-roulette:has(> app-roulette-scene) {
+      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
+      column-gap: calc(var(--u) * 8);
+      row-gap: 0;
+      align-items: start;
+
+      > :not(app-roulette-scene) {
+        grid-column: 1;
+      }
+
+      > app-roulette-scene {
+        grid-column: 2;
+        grid-row: 1 / span 24;
+      }
+
+      > :not(app-roulette-scene) ~ :not(app-roulette-scene) {
+        margin-top: calc(var(--u) * 4);
+      }
+    }
+  }
+}

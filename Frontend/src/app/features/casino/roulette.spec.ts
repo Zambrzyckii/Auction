@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { pushStub, PushStub } from '../../../testing/push-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
@@ -13,6 +15,9 @@ import {
 } from '../../core/api/models';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { PushClient } from '../../core/push/push-client';
+import { RouletteScene } from '../../pixel/casino/roulette-scene';
+import type { FeltBet, ToteSpin } from '../../pixel/casino/roulette-watch';
+import { RESULT_HOLD_MS } from './casino-rules';
 import { Roulette } from './roulette';
 
 const MY_ID = '26a451d4-dd74-4a58-859f-636aca258443';
@@ -204,5 +209,234 @@ describe('Roulette', () => {
     http.expectOne(CASINO_URL).flush(casino({ balance: 555 }));
     fixture.detectChanges();
     expect(el().textContent).toContain('Chip balance: 555');
+  });
+
+  it('renders the roulette scene above the forms', () => {
+    flushAll(casino({}));
+    const scene = el().querySelector(':scope > app-roulette-scene');
+    const form = el().querySelector('form.bet-form');
+    expect(scene).not.toBeNull();
+    expect(form).not.toBeNull();
+    expect(scene!.compareDocumentPosition(form!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('marks the balance paragraph as chip-balance and keeps its text', () => {
+    flushAll(casino({ balance: 1234 }));
+    const balance = el().querySelector('p.chip-balance');
+    expect(balance?.textContent?.trim()).toBe('Chip balance: 1,234');
+  });
+});
+
+@Component({ selector: 'app-roulette-scene', template: '' })
+class StagingRouletteScene {
+  readonly bets = input<readonly FeltBet[]>([]);
+  readonly spin = input<RouletteSpinResult | null>(null);
+  readonly history = input<readonly ToteSpin[] | null>(null);
+  readonly chips = input<number | null>(null);
+  readonly settled = output<RouletteSpinResult>();
+}
+
+describe('Roulette with a staging scene', () => {
+  let fixture: ComponentFixture<Roulette>;
+  let http: HttpTestingController;
+  let push: PushStub;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    push = pushStub();
+    installStorageStub();
+    new TokenStorage().set(
+      tokenWithClaims({ nameid: MY_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
+    );
+    await TestBed.configureTestingModule({
+      imports: [Roulette],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: PushClient, useValue: push },
+      ],
+    })
+      .overrideComponent(Roulette, {
+        remove: { imports: [RouletteScene] },
+        add: { imports: [StagingRouletteScene] },
+      })
+      .compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Roulette);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function stub(): StagingRouletteScene {
+    return fixture.debugElement.query(By.directive(StagingRouletteScene)).componentInstance;
+  }
+
+  function fill(selector: string, value: string): void {
+    const control = el().querySelector(selector) as HTMLInputElement | HTMLSelectElement;
+    control.value = value;
+    control.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function spinLosingAllChips(): void {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 10 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+    fill('.bet-form select', 'Red');
+    fill('.bet-form input.stake', '10');
+    (el().querySelector('button.add-bet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el().querySelector('button.spin') as HTMLButtonElement).click();
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({
+      ...spin({
+        pocket: 0,
+        color: 'Green',
+        totalStake: 10,
+        totalPayout: 0,
+        bets: [{ type: 'Red', selection: null, stake: 10, payout: 0 }],
+      }),
+      balance: 0,
+    });
+    fixture.detectChanges();
+  }
+
+  function flushRefreshes(): void {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 0 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([spin({ pocket: 0 })]);
+    fixture.detectChanges();
+  }
+
+  function drainPolls(): void {
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 0 })));
+    http.match({ method: 'GET', url: SPINS_URL }).forEach((r) => r.flush([]));
+  }
+
+  function placeRedBet(balance: number): void {
+    http.expectOne(CASINO_URL).flush(casino({ balance }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+    fill('.bet-form select', 'Red');
+    fill('.bet-form input.stake', '10');
+    (el().querySelector('button.add-bet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el().querySelector('button.spin') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  it('keeps the balance when a poll lands before the spin answers', () => {
+    placeRedBet(10);
+    push.emit('CasinoChanged');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 0 }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    expect(el().querySelector('p.buy-first')).toBeNull();
+
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({
+      ...spin({
+        pocket: 0,
+        color: 'Green',
+        totalStake: 10,
+        totalPayout: 0,
+        bets: [{ type: 'Red', selection: null, stake: 10, payout: 0 }],
+      }),
+      balance: 0,
+    });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    flushRefreshes();
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 0');
+  });
+
+  it('counts the hold cap from the answer, not from the request', () => {
+    placeRedBet(10);
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 10 })));
+    http.match({ method: 'GET', url: SPINS_URL }).forEach((r) => r.flush([]));
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({
+      ...spin({
+        pocket: 0,
+        color: 'Green',
+        totalStake: 10,
+        totalPayout: 0,
+        bets: [{ type: 'Red', selection: null, stake: 10, payout: 0 }],
+      }),
+      balance: 0,
+    });
+    flushRefreshes();
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 0');
+    drainPolls();
+  });
+
+  it('releases the hold when the spin fails', () => {
+    placeRedBet(100);
+    http
+      .expectOne({ method: 'POST', url: SPINS_URL })
+      .flush({ error: 'Not enough chips on account' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect((el().querySelector('button.spin') as HTMLButtonElement).disabled).toBe(false);
+
+    push.emit('CasinoChanged');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 60 }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 60');
+  });
+
+  it('keeps the balance and the bet form until the scene settles a loss', () => {
+    spinLosingAllChips();
+    expect(el().textContent).toContain('Chip balance: 10');
+    expect(el().querySelector('form.bet-form')).not.toBeNull();
+    expect(el().querySelector('p.buy-first')).toBeNull();
+    expect((el().querySelector('button.spin') as HTMLButtonElement).disabled).toBe(true);
+    expect(el().querySelector('p.spin-problem')).toBeNull();
+    expect(stub().spin()?.publicSpinId).toBe('spin-1');
+    expect(stub().chips()).toBe(0);
+
+    flushRefreshes();
+    expect(el().textContent).toContain('Chip balance: 10');
+    expect(el().querySelector('form.bet-form')).not.toBeNull();
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 0');
+    expect(el().querySelector('p.buy-first')).not.toBeNull();
+    expect(el().querySelector('form.bet-form')).toBeNull();
+  });
+
+  it('ignores a settle for another spin', () => {
+    spinLosingAllChips();
+    flushRefreshes();
+    stub().settled.emit({ ...stub().spin()!, publicSpinId: 'other' });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+  });
+
+  it('shows the result after RESULT_HOLD_MS without a settle', () => {
+    spinLosingAllChips();
+    flushRefreshes();
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 0');
+    drainPolls();
   });
 });

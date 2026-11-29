@@ -1,12 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { tokenWithClaims } from '../../../testing/token-fixture';
-import { OwnProfile as OwnProfileDto } from '../../core/api/models';
+import { OwnProfile as OwnProfileDto, Wallet } from '../../core/api/models';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { ProfileDirectory } from '../../core/profiles/profile-directory';
+import { HudData } from '../hub/hud-data';
 import { OwnProfile } from './own-profile';
 
 const USER_ID = '26a451d4-dd74-4a58-859f-636aca258443';
@@ -32,6 +34,7 @@ describe('OwnProfile', () => {
   let fixture: ComponentFixture<OwnProfile>;
   let http: HttpTestingController;
   let remember: ReturnType<typeof vi.fn>;
+  let hud: { wallet: ReturnType<typeof signal<Wallet | null>> };
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -40,6 +43,7 @@ describe('OwnProfile', () => {
       tokenWithClaims({ nameid: USER_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
     );
     remember = vi.fn();
+    hud = { wallet: signal<Wallet | null>(null) };
     await TestBed.configureTestingModule({
       imports: [OwnProfile],
       providers: [
@@ -47,6 +51,7 @@ describe('OwnProfile', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ProfileDirectory, useValue: { remember } },
+        { provide: HudData, useValue: hud },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -72,6 +77,28 @@ describe('OwnProfile', () => {
     expect(text).toContain('2');
     expect(text).toContain(USER_ID);
     expect(text).toContain('Public');
+  });
+
+  it('puts the player card right after the heading', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const card = el().querySelector('h2')?.nextElementSibling;
+    expect(card?.tagName).toBe('APP-PLAYER-CARD');
+    expect(card?.querySelector('.pc-name')?.getAttribute('data-text')).toBe('probe1');
+    expect(card?.querySelector('.pc-lv > b')?.getAttribute('data-text')).toBe('2');
+  });
+
+  it('seals the player card while the profile is private', () => {
+    http.expectOne(ME_URL).flush(ownProfile({ isPrivate: true }));
+    fixture.detectChanges();
+    expect(el().querySelector('app-player-card[data-sealed]')).not.toBeNull();
+  });
+
+  it('leaves the player card open while the profile is public', () => {
+    http.expectOne(ME_URL).flush(ownProfile({ isPrivate: false }));
+    fixture.detectChanges();
+    expect(el().querySelector('app-player-card')).not.toBeNull();
+    expect(el().querySelector('app-player-card[data-sealed]')).toBeNull();
   });
 
   it('shows a provisioning note and retries after an early 404', () => {
@@ -113,6 +140,53 @@ describe('OwnProfile', () => {
     expect(sendLink?.getAttribute('href')).toBe('/transfers?to=friend-1');
   });
 
+  it('gives each friend pocket a monogram and a tone', () => {
+    http.expectOne(ME_URL).flush(
+      ownProfile({
+        friends: [
+          { userId: 'friend-1', username: 'alice' },
+          { userId: 'u-2', username: 'kid_nickel_x' },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const [short, long] = Array.from(el().querySelectorAll('ul.friends > li'));
+    expect(short.getAttribute('data-mono')).toBe('a');
+    expect(short.getAttribute('data-tone')).toBe('3');
+    expect(short.hasAttribute('data-long')).toBe(false);
+    expect(long.hasAttribute('data-long')).toBe(true);
+  });
+
+  it('puts the request pager right after the Friend requests heading', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const heading = Array.from(el().querySelectorAll('h3')).find(
+      (h) => h.textContent === 'Friend requests',
+    );
+    expect(heading?.nextElementSibling?.tagName).toBe('APP-REQUEST-PAGER');
+  });
+
+  it('buzzes the pager when a poll brings a new incoming request', () => {
+    const request = (id: string, name: string) => ({
+      publicFriendshipId: id,
+      userId: `u-${id}`,
+      username: name,
+    });
+    http.expectOne(ME_URL).flush(ownProfile({ incomingFriendRequests: [request('fr-1', 'bob')] }));
+    fixture.detectChanges();
+    const pager = el().querySelector('app-request-pager') as HTMLElement;
+    expect(pager.hasAttribute('data-buzz')).toBe(false);
+
+    vi.advanceTimersByTime(5000);
+    http
+      .expectOne(ME_URL)
+      .flush(
+        ownProfile({ incomingFriendRequests: [request('fr-1', 'bob'), request('fr-2', 'eve')] }),
+      );
+    fixture.detectChanges();
+    expect(pager.hasAttribute('data-buzz')).toBe(true);
+  });
+
   it('keeps polling every 5 seconds', () => {
     http.expectOne(ME_URL).flush(ownProfile({}));
     vi.advanceTimersByTime(5000);
@@ -149,6 +223,72 @@ describe('OwnProfile', () => {
     expect((el().querySelector('button.privacy') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  function childTags(): string[] {
+    return Array.from(el().children).map((child) => child.tagName.toLowerCase());
+  }
+
+  it('lays the page out as heading, card, back and the three sections', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    expect(childTags()).toEqual([
+      'h2',
+      'app-player-card',
+      'app-profile-xp',
+      'table',
+      'app-avatar-section',
+      'app-friends-section',
+      'app-social-links-section',
+    ]);
+  });
+
+  it('puts the privacy notice right after the card back', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    (el().querySelector('button.privacy') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/profiles/me/privacy')
+      .flush({ error: 'Too many requests.' }, { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+    expect(childTags()).toEqual([
+      'h2',
+      'app-player-card',
+      'app-profile-xp',
+      'table',
+      'p',
+      'app-avatar-section',
+      'app-friends-section',
+      'app-social-links-section',
+    ]);
+    expect(el().querySelector('table')?.nextElementSibling?.matches('p.notice')).toBe(true);
+  });
+
+  it('puts the XP bar right after the player card', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    hud.wallet.set({ availableFunds: 0, lockedFunds: 0, lifetimeTurnover: 6500 });
+    fixture.detectChanges();
+    const xp = el().querySelector('app-player-card')?.nextElementSibling;
+    expect(xp?.tagName).toBe('APP-PROFILE-XP');
+    expect(xp?.querySelector('.xp-v')?.textContent).toBe('6,500 / 9,000');
+    const lit = (xp?.querySelector('.xp-bar > i') as HTMLElement).style.getPropertyValue('--seg');
+    expect(lit).toBe('12');
+  });
+
+  it('renders no XP bar while the wallet is unknown', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    expect(el().querySelector('app-xp-bar')).toBeNull();
+  });
+
+  it('labels the card back rows in order', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const labels = Array.from(el().querySelectorAll(':scope > table th')).map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Username', 'Level', 'Member since', 'Your player id', 'Visibility']);
+  });
+
   describe('social links editor', () => {
     const GITHUB_LINK = { platform: 'GitHub' as const, url: 'https://github.com/probe' };
 
@@ -175,6 +315,14 @@ describe('OwnProfile', () => {
       http.expectOne(ME_URL).flush(ownProfile({}));
       fixture.detectChanges();
       expect(el().textContent).toContain(GITHUB_LINK.url);
+    });
+
+    it('marks each link with its platform for the sticker glyph', () => {
+      http.expectOne(ME_URL).flush(ownProfile({ socialLinks: [GITHUB_LINK] }));
+      fixture.detectChanges();
+      const item = el().querySelector('ul.social-links > li');
+      expect(item?.getAttribute('data-platform')).toBe('GitHub');
+      expect(item?.textContent).toContain(GITHUB_LINK.url);
     });
 
     it('blocks a duplicate platform with a reason', () => {
@@ -401,6 +549,13 @@ describe('OwnProfile', () => {
       fixture.detectChanges();
       expect(el().querySelector('.avatar-notice')?.textContent).toContain('Too many requests.');
       expect(el().querySelector('.notice')).toBeNull();
+    });
+
+    it('shows the avatar inside the card photo', () => {
+      http.expectOne(ME_URL).flush(ownProfile({ avatarUrl: AVATAR_PATH }));
+      fixture.detectChanges();
+      const img = el().querySelector('app-player-card .pc-photo app-profile-avatar img.avatar');
+      expect(img?.getAttribute('src')).toBe(AVATAR_PATH);
     });
 
     it('deletes the avatar and refreshes', () => {

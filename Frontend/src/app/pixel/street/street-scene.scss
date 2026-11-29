@@ -1,0 +1,39 @@
+.scene {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: #151129;
+  scrollbar-width: thin;
+}
+
+.scene canvas {
+  display: block;
+  image-rendering: pixelated;
+  margin: 0 auto;
+  touch-action: pan-x pan-y;
+}
+
+.tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  background: var(--m-ink);
+  color: var(--m-text);
+  border: var(--u) solid var(--m-taxi);
+  padding: calc(var(--u) * 2) calc(var(--u) * 3);
+  display: grid;
+  gap: 0;
+  white-space: nowrap;
+}
+
+.tip[hidden] {
+  display: none;
+}
+
+.tip b {
+  font: 27px/27px var(--m-head);
+  font-weight: 400;
+  color: var(--m-taxi-hi);
+  text-transform: uppercase;
+}

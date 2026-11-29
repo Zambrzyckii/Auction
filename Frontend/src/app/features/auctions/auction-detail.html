@@ -1,21 +1,50 @@
 <h2>Auction</h2>
 @if (poller.value(); as auction) {
+  <app-auction-backdrop
+    [auction]="auction"
+    [bids]="bidsPoller.value()"
+    [me]="session.userId()"
+    [labelOf]="(bid) => bidderLabel(bid)"
+  />
   <table>
     <tr>
       <th>Item</th>
-      <td>{{ auction.itemName }} ({{ auction.itemRarity }})</td>
+      <td class="lot">
+        <span class="lot-row"
+          ><app-item-tile size="lot" [name]="auction.itemName" [rarity]="auction.itemRarity" />{{
+            auction.itemName
+          }}<app-end-stamp [status]="auction.status" [winner]="auction.currentWinningUserId"
+        /></span>
+        <span class="rarity" [attr.data-rarity]="auction.itemRarity">{{ auction.itemRarity }}</span>
+      </td>
     </tr>
     <tr>
       <th>Status</th>
-      <td>{{ auction.status }}</td>
+      <td>
+        <span class="status" [attr.data-status]="auction.status">{{ auction.status }}</span>
+      </td>
     </tr>
     <tr>
       <th>Current price</th>
-      <td>{{ auction.currentPrice | number }}</td>
+      <td class="current-price">
+        {{ auction.currentPrice | number
+        }}<app-price-bump
+          [price]="auction.currentPrice"
+          [mine]="auction.currentWinningUserId === session.userId()"
+        />
+      </td>
     </tr>
     <tr>
       <th>Ends in</th>
-      <td>{{ auction.status === 'Active' ? timeLeft(auction.endsOn) : '—' }}</td>
+      <td>
+        @if (auction.status === 'Active') {
+          <app-countdown [endsOn]="auction.endsOn" [format]="timeLeft" /><app-extension-tag
+            [endsOn]="auction.endsOn"
+          />
+        } @else {
+          —
+        }
+      </td>
     </tr>
   </table>
   @if (auction.status === 'Pending') {
@@ -31,7 +60,7 @@
         <input type="number" [value]="bidAmount()" (input)="setBidAmount($event)" />
       </label>
       @if (bidBlockReason(); as reason) {
-        <p class="error">{{ reason }}</p>
+        <p class="error" [class.hint]="!bidAmount()">{{ reason }}</p>
       }
       <button type="submit" [disabled]="bidBlockReason() !== null || bidding.pending()">
         Place bid
@@ -56,12 +85,19 @@
           <th>Placed</th>
         </tr>
         @for (bid of bids; track bid.placedOn) {
-          <tr>
+          <tr
+            [class.leading]="
+              bid.bidderUserId === auction.currentWinningUserId &&
+              bid.amount === auction.currentPrice
+            "
+          >
             <td>
               @if (session.isLoggedIn() && bid.bidderUserId !== session.userId()) {
                 <a [routerLink]="['/profiles', bid.bidderUserId]">{{ bidderLabel(bid) }}</a>
               } @else {
-                {{ bidderLabel(bid) }}
+                <span [class.you]="bid.bidderUserId === session.userId()">{{
+                  bidderLabel(bid)
+                }}</span>
               }
             </td>
             <td>{{ bid.amount | number }}</td>

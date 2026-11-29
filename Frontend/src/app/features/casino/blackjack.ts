@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -10,8 +10,10 @@ import { clock } from '../../core/time/clock';
 import { BlackjackHand, BlackjackHandHistory, Casino as CasinoDto } from '../../core/api/models';
 import { startPolling } from '../../core/polling/poll';
 import { refreshOn } from '../../core/push/refresh-on';
+import { BlackjackScene } from '../../pixel/casino/blackjack-scene';
+import type { TableHand } from '../../pixel/casino/blackjack-watch';
 import { canDouble, cardLabel, dealProblem, reconcileHand } from './blackjack-rules';
-import { casinoPollMs } from './casino-rules';
+import { casinoPollMs, RESULT_HOLD_MS } from './casino-rules';
 import { HandView, fromHand, fromHistory } from './hand-view';
 
 const HISTORY_POLL_MS = 10_000;
@@ -20,7 +22,7 @@ type BlackjackAction = 'Hit' | 'Stand' | 'Double';
 
 @Component({
   selector: 'app-blackjack',
-  imports: [DatePipe, DecimalPipe, FormField, RouterLink],
+  imports: [BlackjackScene, DatePipe, DecimalPipe, FormField, RouterLink],
   templateUrl: './blackjack.html',
 })
 export class Blackjack {
@@ -41,6 +43,7 @@ export class Blackjack {
   readonly actionBalance = signal<number | null>(null);
   private lostHandId: string | null = null;
   private staleCasino: CasinoDto | null = null;
+  private balanceBeforeRun: number | null = null;
 
   readonly balance = computed<number | null>(() => {
     const casino = this.casinoPoller.value();
@@ -51,6 +54,30 @@ export class Blackjack {
     return casino === this.staleCasino && seeded !== null ? seeded : casino.balance;
   });
 
+  private readonly held = signal<{
+    readonly hand: HandView | null;
+    readonly balance: number | null;
+  } | null>(null);
+  private holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly holding = computed(() => this.held() !== null);
+
+  readonly shownHand = computed<HandView | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.hand;
+    }
+    return this.hand();
+  });
+
+  readonly shownBalance = computed<number | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.balance;
+    }
+    return this.balance();
+  });
+
   readonly cardLabel = cardLabel;
   readonly now = clock();
 
@@ -59,7 +86,7 @@ export class Blackjack {
 
   readonly dealFormProblem = computed<string | null>(() => {
     const casino = this.casinoPoller.value();
-    const balance = this.balance();
+    const balance = this.shownBalance();
     if (casino === null || balance === null) {
       return 'Loading…';
     }
@@ -103,17 +130,25 @@ export class Blackjack {
 
   constructor() {
     refreshOn(this.casinoPoller, 'CasinoChanged');
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.holdTimer));
     effect(() => {
       const casino = this.casinoPoller.value();
-      if (casino === null || casino === this.staleCasino || this.action.pending()) {
+      const pending = this.action.pending();
+      const balanceBefore = this.balanceBeforeRun;
+      this.balanceBeforeRun = untracked(this.balance);
+      if (casino === null || casino === this.staleCasino || pending) {
         return;
       }
       const before = untracked(this.hand);
       const next = reconcileHand(before, casino.activeBlackjackHand);
+      const vanished = before !== null && before.status === 'InProgress' && next === null;
+      if (vanished) {
+        untracked(() => this.hold(balanceBefore));
+      }
       if (next !== before) {
         this.hand.set(next);
       }
-      if (before !== null && before.status === 'InProgress' && next === null) {
+      if (vanished) {
         this.lostHandId = before.publicHandId;
         this.historyPoller.refresh();
       }
@@ -132,9 +167,12 @@ export class Blackjack {
   }
 
   private request(call: Observable<BlackjackHand>): void {
+    this.hold();
     this.action.run(
       call,
       (dto) => {
+        this.hold();
+        this.armHoldTimer();
         this.staleCasino = this.casinoPoller.value();
         this.actionBalance.set(dto.balance);
         this.hand.set(fromHand(dto, Date.now()));
@@ -144,10 +182,35 @@ export class Blackjack {
         }
       },
       () => {
+        this.release();
         this.staleCasino = this.casinoPoller.value();
         this.actionBalance.set(null);
         this.casinoPoller.refresh();
       },
     );
+  }
+
+  onSettled(hand: TableHand | null): void {
+    if (hand === this.hand() && this.lostHandId === null) {
+      this.release();
+    }
+  }
+
+  private hold(balance: number | null = this.shownBalance()): void {
+    if (this.held() !== null) {
+      return;
+    }
+    this.held.set({ hand: this.shownHand(), balance });
+    this.armHoldTimer();
+  }
+
+  private armHoldTimer(): void {
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
+  }
+
+  private release(): void {
+    clearTimeout(this.holdTimer);
+    this.held.set(null);
   }
 }

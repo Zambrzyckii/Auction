@@ -1,0 +1,23 @@
+<section class="hub" aria-label="Street">
+  <header class="hub-top">
+    <span class="wordmark">AuctionServer</span>
+    <span class="who">{{ email() }}</span>
+    <button type="button" class="out" (click)="loggedOut.emit()">Log out</button>
+  </header>
+  <app-street-scene
+    (picked)="picked.emit($event)"
+    [hud]="hud()"
+    [fx]="fx()"
+    label="A street at dusk. A billboard shows your name, your level, your cash and your progress to the next level. Below it stand a tenement over a laundromat, an old auction hall, a boarded-up pawnshop, a check cashing shop, a card room and a fenced storage yard."
+  />
+  @if (hud(); as h) {
+    <p class="sr">
+      {{ h.name }} has ${{ h.cash }}. Level {{ h.level }}. Next level at ${{ h.nextAt }}.
+    </p>
+  }
+  <nav class="sr" aria-label="Street buildings">
+    @for (link of links(); track link.id) {
+      <a [routerLink]="paths()[link.id]">{{ link.name }}</a>
+    }
+  </nav>
+</section>

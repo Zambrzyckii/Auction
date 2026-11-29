@@ -7,9 +7,11 @@ import { toApiError } from '../../core/api/api-error';
 import { OwnProfile as OwnProfileDto } from '../../core/api/models';
 import { startPolling } from '../../core/polling/poll';
 import { ProfileDirectory } from '../../core/profiles/profile-directory';
+import { PlayerCard } from '../../pixel/profiles/player-card';
 import { ProfileAvatar } from './avatar';
 import { AvatarSection } from './avatar-section';
 import { FriendsSection } from './friends-section';
+import { ProfileXp } from './profile-xp';
 import { SocialLinksSection } from './social-links-section';
 
 const POLL_MS = 5000;
@@ -18,7 +20,15 @@ const PROVISIONING_WINDOW_MS = 30_000;
 
 @Component({
   selector: 'app-own-profile',
-  imports: [AvatarSection, DatePipe, FriendsSection, ProfileAvatar, SocialLinksSection],
+  imports: [
+    AvatarSection,
+    DatePipe,
+    FriendsSection,
+    PlayerCard,
+    ProfileAvatar,
+    ProfileXp,
+    SocialLinksSection,
+  ],
   templateUrl: './own-profile.html',
 })
 export class OwnProfile {

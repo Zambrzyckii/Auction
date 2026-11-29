@@ -1,0 +1,609 @@
+@use 'tools';
+@use 'panels';
+
+@include tools.inside {
+  app-avatar-section,
+  app-friends-section,
+  app-social-links-section {
+    @include panels.panel;
+  }
+
+  app-profile-avatar {
+    display: block;
+  }
+
+  img.avatar {
+    display: block;
+    width: calc(var(--u) * 32);
+    height: calc(var(--u) * 32);
+    object-fit: cover;
+    border: var(--u) solid var(--m-ink);
+    background: var(--m-panel2);
+  }
+
+  main:has(> app-own-profile, > app-player-profile),
+  app-friends-section,
+  app-social-links-section,
+  app-player-profile {
+    container-type: inline-size;
+  }
+
+  main:has(> app-player-profile) {
+    overflow-x: auto;
+  }
+
+  :is(app-own-profile, app-player-profile) {
+    width: 100%;
+    margin-inline: auto;
+
+    &:has(> app-player-card) {
+      max-width: calc(var(--u) * 560);
+    }
+  }
+
+  @container (min-width: 760px) {
+    app-own-profile:has(> app-player-card) {
+      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-areas:
+        'h h'
+        'card back'
+        'card note'
+        'card booth'
+        'xp booth'
+        'friends friends'
+        'links links';
+      align-items: start;
+      column-gap: calc(var(--u) * 8);
+
+      > h2 {
+        grid-area: h;
+      }
+
+      > app-player-card {
+        grid-area: card;
+      }
+
+      > app-profile-xp {
+        grid-area: xp;
+      }
+
+      > table {
+        grid-area: back;
+      }
+
+      > p.notice {
+        grid-area: note;
+      }
+
+      > app-avatar-section {
+        grid-area: booth;
+        align-self: stretch;
+      }
+
+      > app-friends-section {
+        grid-area: friends;
+      }
+
+      > app-social-links-section {
+        grid-area: links;
+      }
+    }
+
+    app-player-profile:has(> app-player-card) {
+      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-rows: auto auto repeat(7, auto) 1fr;
+      align-items: start;
+      column-gap: calc(var(--u) * 8);
+
+      > * {
+        grid-column: 2;
+      }
+
+      > :is(h2, h3) {
+        grid-column: 1 / -1;
+      }
+
+      > app-player-card {
+        grid-column: 1;
+        grid-row: 3 / 11;
+      }
+
+      > button {
+        justify-self: start;
+      }
+
+      ul.friends {
+        --avail: calc(100cqi - var(--u) * 120);
+      }
+    }
+  }
+
+  @container (min-width: 1240px) {
+    app-own-profile:has(> app-player-card) {
+      grid-template-columns: max-content minmax(0, 1fr) minmax(0, 0.8fr);
+      grid-template-areas:
+        'h h h'
+        'card back back'
+        'card note note'
+        'card booth booth'
+        'xp booth booth'
+        'friends friends links';
+    }
+  }
+
+  :is(app-own-profile, app-player-profile):has(> app-player-card) > table {
+    --edge: var(--m-common);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: start;
+    width: 100%;
+    background: var(--m-paper);
+    color: var(--m-ink);
+    border: calc(var(--u) * 3) solid var(--edge);
+    box-shadow:
+      0 0 0 var(--u) var(--m-ink),
+      inset 0 0 0 var(--u) var(--m-ink),
+      0 calc(var(--u) * 3) 0 var(--u) rgba(13, 11, 18, 0.7);
+    padding: 0 calc(var(--u) * 4) calc(var(--u) * 4);
+
+    &::before {
+      content: '';
+      display: block;
+      height: calc(var(--u) * 7);
+      margin: 0 calc(var(--u) * -4) calc(var(--u) * 2);
+      background:
+        linear-gradient(var(--m-ink) 0 0) 0 100% / 100% var(--u) no-repeat,
+        repeating-linear-gradient(
+          90deg,
+          var(--edge) 0 calc(var(--u) * 2),
+          var(--m-paper2) calc(var(--u) * 2) calc(var(--u) * 4)
+        );
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: calc(var(--u) * 38) minmax(0, 1fr);
+      align-items: baseline;
+      background: linear-gradient(
+          90deg,
+          var(--m-paper3) 0 var(--u),
+          transparent var(--u) calc(var(--u) * 2)
+        )
+        0 100% / calc(var(--u) * 2) var(--u) repeat-x;
+    }
+
+    :is(th, td) {
+      border-bottom: 0;
+      background: none;
+      width: auto;
+      padding: calc(var(--u) * 2) var(--u);
+    }
+
+    tr:hover > * {
+      background: none;
+    }
+
+    th {
+      color: var(--m-slat);
+      white-space: normal;
+    }
+
+    td {
+      color: var(--m-ink);
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    tr:last-child {
+      background: none;
+    }
+
+    td button {
+      margin-left: calc(var(--u) * 2);
+      vertical-align: 3px;
+    }
+  }
+
+  :is(app-own-profile, app-player-profile):has(.pc-card[data-tier='rare']) > table {
+    --edge: var(--m-rare);
+  }
+
+  :is(app-own-profile, app-player-profile):has(.pc-card[data-tier='epic']) > table {
+    --edge: var(--m-epic);
+  }
+
+  :is(app-own-profile, app-player-profile):has(.pc-card[data-tier='legend']) > table {
+    --edge: var(--m-legend);
+  }
+
+  @container (min-width: 760px) {
+    app-player-profile:has(> app-player-card) > table {
+      width: auto;
+      justify-self: start;
+      max-width: 100%;
+    }
+  }
+
+  ul.friends {
+    --pw: 44;
+    --ph: 58;
+    --avail: 100cqi;
+    --field: calc(
+      round(down, var(--avail) - var(--u) * 17, var(--u) * (var(--pw) + 3)) - var(--u) * 3
+    );
+    --t-pocket: url('/pixel/profiles/pocket.png');
+    grid-template-columns: repeat(auto-fill, calc(var(--u) * var(--pw)));
+    grid-auto-rows: calc(var(--u) * var(--ph));
+    gap: calc(var(--u) * 3);
+    position: relative;
+    width: 100%;
+    justify-content: center;
+    padding: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 14);
+    background:
+      url('/pixel/profiles/ring.png') calc(var(--u) * 2) calc(var(--u) * 3) / calc(var(--u) * 10)
+        calc(var(--u) * 22) repeat-y,
+      var(--m-slat-lo);
+    image-rendering: pixelated;
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 var(--u) 0 #3d3746,
+      0 calc(var(--u) * 2) 0 rgba(13, 11, 18, 0.6);
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: calc(var(--u) * 4);
+      bottom: calc(var(--u) * 4);
+      width: var(--field);
+      left: calc(var(--u) * 14 + (var(--avail) - var(--u) * 20 - var(--field)) / 2);
+      background: var(--t-pocket) 0 0 / calc(var(--u) * (var(--pw) + 3))
+        calc(var(--u) * (var(--ph) + 3)) repeat;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+
+    > li {
+      position: relative;
+      display: grid;
+      grid-template-rows: calc(var(--u) * 18) minmax(0, 1fr) auto auto;
+      justify-items: stretch;
+      align-items: center;
+      gap: var(--u);
+      margin: calc(var(--u) * 2);
+      padding: calc(var(--u) * 2);
+      background: var(--m-paper);
+      color: var(--m-ink);
+      border: var(--u) solid var(--m-ink);
+      box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-paper2);
+      text-align: center;
+      font: 16px/16px var(--m-pixel);
+      text-transform: uppercase;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+
+      &::before {
+        content: attr(data-mono);
+        justify-self: center;
+        width: calc(var(--u) * 18);
+        height: calc(var(--u) * 18);
+        display: grid;
+        place-items: center;
+        font: 54px/54px var(--m-head);
+        text-transform: uppercase;
+        color: var(--m-ink);
+        background: var(--tone, var(--m-common));
+        border: var(--u) solid var(--m-ink);
+        box-shadow:
+          inset var(--u) var(--u) 0 rgba(255, 255, 255, 0.35),
+          inset calc(var(--u) * -1) calc(var(--u) * -1) 0 rgba(23, 18, 28, 0.25);
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          url('/pixel/profiles/plastic.png') 0 0 / calc(var(--u) * 16) calc(var(--u) * 16) no-repeat,
+          linear-gradient(rgba(255, 255, 255, 0.22) 0 0) 0 0 / 100% var(--u) no-repeat;
+      }
+
+      > :is(a, button) {
+        display: block;
+        width: 100%;
+        padding: var(--u) 0;
+        text-align: center;
+        font: 16px/16px var(--m-pixel);
+        justify-self: stretch;
+      }
+
+      > a {
+        color: var(--m-ink);
+        background: var(--m-taxi);
+        border: var(--u) solid var(--m-ink);
+        text-decoration: none;
+        box-shadow:
+          inset 0 var(--u) 0 var(--m-taxi-hi),
+          inset 0 calc(var(--u) * -1) 0 var(--m-taxi-lo);
+
+        &:hover {
+          color: var(--m-ink);
+          background: var(--m-taxi-hi);
+        }
+      }
+
+      &[data-long] {
+        font:
+          20px/16px 'Micro 5',
+          var(--m-pixel);
+        overflow-wrap: normal;
+        white-space: nowrap;
+
+        > :is(a, button) {
+          font: 16px/16px var(--m-pixel);
+        }
+      }
+
+      &[data-tone='0'] {
+        --tone: var(--m-taxi);
+      }
+
+      &[data-tone='1'] {
+        --tone: var(--m-rare);
+      }
+
+      &[data-tone='2'] {
+        --tone: var(--m-epic);
+      }
+
+      &[data-tone='3'] {
+        --tone: var(--m-green);
+      }
+
+      &[data-tone='4'] {
+        --tone: var(--m-pink);
+      }
+
+      &[data-tone='5'] {
+        --tone: var(--m-red-hi);
+      }
+
+      &[data-tone='6'] {
+        --tone: var(--m-common);
+      }
+
+      &[data-tone='7'] {
+        --tone: var(--m-lamp);
+      }
+    }
+  }
+
+  app-player-profile ul.friends {
+    --ph: 34;
+    --t-pocket: url('/pixel/profiles/pocket-small.png');
+
+    > li {
+      grid-template-rows: calc(var(--u) * 18) minmax(0, 1fr);
+    }
+  }
+
+  @supports not (width: round(down, 1px, 1px)) {
+    ul.friends::before {
+      display: none;
+    }
+  }
+
+  ul.requests {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 118)), 1fr));
+    gap: calc(var(--u) * 3);
+
+    > li {
+      position: relative;
+      color: #2c3470;
+      border: var(--u) solid var(--m-ink);
+      background:
+        url('/pixel/profiles/perf.png') calc(var(--u) * 2) 0 / calc(var(--u) * 3) calc(var(--u) * 4)
+          repeat-y,
+        color-mix(in srgb, var(--m-pink) 28%, var(--m-paper));
+      box-shadow:
+        inset 0 var(--u) 0 rgba(255, 255, 255, 0.5),
+        inset 0 calc(var(--u) * -1) 0 rgba(23, 18, 28, 0.15),
+        0 calc(var(--u) * 2) 0 rgba(13, 11, 18, 0.55);
+      padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 3) calc(var(--u) * 8);
+      image-rendering: pixelated;
+      text-transform: uppercase;
+
+      &:has(button.accept) {
+        background:
+          url('/pixel/profiles/perf.png') calc(var(--u) * 2) 0 / calc(var(--u) * 3)
+            calc(var(--u) * 4) repeat-y,
+          color-mix(in srgb, var(--m-taxi-hi) 58%, var(--m-paper));
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        right: calc(var(--u) * -1);
+        bottom: calc(var(--u) * -1);
+        width: calc(var(--u) * 6);
+        height: calc(var(--u) * 6);
+        background: url('/pixel/profiles/peel.png') 0 0 / 100% 100%;
+        image-rendering: pixelated;
+      }
+    }
+  }
+
+  app-friends-section:has(app-request-pager) {
+    grid-template-columns: max-content minmax(0, 1fr);
+
+    > * {
+      grid-column: 1 / -1;
+    }
+
+    > h3:has(+ app-request-pager) {
+      grid-column: 1;
+      align-self: center;
+    }
+
+    > app-request-pager {
+      grid-column: 2;
+      justify-self: start;
+      position: relative;
+      display: block;
+    }
+  }
+
+  app-own-profile > app-avatar-section {
+    position: relative;
+    padding-top: calc(var(--u) * 13);
+    align-self: start;
+    grid-template-columns: max-content max-content;
+    justify-content: start;
+    align-items: center;
+    background:
+      linear-gradient(var(--m-red-lo) 0 0) 0 calc(var(--u) * 8) / 100% var(--u) no-repeat,
+      var(--m-panel);
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: calc(var(--u) * 8);
+      background: url('/pixel/profiles/awning.png') 0 0 / calc(var(--u) * 12) calc(var(--u) * 8)
+        repeat-x;
+      image-rendering: pixelated;
+    }
+
+    > :is(h3, input, p) {
+      grid-column: 1 / -1;
+    }
+
+    input[type='file']::file-selector-button {
+      color: var(--m-paper);
+      background: var(--m-red);
+      box-shadow:
+        inset 0 var(--u) 0 var(--m-red-hi),
+        inset 0 calc(var(--u) * -2) 0 var(--m-red-lo);
+    }
+  }
+
+  ul.social-links {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 84)), 1fr));
+    gap: calc(var(--u) * 5);
+    padding: var(--u);
+    filter: drop-shadow(var(--u) 0 0 var(--m-ink)) drop-shadow(calc(var(--u) * -1) 0 0 var(--m-ink))
+      drop-shadow(0 var(--u) 0 var(--m-ink)) drop-shadow(0 calc(var(--u) * -1) 0 var(--m-ink))
+      drop-shadow(0 calc(var(--u) * 2) 0 rgba(13, 11, 18, 0.6));
+
+    > li {
+      position: relative;
+      display: grid;
+      grid-template-columns: calc(var(--u) * 15) minmax(0, 1fr);
+      align-items: start;
+      align-content: start;
+      gap: calc(var(--u) * 2) calc(var(--u) * 3);
+      padding: calc(var(--u) * 3);
+      color: var(--m-ink);
+      background: var(--m-paper);
+      border: calc(var(--u) * 2) solid #fffaf0;
+      box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-paper2);
+      overflow-wrap: anywhere;
+      min-width: 0;
+      text-transform: none;
+      clip-path: polygon(
+        calc(var(--u) * 2) 0,
+        calc(100% - var(--u) * 2) 0,
+        calc(100% - var(--u) * 2) var(--u),
+        calc(100% - var(--u)) var(--u),
+        calc(100% - var(--u)) calc(var(--u) * 2),
+        100% calc(var(--u) * 2),
+        100% calc(100% - var(--u) * 2),
+        calc(100% - var(--u)) calc(100% - var(--u) * 2),
+        calc(100% - var(--u)) calc(100% - var(--u)),
+        calc(100% - var(--u) * 2) calc(100% - var(--u)),
+        calc(100% - var(--u) * 2) 100%,
+        calc(var(--u) * 2) 100%,
+        calc(var(--u) * 2) calc(100% - var(--u)),
+        var(--u) calc(100% - var(--u)),
+        var(--u) calc(100% - var(--u) * 2),
+        0 calc(100% - var(--u) * 2),
+        0 calc(var(--u) * 2),
+        var(--u) calc(var(--u) * 2),
+        var(--u) var(--u),
+        calc(var(--u) * 2) var(--u)
+      );
+
+      &::before {
+        content: '';
+        width: calc(var(--u) * 15);
+        height: calc(var(--u) * 15);
+        grid-row: span 2;
+        background: var(--g) 0 0 / 100% 100%;
+        image-rendering: pixelated;
+      }
+
+      > button {
+        grid-column: 2;
+        justify-self: start;
+      }
+
+      &[data-platform='Twitch'] {
+        --g: url('/pixel/profiles/glyph-twitch.png');
+      }
+
+      &[data-platform='YouTube'] {
+        --g: url('/pixel/profiles/glyph-youtube.png');
+      }
+
+      &[data-platform='X'] {
+        --g: url('/pixel/profiles/glyph-x.png');
+      }
+
+      &[data-platform='Instagram'] {
+        --g: url('/pixel/profiles/glyph-instagram.png');
+      }
+
+      &[data-platform='GitHub'] {
+        --g: url('/pixel/profiles/glyph-github.png');
+      }
+
+      &[data-platform='Steam'] {
+        --g: url('/pixel/profiles/glyph-steam.png');
+      }
+
+      &[data-platform='Discord'] {
+        --g: url('/pixel/profiles/glyph-discord.png');
+      }
+
+      &[data-platform='Website'] {
+        --g: url('/pixel/profiles/glyph-website.png');
+      }
+    }
+  }
+
+  @container (min-width: 620px) {
+    form.friend-form {
+      max-width: calc(var(--u) * 200);
+      grid-template-columns: minmax(0, 1fr) max-content;
+      align-items: end;
+      column-gap: calc(var(--u) * 3);
+
+      > p {
+        grid-column: 1 / -1;
+      }
+    }
+
+    form.link-form {
+      max-width: calc(var(--u) * 200);
+      grid-template-columns: max-content minmax(0, 1fr) max-content;
+      align-items: end;
+      column-gap: calc(var(--u) * 3);
+
+      > p {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}

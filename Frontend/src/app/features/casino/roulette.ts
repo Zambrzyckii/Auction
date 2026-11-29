@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { actionState } from '../../core/actions/action-state';
@@ -13,7 +13,9 @@ import {
 } from '../../core/api/models';
 import { startPolling } from '../../core/polling/poll';
 import { refreshOn } from '../../core/push/refresh-on';
-import { casinoPollMs } from './casino-rules';
+import { RouletteScene } from '../../pixel/casino/roulette-scene';
+import type { SpinView } from '../../pixel/casino/roulette-watch';
+import { casinoPollMs, RESULT_HOLD_MS } from './casino-rules';
 import { ROULETTE_BET_TYPES, betProblem, spinProblem } from './roulette-rules';
 
 const HISTORY_POLL_MS = 10_000;
@@ -22,7 +24,7 @@ const SELECTION_TYPES: readonly RouletteBetType[] = ['Straight', 'Dozen', 'Colum
 
 @Component({
   selector: 'app-roulette',
-  imports: [DatePipe, DecimalPipe, FormField, RouterLink],
+  imports: [DatePipe, DecimalPipe, FormField, RouletteScene, RouterLink],
   templateUrl: './roulette.html',
 })
 export class Roulette {
@@ -40,6 +42,7 @@ export class Roulette {
 
   constructor() {
     refreshOn(this.casinoPoller, 'CasinoChanged');
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.holdTimer));
   }
 
   readonly betTypes = ROULETTE_BET_TYPES;
@@ -57,6 +60,19 @@ export class Roulette {
     }
     const seeded = this.actionBalance();
     return casino === this.staleCasino && seeded !== null ? seeded : casino.balance;
+  });
+
+  private readonly held = signal<{ readonly balance: number | null } | null>(null);
+  private holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly holding = computed(() => this.held() !== null);
+
+  readonly shownBalance = computed<number | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.balance;
+    }
+    return this.balance();
   });
 
   private readonly betModel = signal({
@@ -80,7 +96,7 @@ export class Roulette {
 
   readonly spinFormProblem = computed<string | null>(() => {
     const casino = this.casinoPoller.value();
-    const balance = this.balance();
+    const balance = this.shownBalance();
     if (casino === null || balance === null) {
       return 'Loading…';
     }
@@ -103,15 +119,43 @@ export class Roulette {
     if (this.spinFormProblem() !== null) {
       return;
     }
+    this.hold();
     this.action.run(
       this.http.post<RouletteSpinResult>('/api/casino/roulette/spins', { bets: this.bets() }),
       (result) => {
+        this.hold();
+        this.armHoldTimer();
         this.staleCasino = this.casinoPoller.value();
         this.actionBalance.set(result.balance);
         this.lastSpin.set(result);
         this.casinoPoller.refresh();
         this.historyPoller.refresh();
       },
+      () => this.release(),
     );
+  }
+
+  onSettled(spin: SpinView): void {
+    if (spin === this.lastSpin()) {
+      this.release();
+    }
+  }
+
+  private hold(): void {
+    if (this.held() !== null) {
+      return;
+    }
+    this.held.set({ balance: this.shownBalance() });
+    this.armHoldTimer();
+  }
+
+  private armHoldTimer(): void {
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
+  }
+
+  private release(): void {
+    clearTimeout(this.holdTimer);
+    this.held.set(null);
   }
 }

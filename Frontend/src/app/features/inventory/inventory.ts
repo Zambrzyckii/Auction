@@ -4,12 +4,18 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { actionState } from '../../core/actions/action-state';
 import { InventoryItem } from '../../core/api/models';
 import { startPolling } from '../../core/polling/poll';
+import { BenchFitPipe } from '../../pixel/inventory/bench-fit';
+import { DropOnce } from '../../pixel/inventory/drop-once';
+import { ShelfSort } from '../../pixel/inventory/shelf-sort';
+import { SortItemsPipe } from '../../pixel/inventory/sort-items';
+import { Workshop } from '../../pixel/inventory/workshop';
+import { ItemTile } from '../../pixel/items/item-tile';
 
 const POLL_MS = 5000;
 
 @Component({
   selector: 'app-inventory',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, Workshop, ShelfSort, ItemTile, SortItemsPipe, BenchFitPipe, DropOnce],
   templateUrl: './inventory.html',
 })
 export class Inventory {
@@ -39,9 +45,10 @@ export class Inventory {
   }
 
   craft(): void {
+    if (!this.canCraft()) return;
     this.crafting.run(
       this.http.post<{ publicItemId: string }>('/api/inventory/craft', {
-        ingredientsIds: this.selection(),
+        ingredientsIds: this.selectedItems().map((i) => i.publicItemId),
       }),
       () => {
         this.selection.set([]);
@@ -52,6 +59,7 @@ export class Inventory {
 
   sell(id: string): void {
     this.sale.run(this.http.post(`/api/inventory/${id}/sell`, null), () => {
+      this.selection.update((ids) => ids.filter((x) => x !== id));
       this.sale.notice.set('Sold to the shop. The funds arrive in a few seconds.');
     });
   }

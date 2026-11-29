@@ -1,6 +1,16 @@
 <h2>Your profile</h2>
 @if (poller.value(); as profile) {
-  <app-profile-avatar [avatarUrl]="profile.avatarUrl" />
+  <app-player-card
+    [username]="profile.username"
+    [level]="profile.level"
+    [memberSince]="profile.memberSince"
+    [userId]="profile.userId"
+    [avatarUrl]="profile.avatarUrl"
+    [sealed]="profile.isPrivate"
+  >
+    <app-profile-avatar [avatarUrl]="profile.avatarUrl" />
+  </app-player-card>
+  <app-profile-xp [level]="profile.level" />
   <table>
     <tr>
       <th>Username</th>

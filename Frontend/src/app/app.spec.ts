@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { installStorageStub } from '../testing/storage-stub';
 import {
   REAL_TOKEN,
@@ -63,6 +63,21 @@ describe('App', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.session span')?.textContent).toContain(REAL_TOKEN_EMAIL);
     expect(el.querySelector('.session button')?.textContent).toContain('Log out');
+  });
+
+  it('logs out to the welcome page', async () => {
+    new TokenStorage().set(
+      tokenWithClaims({ nameid: REAL_TOKEN_USER_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
+    );
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    (
+      (fixture.nativeElement as HTMLElement).querySelector('.session button') as HTMLElement
+    ).click();
+
+    expect(navigate).toHaveBeenCalledWith('/welcome');
   });
 
   it('opens no push stream for an anonymous user', async () => {

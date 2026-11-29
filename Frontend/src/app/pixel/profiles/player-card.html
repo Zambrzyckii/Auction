@@ -1,0 +1,46 @@
+<div class="pc-stage" (pointermove)="track($event)" (pointerleave)="release()">
+  <div
+    class="pc-card"
+    [attr.data-tier]="tier()"
+    [attr.data-lvup]="lvup()"
+    [attr.data-reprint]="reprint()"
+    [class.sheen]="sheen() !== null"
+    [style.--sheen]="sheen()"
+    #card
+  >
+    <canvas class="pc-base" width="104" height="146" aria-hidden="true" #base></canvas>
+    <div class="pc-photo">
+      <ng-content />
+      <app-pixel-photo [avatarUrl]="avatarUrl()" />
+    </div>
+    <canvas class="pc-top" width="104" height="146" aria-hidden="true" #top></canvas>
+    <span
+      class="pc-name"
+      aria-hidden="true"
+      [attr.data-text]="username()"
+      [attr.data-long]="long() ? '' : null"
+    ></span>
+    <span class="pc-lv" aria-hidden="true" [attr.data-digits]="levelPrint().length">
+      <b [attr.data-text]="levelPrint()"></b>
+    </span>
+    <div class="pc-fx">
+      @switch (sweepBand()) {
+        @case ('holo') {
+          <i class="pc-band holo"></i>
+        }
+        @case ('foil') {
+          <i class="pc-band foil"></i>
+        }
+      }
+    </div>
+    @if (ringGlint()) {
+      <div class="pc-ring"><i class="pc-band glint"></i></div>
+    }
+    <div class="pc-fx pc-once"><i class="pc-band holo"></i></div>
+    <div class="pc-flash"></div>
+    <span class="pc-stamp" aria-hidden="true" [attr.data-text]="stampWord()"></span>
+  </div>
+  <div class="pc-sleeve" aria-hidden="true" [class.in]="sleeveIn()" [class.out]="sleeveOut()">
+    <span class="pc-sticker" data-text="Private"></span>
+  </div>
+</div>

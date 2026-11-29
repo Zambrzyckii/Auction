@@ -6,13 +6,16 @@ import { MyAuction } from '../../core/api/models';
 import { timeLeft } from '../../core/format/time-left';
 import { startPolling } from '../../core/polling/poll';
 import { idIn, refreshOn } from '../../core/push/refresh-on';
+import { EndStamp } from '../../pixel/auctions/end-stamp';
+import { Countdown } from '../../pixel/items/countdown';
+import { ItemTile } from '../../pixel/items/item-tile';
 import { auctionGroups } from './auction-rules';
 
 const POLL_MS = 10_000;
 
 @Component({
   selector: 'app-my-auctions',
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, ItemTile, Countdown, EndStamp],
   templateUrl: './my-auctions.html',
 })
 export class MyAuctions {

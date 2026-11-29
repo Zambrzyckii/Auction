@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  margin-top: -1rem;
+  min-height: 100dvh;
+  background: var(--m-night);
+  color-scheme: dark;
+}
+
+@media (max-width: 700px) {
+  :host {
+    --u: 2px;
+  }
+}
+
+.welcome {
+  background: var(--m-night);
+  color: var(--m-text);
+  font: 16px/24px var(--m-pixel);
+  font-synthesis: none;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+nav.sr:focus-within {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 3) max(16px, calc(var(--u) * 8));
+  background: var(--m-road);
+  color: var(--m-text);
+  font: 16px/24px var(--m-pixel);
+}
+
+nav.sr:focus-within a {
+  color: var(--m-text);
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+nav.sr:focus-within a:focus-visible {
+  outline: var(--u) solid var(--m-taxi-hi);
+  outline-offset: var(--u);
+  color: var(--m-taxi-hi);
+}

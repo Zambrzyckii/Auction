@@ -2,7 +2,7 @@
 <p><a routerLink="/warehouses">Back to the wars</a></p>
 @if (poller.value(); as wars) {
   @if (wars.length === 0) {
-    <p>You have not joined any warehouse war yet.</p>
+    <p class="no-history">You have not joined any warehouse war yet.</p>
   } @else {
     <table class="history">
       <tr>
@@ -20,7 +20,7 @@
         <tr>
           <td>{{ war.tier }}</td>
           <td>{{ war.status }}</td>
-          <td class="outcome">{{ warOutcome(war) }}</td>
+          <td class="outcome" [attr.data-outcome]="warOutcome(war)">{{ warOutcome(war) }}</td>
           <td>{{ war.currentPrice | number }}</td>
           <td>{{ war.entryFee | number }}</td>
           <td>{{ war.itemCount }}</td>

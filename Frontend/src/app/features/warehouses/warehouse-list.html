@@ -29,7 +29,7 @@
 
 @if (listPoller.value(); as wars) {
   @if (wars.length === 0) {
-    <p>No warehouse wars right now.</p>
+    <p class="no-wars">No warehouse wars right now.</p>
   } @else {
     <table class="wars">
       <tr>
@@ -44,14 +44,20 @@
         <th></th>
       </tr>
       @for (war of wars; track war.publicWarehouseId) {
-        <tr>
+        <tr
+          [attr.data-tier]="war.tier"
+          [attr.data-status]="war.status"
+          [attr.data-unit]="war.publicWarehouseId | unitNumber"
+        >
           <td>{{ war.tier }}</td>
           <td>{{ war.status }}</td>
           <td>{{ war.estimateMin | number }}–{{ war.estimateMax | number }}</td>
           <td>{{ war.entryFee | number }}</td>
           <td>{{ war.currentPrice | number }}</td>
           <td>{{ war.itemCount }}</td>
-          <td>{{ war.players }}/{{ war.maxPlayers }} including unconfirmed</td>
+          <td [attr.data-players]="war.players">
+            {{ war.players }}/{{ war.maxPlayers }} including unconfirmed
+          </td>
           <td>
             @if (war.status === 'Open' && war.biddingStartsOn !== null) {
               bidding starts in {{ timeLeft(war.biddingStartsOn, now()) }}

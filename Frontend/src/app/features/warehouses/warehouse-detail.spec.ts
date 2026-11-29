@@ -193,6 +193,7 @@ describe('WarehouseDetail', () => {
     const rows = el().querySelectorAll('table.manifest tr');
     expect(rows.length).toBe(2);
     expect(rows[1].textContent).toContain('Warehouse Small Find');
+    expect(el().querySelectorAll('table.manifest td.lot app-item-tile').length).toBe(1);
 
     vi.advanceTimersByTime(20_000);
     http.expectNone(WAR_URL);
@@ -407,5 +408,17 @@ describe('WarehouseDetail', () => {
     http.expectOne(WALLET_URL).flush(wallet({ availableFunds: 300 }));
     fixture.detectChanges();
     expect((el().querySelector('button.join') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('renders the war scene once the war loads', () => {
+    expect(el().querySelector('app-war-scene')).toBeNull();
+    flushAll(war({}));
+    expect(el().querySelectorAll('app-war-scene').length).toBe(1);
+  });
+
+  it('grows the budget bar with the current price', () => {
+    flushAll(war({ currentPrice: 125, entryFee: 500 }));
+    const bar = el().querySelector('div.budget span') as HTMLElement;
+    expect(bar.getAttribute('style')).toContain('width: 25%');
   });
 });

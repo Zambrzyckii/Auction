@@ -11,6 +11,12 @@ import { startPolling } from '../../core/polling/poll';
 import { ProfileDirectory } from '../../core/profiles/profile-directory';
 import { AUCTION_SETTLE_MS } from '../../core/push/push-topics';
 import { idMatches, refreshOn } from '../../core/push/refresh-on';
+import { AuctionBackdrop } from '../../pixel/auctions/backdrop';
+import { EndStamp } from '../../pixel/auctions/end-stamp';
+import { ExtensionTag } from '../../pixel/auctions/extension-tag';
+import { PriceBump } from '../../pixel/auctions/price-bump';
+import { Countdown } from '../../pixel/items/countdown';
+import { ItemTile } from '../../pixel/items/item-tile';
 import { isBidConfirmed } from './auction-rules';
 
 const POLL_MS = 2500;
@@ -18,7 +24,17 @@ const CONFIRM_WAIT_MS = 20_000;
 
 @Component({
   selector: 'app-auction-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    ItemTile,
+    Countdown,
+    AuctionBackdrop,
+    PriceBump,
+    ExtensionTag,
+    EndStamp,
+  ],
   templateUrl: './auction-detail.html',
 })
 export class AuctionDetail {
@@ -98,8 +114,11 @@ export class AuctionDetail {
     refreshOn(this.bidsPoller, 'AuctionChanged', thisAuction, AUCTION_SETTLE_MS);
     effect(() => {
       const status = this.poller.value()?.status;
-      if (status === 'Closed' || status === 'Cancelled') {
-        this.poller.stop();
+      if (status !== 'Closed' && status !== 'Cancelled') {
+        return;
+      }
+      this.poller.stop();
+      if (this.bidsPoller.value() !== null) {
         this.bidsPoller.stop();
       }
     });

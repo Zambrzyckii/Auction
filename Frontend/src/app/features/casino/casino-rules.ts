@@ -1,5 +1,7 @@
 import { Casino as CasinoDto, ChipPurchase, Wallet as WalletDto } from '../../core/api/models';
 
+export const RESULT_HOLD_MS = 10_000;
+
 export function casinoPollMs(casino: CasinoDto | null): number {
   return casino?.latestPurchase?.status === 'Pending' ? 2000 : 5000;
 }

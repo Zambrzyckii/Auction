@@ -1,8 +1,15 @@
 <h2>Roulette</h2>
 <p><a routerLink="/casino">Back to the casino</a></p>
+<app-roulette-scene
+  [bets]="bets()"
+  [spin]="lastSpin()"
+  [history]="historyPoller.value()"
+  [chips]="balance()"
+  (settled)="onSettled($event)"
+/>
 @if (casinoPoller.value(); as casino) {
-  <p>Chip balance: {{ balance() | number }}</p>
-  @if (balance() === 0) {
+  <p class="chip-balance">Chip balance: {{ shownBalance() | number }}</p>
+  @if (shownBalance() === 0) {
     <p class="buy-first">Buy chips first. <a routerLink="/casino">Go to the casino</a></p>
   } @else {
     <form class="bet-form" (submit)="$event.preventDefault(); addBet()">
@@ -55,7 +62,7 @@
       type="button"
       class="spin"
       (click)="spin()"
-      [disabled]="action.pending() || spinFormProblem() !== null"
+      [disabled]="action.pending() || holding() || spinFormProblem() !== null"
     >
       Spin
     </button>

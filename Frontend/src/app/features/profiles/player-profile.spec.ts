@@ -99,6 +99,17 @@ describe('PlayerProfile', () => {
     expect(text).toContain('https://github.com/alice');
   });
 
+  it('marks each link with its platform for the sticker glyph', () => {
+    flushMe({});
+    http
+      .expectOne(PROFILE_URL)
+      .flush(profile({ socialLinks: [{ platform: 'GitHub', url: 'https://github.com/alice' }] }));
+    fixture.detectChanges();
+    expect(el().querySelector('ul.social-links > li')?.getAttribute('data-platform')).toBe(
+      'GitHub',
+    );
+  });
+
   it('shows only the username and a note for a private profile', () => {
     flushMe({});
     http.expectOne(PROFILE_URL).flush(profile({ isPrivate: true, level: null, memberSince: null }));
@@ -119,6 +130,53 @@ describe('PlayerProfile', () => {
     expect(text).not.toContain('This profile is private');
   });
 
+  it('shows an open player card under the name of a public profile', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({}));
+    fixture.detectChanges();
+    const card = el().querySelector('h3 + app-player-card');
+    expect(card).not.toBeNull();
+    expect(card?.hasAttribute('data-sealed')).toBe(false);
+    expect(card?.querySelector('b')?.getAttribute('data-text')).toBe('4');
+  });
+
+  it('seals the player card of a private profile', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({ isPrivate: true, level: null, memberSince: null }));
+    fixture.detectChanges();
+    const card = el().querySelector('h3 + app-player-card');
+    expect(card?.hasAttribute('data-sealed')).toBe(true);
+    expect(card?.querySelector('b')?.getAttribute('data-text')).toBe('?');
+    expect(el().textContent).not.toContain('Level');
+  });
+
+  it('keeps the player card open for a private friend', () => {
+    flushMe({ friends: [{ userId: PLAYER_ID, username: 'alice' }] });
+    http.expectOne(PROFILE_URL).flush(profile({ isPrivate: true }));
+    fixture.detectChanges();
+    const card = el().querySelector('h3 + app-player-card');
+    expect(card).not.toBeNull();
+    expect(card?.hasAttribute('data-sealed')).toBe(false);
+  });
+
+  it('starts the page with heading, name, card and the relation button', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({}));
+    fixture.detectChanges();
+    const tags = Array.from(el().children).map((child) => child.tagName.toLowerCase());
+    expect(tags.slice(0, 4)).toEqual(['h2', 'h3', 'app-player-card', 'button']);
+  });
+
+  it('labels the card back rows in order', () => {
+    flushMe({});
+    http.expectOne(PROFILE_URL).flush(profile({}));
+    fixture.detectChanges();
+    const labels = Array.from(el().querySelectorAll(':scope > table th')).map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Level', 'Member since']);
+  });
+
   it('says the player was not found on a 404', () => {
     flushMe({});
     http
@@ -128,6 +186,15 @@ describe('PlayerProfile', () => {
     expect(el().querySelector('.error')?.textContent).toContain('Player not found');
   });
 
+  it('shows no player card on a 404', () => {
+    flushMe({});
+    http
+      .expectOne(PROFILE_URL)
+      .flush({ error: 'Profile not found' }, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    expect(el().querySelector('app-player-card')).toBeNull();
+  });
+
   it('remembers the player and their friends in the directory', () => {
     flushMe({});
     http
@@ -135,6 +202,18 @@ describe('PlayerProfile', () => {
       .flush(profile({ friends: [{ userId: 'friend-1', username: 'bob' }] }));
     expect(remember).toHaveBeenCalledWith(PLAYER_ID, 'alice');
     expect(remember).toHaveBeenCalledWith('friend-1', 'bob');
+  });
+
+  it('gives each friend pocket a monogram and a tone', () => {
+    flushMe({});
+    http
+      .expectOne(PROFILE_URL)
+      .flush(profile({ friends: [{ userId: 'friend-1', username: 'bob' }] }));
+    fixture.detectChanges();
+    const pocket = el().querySelector('ul.friends > li');
+    expect(pocket?.getAttribute('data-mono')).toBe('b');
+    expect(pocket?.getAttribute('data-tone')).toBe('3');
+    expect(pocket?.hasAttribute('data-long')).toBe(false);
   });
 
   it('keeps polling every 10 seconds', () => {

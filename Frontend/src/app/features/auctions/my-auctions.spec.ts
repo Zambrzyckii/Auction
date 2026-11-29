@@ -134,4 +134,47 @@ describe('MyAuctions', () => {
     fixture.detectChanges();
     expect(el().querySelector('.error')).not.toBeNull();
   });
+
+  it('colours the countdown of a running auction that ends within a minute', () => {
+    http.expectOne(URL).flush([auction({ endsOn: new Date(Date.now() + 45_000).toISOString() })]);
+    fixture.detectChanges();
+    expect(el().querySelector('table.running app-countdown[data-left="amber"]')).not.toBeNull();
+  });
+
+  describe('status chips and end stamps', () => {
+    function load(): void {
+      http.expectOne(URL).flush([
+        auction({ publicAuctionId: 'a', status: 'Active' }),
+        auction({
+          publicAuctionId: 'c',
+          status: 'Closed',
+          itemName: 'Old Helmet',
+          currentWinningUserId: 'buyer-1',
+        }),
+      ]);
+      fixture.detectChanges();
+    }
+
+    it('wraps the status of both tables in a chip carrying the status', () => {
+      load();
+      const running = el().querySelector('table.running td > span.status[data-status="Active"]');
+      const finished = el().querySelector('table.finished td > span.status[data-status="Closed"]');
+      expect(running?.textContent).toBe('Active');
+      expect(finished?.textContent).toBe('Closed');
+    });
+
+    it('stamps the finished rows only', () => {
+      load();
+      expect(el().querySelector('table.finished .lot-row > app-end-stamp')).not.toBeNull();
+      expect(el().querySelector('table.running app-end-stamp')).toBeNull();
+    });
+
+    it('shows a sold stamp without the slam and keeps the item name as the row text', () => {
+      load();
+      const stamp = el().querySelector('table.finished .lot-row .stamp[data-end=sold]');
+      expect(stamp).not.toBeNull();
+      expect(stamp?.classList.contains('in')).toBe(false);
+      expect(el().querySelector('table.finished .lot-row')?.textContent).toBe('Old Helmet');
+    });
+  });
 });

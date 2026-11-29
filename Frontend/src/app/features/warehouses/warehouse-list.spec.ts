@@ -109,6 +109,22 @@ describe('WarehouseList', () => {
     expect(rows[2].querySelector('a[href="/warehouses/war-2"]')).not.toBeNull();
   });
 
+  it('marks a war row with its tier, status, unit number and players', () => {
+    flushAll([
+      war({}),
+      war({ publicWarehouseId: 'war-2', tier: 'Medium', status: 'Bidding', players: 3 }),
+    ]);
+    const rows = el().querySelectorAll('table.wars tr');
+    expect(rows[1].getAttribute('data-tier')).toBe('Small');
+    expect(rows[1].getAttribute('data-status')).toBe('Open');
+    expect(rows[1].getAttribute('data-unit')).toBe('491');
+    expect(rows[1].querySelector('td[data-players]')?.getAttribute('data-players')).toBe('1');
+    expect(rows[2].getAttribute('data-tier')).toBe('Medium');
+    expect(rows[2].getAttribute('data-status')).toBe('Bidding');
+    expect(rows[2].getAttribute('data-unit')).toBe('310');
+    expect(rows[2].querySelector('td[data-players]')?.getAttribute('data-players')).toBe('3');
+  });
+
   it('shows a countdown to the bidding start of a filling lobby', () => {
     flushAll([war({ biddingStartsOn: new Date(Date.now() + 25_000).toISOString(), players: 3 })]);
     expect(el().textContent).toContain('bidding starts in 0 min 25 s');
@@ -165,7 +181,7 @@ describe('WarehouseList', () => {
 
   it('shows the empty state', () => {
     flushAll([]);
-    expect(el().textContent).toContain('No warehouse wars right now.');
+    expect(el().querySelector('p.no-wars')?.textContent).toBe('No warehouse wars right now.');
     expect(el().querySelector('.invites')).toBeNull();
   });
 

@@ -1,0 +1,256 @@
+@use 'tools';
+
+@include tools.inside {
+  main:has(> app-wallet) {
+    container: wallet / inline-size;
+  }
+
+  app-wallet {
+    --wpx: 2;
+    --w-layout: narrow;
+  }
+
+  @container wallet (max-width: 329px) {
+    app-wallet {
+      --wpx: 1;
+    }
+  }
+
+  @container wallet (min-width: 880px) {
+    app-wallet {
+      --w-layout: wide;
+    }
+  }
+
+  @container wallet (min-width: 1320px) {
+    app-wallet {
+      --wpx: 3;
+    }
+  }
+
+  @container wallet (min-width: 1760px) {
+    app-wallet {
+      --wpx: 4;
+    }
+  }
+
+  app-wallet:has(> app-wallet-desk) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'head' 'scene';
+    row-gap: 0;
+    --a: calc(var(--wpx) * 1px);
+  }
+
+  app-wallet:has(> app-wallet-desk) > h2 {
+    grid-area: head;
+  }
+
+  app-wallet > app-wallet-desk {
+    grid-area: scene;
+    display: block;
+    min-width: 0;
+    overflow: clip;
+  }
+
+  app-wallet > app-wallet-desk .stage {
+    position: relative;
+    margin: 0 auto;
+  }
+
+  app-wallet > app-wallet-desk canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+
+  app-wallet:has(> p.error) > app-wallet-desk {
+    display: none;
+  }
+
+  app-wallet:has(> app-wallet-desk) > table {
+    grid-area: scene;
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 38fr 28fr 34fr;
+    align-self: end;
+    height: calc(var(--a) * 29);
+    gap: 0;
+    pointer-events: none;
+  }
+
+  app-wallet:has(> app-wallet-desk) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas: 'label' 'num';
+    place-items: start center;
+    align-content: start;
+    row-gap: var(--u);
+    padding: 0;
+    margin-top: calc(var(--a) * -3);
+    background: none;
+    border: 0;
+    box-shadow: none;
+    min-width: 0;
+    animation: none;
+  }
+
+  app-wallet:has(> app-wallet-desk) tr::before {
+    content: none;
+  }
+
+  app-wallet:has(> app-wallet-desk) tr:hover {
+    translate: none;
+    box-shadow: none;
+  }
+
+  app-wallet:has(> app-wallet-desk) tr:hover > * {
+    background: none;
+  }
+
+  app-wallet:has(> app-wallet-desk) tr > th {
+    grid-area: label;
+    padding: 3px 10px 2px;
+    border: 0;
+    width: auto;
+    white-space: normal;
+    font: 14px/16px var(--m-pixel);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #2a2118;
+    background: #d8cfb4;
+    box-shadow:
+      inset 0 -2px 0 #b9ae90,
+      0 2px 0 #00000080;
+  }
+
+  app-wallet:has(> app-wallet-desk) table tr:has(> th + td) > td {
+    grid-area: num;
+    padding: 0;
+    border: 0;
+    font: calc(var(--wpx) * 18px) / calc(var(--wpx) * 15px) var(--m-head);
+    margin-top: calc(var(--a) * 1.5);
+    color: var(--m-paper);
+    text-shadow:
+      0 var(--a) 0 #0c0605,
+      var(--a) var(--a) 0 #0c0605;
+    font-variant-numeric: tabular-nums;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  app-wallet:has(> app-wallet-desk) tr:first-child > td {
+    color: var(--m-green);
+  }
+
+  app-wallet:has(> app-wallet-desk[data-cash='empty']) tr:first-child > td,
+  app-wallet:has(> app-wallet-desk[data-open]) tr:nth-child(2) > td {
+    color: var(--m-mute);
+  }
+
+  app-wallet:has(> app-wallet-desk[data-layout='narrow']) > table {
+    display: block;
+    align-self: stretch;
+    height: auto;
+  }
+
+  app-wallet:has(> app-wallet-desk[data-layout='narrow']) tr {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0;
+  }
+
+  app-wallet:has(> app-wallet-desk[data-layout='narrow']) tr:nth-child(1) {
+    top: calc(var(--a) * 372);
+  }
+
+  app-wallet:has(> app-wallet-desk[data-layout='narrow']) tr:nth-child(2) {
+    top: calc(var(--a) * 256);
+  }
+
+  app-wallet:has(> app-wallet-desk[data-layout='narrow']) tr:nth-child(3) {
+    top: calc(var(--a) * 165);
+  }
+
+  app-wallet:has(> app-wallet-desk) > p:not(.error) {
+    grid-area: scene;
+    align-self: end;
+    justify-self: center;
+    position: relative;
+    z-index: 1;
+    margin: 0 0 calc(var(--a) * 8);
+    padding: 4px 14px;
+    font: 28px/30px var(--m-head);
+    color: var(--m-paper);
+    background: #0c0605cc;
+    text-shadow: 0 2px 0 #000;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @each $v in a, b {
+      app-wallet-desk canvas[data-layer='cash'][data-m='#{$v}'] {
+        animation: w-cash-#{$v} 0.5s var(--m-ease);
+      }
+
+      app-wallet-desk canvas[data-layer='box'][data-m='#{$v}'] {
+        animation: w-box-#{$v} 0.42s var(--m-ease);
+      }
+
+      app-wallet-desk canvas[data-layer='tape'][data-m='#{$v}'] {
+        animation: w-feed-#{$v} 0.46s var(--m-ease);
+      }
+    }
+  }
+
+  @each $v in a, b {
+    @keyframes w-cash-#{$v} {
+      from {
+        transform: translateY(calc(var(--a) * -6));
+        opacity: 0.4;
+      }
+
+      70% {
+        transform: translateY(calc(var(--a) * 0.6));
+        opacity: 1;
+      }
+
+      to {
+        transform: none;
+      }
+    }
+
+    @keyframes w-box-#{$v} {
+      from {
+        transform: translateY(calc(var(--a) * -4));
+      }
+
+      60% {
+        transform: translateY(calc(var(--a) * 0.5));
+      }
+
+      to {
+        transform: none;
+      }
+    }
+
+    @keyframes w-feed-#{$v} {
+      from {
+        transform: translateY(calc(var(--a) * 9));
+      }
+
+      to {
+        transform: none;
+      }
+    }
+  }
+}
+
+:root:not(:has(app-welcome, app-door-page, app-hub)):has(app-wallet) {
+  scrollbar-gutter: stable;
+}
