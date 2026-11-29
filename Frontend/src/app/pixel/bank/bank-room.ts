@@ -9,7 +9,15 @@ import * as FL from '../casino/floor';
 import { GOLD, GREEN, PAPER, REDL, Room, clamp, easeOut, flipX, fmt } from '../casino/room';
 import type { RoomOpts } from '../casino/room';
 import type { PlateLine } from '../casino/sprites';
-import { BOARD_FEE, boardLine, boardRows, ledRows, neonLines, slipLabel } from './bank-labels';
+import {
+  BOARD_FEE,
+  NEON_PITCH,
+  boardLine,
+  boardRows,
+  ledRows,
+  neonLines,
+  slipLabel,
+} from './bank-labels';
 import type { BoardRow } from './bank-labels';
 import type {
   BankLoan,
@@ -166,6 +174,7 @@ const SPOTS = {
 const BARREL = { x: 26, y: 168 };
 const SPIKE_SLIPS = 5;
 const BOARD_X = [3, 45, 71, 97];
+const NEON_PAD = 4;
 const NEON_RATES = [0.08, 0.12, 0.06, 0.3, 0.1];
 const AT_WINDOW = ['PendingApproval', 'Active', 'CollectionPending', 'Overdue'];
 const BRUTE_INSIDE_FEET = 166;
@@ -515,7 +524,8 @@ export class BankRoom extends Room {
     const facadeKey = lines.join('|');
     if (facadeKey === this.facadeKey) return;
     this.facadeKey = facadeKey;
-    this.facade = lines.length === 0 ? null : SP.neon(lines, 'tiny', SP.NGREEN, '#eaffd0', 7);
+    this.facade =
+      lines.length === 0 ? null : SP.neon(lines, 'tiny', SP.NGREEN, '#eaffd0', NEON_PITCH);
   }
 
   private seat(loan: BankLoan | null): void {
@@ -1783,7 +1793,12 @@ export class BankRoom extends Room {
     const green = this.flicks[0],
       open = this.flicks[3];
     const nl = this.facade;
-    if (nl) this.img(reduced || green.off <= 0 ? nl.on : nl.off, 72 - Math.floor(nl.w / 2), 6);
+    if (nl) {
+      const rows = nl.h - 2 * NEON_PAD,
+        inner = L.sign.h - 4;
+      const top = L.sign.y + 2 + Math.floor((inner - rows) / 2) - NEON_PAD;
+      this.img(reduced || green.off <= 0 ? nl.on : nl.off, 72 - Math.floor(nl.w / 2), top);
+    }
     this.img(reduced || open.off <= 0 ? this.spr.open.on : this.spr.open.off, 36, 70);
     if (!reduced && this.box.off > 0) this.img(art.boxOff, art.boxAt.x, art.boxAt.y);
     const openOn = reduced || open.off <= 0,
@@ -1828,22 +1843,29 @@ export class BankRoom extends Room {
       sw = 28,
       sh = 18;
     const scroll = reduced ? 0 : Math.floor(T * 14) % 8;
-    this.rect(sx, sy, sw, sh, '#2c5a34');
-    this.rect(sx, sy, sw, 5, '#1f3a5a');
+    const rect = (rx: number, ry: number, rw: number, rh: number, col: string): void => {
+      const x0 = Math.max(sx, Math.round(rx)),
+        y0 = Math.max(sy, Math.round(ry)),
+        x1 = Math.min(sx + sw, Math.round(rx) + rw),
+        y1 = Math.min(sy + sh, Math.round(ry) + rh);
+      if (x1 > x0 && y1 > y0) this.rect(x0, y0, x1 - x0, y1 - y0, col);
+    };
+    rect(sx, sy, sw, sh, '#2c5a34');
+    rect(sx, sy, sw, 5, '#1f3a5a');
     for (let i = -8; i < sw; i += 8)
-      this.rect(sx + clamp(i + scroll, 0, sw - 1), sy + 6, 1, 1, '#f6f3f6');
-    this.rect(sx, sy + 7, sw, 1, '#f6f3f6');
+      rect(sx + clamp(i + scroll, 0, sw - 1), sy + 6, 1, 1, '#f6f3f6');
+    rect(sx, sy + 7, sw, 1, '#f6f3f6');
     [0, 1, 2].forEach((k) => {
       const hx = sx + 4 + (reduced ? k * 8 : (T * (5 + k * 1.3) + k * 9) % 26),
         hy = sy + 9 + k * 3;
-      this.rect(hx, hy, 5, 2, ['#5a3a20', '#2a1c16', '#8a5a34'][k]);
-      this.rect(hx + 4, hy - 1, 2, 2, ['#5a3a20', '#2a1c16', '#8a5a34'][k]);
+      rect(hx, hy, 5, 2, ['#5a3a20', '#2a1c16', '#8a5a34'][k]);
+      rect(hx + 4, hy - 1, 2, 2, ['#5a3a20', '#2a1c16', '#8a5a34'][k]);
       const leg = reduced ? 0 : Math.floor(T * 10 + k) % 2;
-      this.rect(hx + (leg ? 0 : 1), hy + 2, 1, 1, '#1a1210');
-      this.rect(hx + (leg ? 4 : 3), hy + 2, 1, 1, '#1a1210');
-      this.rect(hx + 2, hy - 1, 1, 1, ['#d02a3a', '#f6dc6a', '#2a8ea3'][k]);
+      rect(hx + (leg ? 0 : 1), hy + 2, 1, 1, '#1a1210');
+      rect(hx + (leg ? 4 : 3), hy + 2, 1, 1, '#1a1210');
+      rect(hx + 2, hy - 1, 1, 1, ['#d02a3a', '#f6dc6a', '#2a8ea3'][k]);
     });
-    if (!reduced) for (let j = 0; j < sh; j += 2) this.rect(sx, sy + j, sw, 1, 'rgba(0,0,0,0.18)');
+    if (!reduced) for (let j = 0; j < sh; j += 2) rect(sx, sy + j, sw, 1, 'rgba(0,0,0,0.18)');
   }
 
   private drawStaff(T: number): void {

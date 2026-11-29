@@ -41,6 +41,7 @@ export interface Layout {
   wires: Pt;
   vault: Pt;
   board: { x: number; y: number; w: number; h: number };
+  sign: { x: number; y: number; w: number; h: number };
   led: { x: number; y: number; w: number };
   tray: { x: number; y: number; w: number };
   opening: Pt;
@@ -103,6 +104,7 @@ export const L: Layout = {
   wires: [318, 384],
   vault: [384, 480],
   board: { x: 158, y: 11, w: 158, h: 46 },
+  sign: { x: 22, y: 8, w: 100, h: 24 },
   led: { x: 252, y: 127, w: 54 },
   tray: { x: 228, y: 118, w: 26 },
   opening: [220, 264],
@@ -165,9 +167,10 @@ function street(s: Sprite) {
   // cornice
   box(s, 0, 3, L.facadeEnd, 4, R.steel, { band: 1 });
   // green neon loan panel, same three lines as the street building
-  box(s, 22, 9, 100, 22, R.steel, { band: 1 });
-  s.rect(24, 11, 96, 18, '#1a1622');
-  for (let j = 11; j < 29; j += 2) s.hline(24, j, 96, '#221c2c');
+  const sg = L.sign;
+  box(s, sg.x, sg.y, sg.w, sg.h, R.steel, { band: 1 });
+  s.rect(sg.x + 2, sg.y + 2, sg.w - 4, sg.h - 4, '#1a1622');
+  for (let j = sg.y + 2; j < sg.y + sg.h - 2; j += 2) s.hline(sg.x + 2, j, sg.w - 4, '#221c2c');
   // taxi box with CHECKS CASHED in red, painted at twice the scale
   box(s, 12, 33, 120, 24, R.taxi, { band: 1 });
   s.hline(12, 33, 120, R.taxi[3]);
@@ -193,9 +196,8 @@ function street(s: Sprite) {
   text(ban, bt, 52 - Math.floor(measure(bt) / 2), 2, R.red[1], 'tiny', { alignTop: true });
   ban.set(1, 2, R.grey[1]);
   ban.set(102, 2, R.grey[1]);
-  // hung crooked: the right end sags by a pixel past the last zip tie
   ban.each((x, y, c) => {
-    if (c) s.set(10 + x, 57 + y + (x > 70 ? 1 : 0), c);
+    if (c) s.set(10 + x, 57 + y, c);
   });
   // the door, propped open with a brick, warm light spilling out on the sidewalk
   box(s, 116, 60, 28, 104, R.steel, { band: 1 });

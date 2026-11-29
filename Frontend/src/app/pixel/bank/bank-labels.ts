@@ -9,6 +9,13 @@ export interface BoardRow {
   readonly tag: string | null;
 }
 
+export const NEON_PITCH = 6;
+const NEON_LINE_ROWS = 6;
+
+export function neonBlockRows(lines: number): number {
+  return lines === 0 ? 0 : (lines - 1) * NEON_PITCH + NEON_LINE_ROWS;
+}
+
 const BOARD_ROWS = 3;
 const money = (n: number): string => '$' + fmt(n);
 

@@ -452,6 +452,15 @@ rules bind every change it makes.
   `appsettings.json:133` in the Api project). `/transfers` loads no loans and no offers, so the loan
   side idles there. The LED shows only NEXT!, the board shows only its header and the facade neon is
   not drawn.
+  - The facade neon sits in the green sign `L.sign` (`rooms.ts:107`, baked at `rooms.ts:170`). Its
+    lines use the pitch `NEON_PITCH` (6, `bank-labels.ts:12`), so three lines take
+    `neonBlockRows(3)` (18) of the 20 inner rows, and `bank-room.ts` centres the block on the inner
+    rows from the sprite height. The widest line today is `LONG $5,000`, 44 art px of the 96 px
+    inner width. The sign takes lines of roughly 23 characters (an estimate at 4 art px each) before the glyphs touch its edge,
+    which fits any principal the offers can carry in practice (the backend only requires a positive
+    `decimal`, `BankingModuleExtensions.cs:45-50`) but not a 64 character offer name. The banner
+    `NO CREDIT? NO PROBLEM!` hangs straight. `drawTv` clips every rect of the race to the 28 by 18
+    screen, so a horse leaving the right edge is cut at the glass.
 - `pixel/pawnshop/` holds the pawnshop scene, `app-pawnshop-scene`, on `/pawnshop`. The art modules
   are `rooms.ts` (the baked 480x200 shop, `rooms.ts:27-28`), `crew.ts` (the four crew bodies and the
   stock minis), `player-actions.ts` (your poses) and `dust.ts` (the dust clumps and motes).
