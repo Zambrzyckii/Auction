@@ -186,6 +186,17 @@ describe('BackdropEngine', () => {
       expect(canvases[1].hidden).toBe(false);
     });
 
+    it('sets the width attribute only on a canvas that was sized', () => {
+      setSize(0, 83, 300);
+      setSize(1, 84, 300);
+      make();
+      expect(canvases[0].hasAttribute('width')).toBe(false);
+      expect(canvases[1].hasAttribute('width')).toBe(false);
+      resized();
+      expect(canvases[0].hasAttribute('width')).toBe(false);
+      expect(canvases[1].hasAttribute('width')).toBe(true);
+    });
+
     it('draws nothing in a cell shorter than MIN_H and gives 60 rows at 180 px', () => {
       setSize(0, 300, 179);
       setSize(1, 300, 180);

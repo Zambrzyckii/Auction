@@ -459,9 +459,11 @@ rules bind every change it makes.
   window tall and both follow the scroll beside the viewport on a long page, like the war scene. A
   short page looks as it did. Because `main:has(table)` gives `main` `overflow-x: auto`, which would
   make `main` the scroll container and disable the stickiness, `_auction.scss:60-62` sets
-  `overflow-x: clip` on the `main` that holds a pane canvas that is not `hidden`, the war page's
-  solution. A window too narrow for any pane to draw keeps `overflow-x: auto`, so the bids table can
-  still scroll there.
+  `overflow-x: clip` on the `main` that holds a pane canvas that is not `hidden` and carries a `width`
+  attribute, the war page's solution. The engine sets that attribute only once a pane is sized
+  (`backdrop-engine.ts:143`), so `main` clips only once a pane has drawn. Before the engine boots, in
+  a window too narrow for any pane to draw, and when the engine never boots, `main` keeps
+  `overflow-x: auto` and the bids table can still scroll.
   - `moodOf` returns one of six moods. A missing auction, a Pending auction, your own Active auction
     and an Active auction where you hold no bid are `idle`. On an Active auction you are `lead`
     when you hold the winning bid and `outbid` when you only hold an older bid. A Closed auction is

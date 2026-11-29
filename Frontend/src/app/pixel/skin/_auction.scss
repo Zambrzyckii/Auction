@@ -57,7 +57,7 @@
     );
   }
 
-  main:has(app-auction-detail > app-auction-backdrop canvas:not([hidden])) {
+  main:has(app-auction-detail > app-auction-backdrop canvas[width]:not([hidden])) {
     overflow-x: clip;
   }
 
