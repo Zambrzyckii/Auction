@@ -539,16 +539,17 @@ rules bind every change it makes.
     the 760 query (`:219`) ties with the card back block (`:134`), so it must stay after it, and
     `_skin.scss:10-11` loads `_profiles.scss` before `_player-card.scss`.
 - `_warehouses.scss` dresses the war list and my wars as a storage yard, and its first block
-  (`:3-21`) is older and lays out `p.invites` and `p.raises` of the war page. The yard block makes
-  `app-warehouse-list` and `app-warehouse-history` blocks and declares the `--y-*` colours and the
-  two padlock SVGs on them (`:24-42`). Everything else comes from the street's `--m-*` tokens, the
-  `--m-pixel` and `--m-head` fonts and `--u`. Both tables keep their header row for assistive tech
-  and clip it to 1 px (`:73-79`, `:641-647`).
+  (`:3-21`) is older and lays out `p.invites` and `p.raises` of the war page. The yard block
+  declares the `--y-*` colours and the two padlock SVGs on `app-warehouse-list` and
+  `app-warehouse-history` (`:24-42`). The base colours are the `--y-*` and the street's `--m-*`
+  tokens, the fonts are `--m-pixel` and `--m-head`, and the shading inside gradients and shadows
+  uses literal hex and rgba tones (for example `:158-160`, `:230-232`, `:390-391`). Both tables
+  keep their header row for assistive tech and clip it to 1 px (`:73-79`, `:641-647`).
   - The list is a grid of unit doors, `repeat(auto-fit, minmax(min(100%, 340px), 1fr))`
-    (`:46-72`). Each `tr:has(> td)` is one door with a named grid of six rows and is its own inline-size
-    container (`:80-102`). Its `::before` is the `UNIT` plate that prints `attr(data-unit)`
-    (`:112-125`) and its `::after` is the roll-up door (`:126-153`). On a `Bidding` war the door
-    rides up and leaves a lit gap at the bottom (`:154-179`).
+    (`:46-72`). Each `tr:has(> td)` is one door with a named grid of six rows and is its own
+    inline-size container (`:80-102`). Its `::before` is the `UNIT` plate that prints
+    `attr(data-unit)` (`:112-125`) and its `::after` is the roll-up door (`:126-153`). On a
+    `Bidding` war the door rides up and leaves a lit gap at the bottom (`:154-179`).
   - The nine cells are styled by position. 1 is the tier stencil, painted `--y-paint` by
     `data-tier` `Small`, `Medium` or `Large` and sized with `16cqi` of the door (`:180-208`). 2 is
     the status lamp, green, or amber on a `Bidding` war with a beacon in `::after` (`:209-265`).
@@ -558,16 +559,15 @@ rules bind every change it makes.
     Cells 3 to 6 print their captions through `::before` or `::after`, and the template text stays.
   - The padlocks are one `::before` background of five hasps. `data-players` `1` to `5` closes that
     many, and any other count leaves all five open (`:444-468`). `maxPlayers` comes from the server
-    options (`WarehousesOptions.cs:6`). Assumption, not checked against the deployed config: the
-    value is 5, as in the specs (`warehouse-list.spec.ts:29`), so a larger limit would need more
-    hasps.
+    options (`WarehousesOptions.cs:6`), and `Backend/src/AuctionServer.Api/appsettings.json:35` sets
+    it to 5, so a larger limit would need more hasps.
   - `section.invites` is a fence with one pinned note per `li` (`:491-562`) and the Decline button
     shrinks (`:563-569`). `p.no-wars` is a closed gate (`:570-616`).
   - My wars is a clipboard with its clip at the top, and each `tr:has(> td)` is a receipt stub,
-    with two rows in three tilted slightly (`:620-667`). Each cell is labelled by `::before` (`:679-711`), the Reason is
-    handwritten and hidden while empty (`:712-723`) and the stamp is `td.outcome::after`
-    (`:732-766`), `YOU WON` for `won`, `SOLD` for `lost`, `VOID` for `cancelled` and `LIVE` for
-    `running`. `p.no-history` is an empty clipboard (`:767-791`).
+    with two rows in three tilted slightly (`:620-667`). Cells 1 to 7 are labelled by `::before`
+    (`:689-711`), the Reason is handwritten and hidden while empty (`:712-723`) and the stamp is
+    `td.outcome::after` (`:732-766`), `YOU WON` for `won`, `SOLD` for `lost`, `VOID` for
+    `cancelled` and `LIVE` for `running`. `p.no-history` is an empty clipboard (`:767-791`).
   - The only animation is the beacon `y-beacon`, a 2 s rotation inside
     `prefers-reduced-motion: no-preference` (`:794-806`). Outside it the beam stays at
     `opacity: 0` (`:264`). One `@container (max-width: 699px)` block trims the door padding and gap
@@ -586,8 +586,7 @@ rules bind every change it makes.
   `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`, because a sort
   press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and
   transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_warehouses.scss`,
-  `_auction.scss`,
-  `_hall.scss`, `_player-card.scss` and `item-tile.scss` sits inside
+  `_auction.scss`, `_hall.scss`, `_player-card.scss` and `item-tile.scss` sits inside
   `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
   goes. The button and games link transition in `_controls.scss` sits outside it, and a
   `prefers-reduced-motion: reduce` block there switches it off.
