@@ -167,10 +167,12 @@ export class Blackjack {
   }
 
   private request(call: Observable<BlackjackHand>): void {
+    this.hold();
     this.action.run(
       call,
       (dto) => {
         this.hold();
+        this.armHoldTimer();
         this.staleCasino = this.casinoPoller.value();
         this.actionBalance.set(dto.balance);
         this.hand.set(fromHand(dto, Date.now()));
@@ -180,6 +182,7 @@ export class Blackjack {
         }
       },
       () => {
+        this.release();
         this.staleCasino = this.casinoPoller.value();
         this.actionBalance.set(null);
         this.casinoPoller.refresh();
@@ -198,6 +201,11 @@ export class Blackjack {
       return;
     }
     this.held.set({ hand: this.shownHand(), balance });
+    this.armHoldTimer();
+  }
+
+  private armHoldTimer(): void {
+    clearTimeout(this.holdTimer);
     this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
   }
 

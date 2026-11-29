@@ -369,9 +369,11 @@ class StagingBlackjackScene {
 describe('Blackjack with a staging scene', () => {
   let fixture: ComponentFixture<Blackjack>;
   let http: HttpTestingController;
+  let push: PushStub;
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    push = pushStub();
     installStorageStub();
     new TokenStorage().set(
       tokenWithClaims({ nameid: MY_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
@@ -382,7 +384,7 @@ describe('Blackjack with a staging scene', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: PushClient, useValue: pushStub() },
+        { provide: PushClient, useValue: push },
       ],
     })
       .overrideComponent(Blackjack, {
@@ -437,6 +439,24 @@ describe('Blackjack with a staging scene', () => {
     fixture.detectChanges();
   }
 
+  function sendDeal(): void {
+    flushAll(casino({}));
+    const field = el().querySelector('.deal-form input') as HTMLInputElement;
+    field.value = '10';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (el().querySelector('button.deal') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  function answerDeal(): void {
+    http.expectOne({ method: 'POST', url: HANDS_URL }).flush(handDto({}), {
+      status: 201,
+      statusText: 'Created',
+    });
+    fixture.detectChanges();
+  }
+
   function dealAndSettle(): void {
     flushAll(casino({}));
     dealWith(handDto({}));
@@ -471,6 +491,57 @@ describe('Blackjack with a staging scene', () => {
     http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 90 })));
     http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([]));
   }
+
+  it('keeps the balance when a poll lands before the deal answers', () => {
+    sendDeal();
+    push.emit('CasinoChanged');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 100');
+    expect(el().querySelector('.deal-form')).not.toBeNull();
+
+    answerDeal();
+    http.expectOne(CASINO_URL).flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 100');
+    expect(el().querySelector('.deal-form')).not.toBeNull();
+
+    settle();
+    expect(el().textContent).toContain('Chip balance: 90');
+    expect(button('button.stand')).not.toBeNull();
+  });
+
+  it('counts the hold cap from the answer, not from the request', () => {
+    sendDeal();
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({})));
+    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([]));
+    answerDeal();
+    http.expectOne(CASINO_URL).flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) }));
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 100');
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 90');
+    http
+      .match(CASINO_URL)
+      .forEach((r) => r.flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) })));
+    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([]));
+  });
+
+  it('releases the hold when the request fails', () => {
+    sendDeal();
+    http
+      .expectOne({ method: 'POST', url: HANDS_URL })
+      .flush({ error: 'Not enough chips on account' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(button('button.deal')!.disabled).toBe(false);
+
+    http.expectOne(CASINO_URL).flush(casino({ balance: 60 }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 60');
+  });
 
   it('keeps Hit, Stand and Double until the scene settles a stand', () => {
     dealAndSettle();

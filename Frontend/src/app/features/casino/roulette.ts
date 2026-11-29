@@ -119,16 +119,19 @@ export class Roulette {
     if (this.spinFormProblem() !== null) {
       return;
     }
+    this.hold();
     this.action.run(
       this.http.post<RouletteSpinResult>('/api/casino/roulette/spins', { bets: this.bets() }),
       (result) => {
         this.hold();
+        this.armHoldTimer();
         this.staleCasino = this.casinoPoller.value();
         this.actionBalance.set(result.balance);
         this.lastSpin.set(result);
         this.casinoPoller.refresh();
         this.historyPoller.refresh();
       },
+      () => this.release(),
     );
   }
 
@@ -143,6 +146,11 @@ export class Roulette {
       return;
     }
     this.held.set({ balance: this.shownBalance() });
+    this.armHoldTimer();
+  }
+
+  private armHoldTimer(): void {
+    clearTimeout(this.holdTimer);
     this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
   }
 

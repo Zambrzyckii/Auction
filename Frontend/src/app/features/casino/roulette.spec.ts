@@ -239,9 +239,11 @@ class StagingRouletteScene {
 describe('Roulette with a staging scene', () => {
   let fixture: ComponentFixture<Roulette>;
   let http: HttpTestingController;
+  let push: PushStub;
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    push = pushStub();
     installStorageStub();
     new TokenStorage().set(
       tokenWithClaims({ nameid: MY_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
@@ -252,7 +254,7 @@ describe('Roulette with a staging scene', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: PushClient, useValue: pushStub() },
+        { provide: PushClient, useValue: push },
       ],
     })
       .overrideComponent(Roulette, {
@@ -318,6 +320,84 @@ describe('Roulette with a staging scene', () => {
     http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 0 })));
     http.match({ method: 'GET', url: SPINS_URL }).forEach((r) => r.flush([]));
   }
+
+  function placeRedBet(balance: number): void {
+    http.expectOne(CASINO_URL).flush(casino({ balance }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+    fill('.bet-form select', 'Red');
+    fill('.bet-form input.stake', '10');
+    (el().querySelector('button.add-bet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (el().querySelector('button.spin') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
+
+  it('keeps the balance when a poll lands before the spin answers', () => {
+    placeRedBet(10);
+    push.emit('CasinoChanged');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 0 }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    expect(el().querySelector('p.buy-first')).toBeNull();
+
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({
+      ...spin({
+        pocket: 0,
+        color: 'Green',
+        totalStake: 10,
+        totalPayout: 0,
+        bets: [{ type: 'Red', selection: null, stake: 10, payout: 0 }],
+      }),
+      balance: 0,
+    });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    flushRefreshes();
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 0');
+  });
+
+  it('counts the hold cap from the answer, not from the request', () => {
+    placeRedBet(10);
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 10 })));
+    http.match({ method: 'GET', url: SPINS_URL }).forEach((r) => r.flush([]));
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({
+      ...spin({
+        pocket: 0,
+        color: 'Green',
+        totalStake: 10,
+        totalPayout: 0,
+        bets: [{ type: 'Red', selection: null, stake: 10, payout: 0 }],
+      }),
+      balance: 0,
+    });
+    flushRefreshes();
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 10');
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 0');
+    drainPolls();
+  });
+
+  it('releases the hold when the spin fails', () => {
+    placeRedBet(100);
+    http
+      .expectOne({ method: 'POST', url: SPINS_URL })
+      .flush({ error: 'Not enough chips on account' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect((el().querySelector('button.spin') as HTMLButtonElement).disabled).toBe(false);
+
+    push.emit('CasinoChanged');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 60 }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 60');
+  });
 
   it('keeps the balance and the bet form until the scene settles a loss', () => {
     spinLosingAllChips();
