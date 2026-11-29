@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import {
+  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
@@ -62,13 +63,6 @@ interface Why {
 }
 
 const REVEAL_WATCHDOG_MS = 4000;
-const ROLL_UP = [{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }];
-const ROLL_DOWN = [{ transform: 'translateY(-100%)' }, { transform: 'translateY(0)' }];
-const ROLL_OPTS: KeyframeAnimationOptions = {
-  duration: 520,
-  easing: 'steps(9, end)',
-  fill: 'forwards',
-};
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
@@ -150,24 +144,20 @@ export class Workshop {
 
   protected readonly layout = signal<Layout | null>(null);
   protected readonly burst = signal<readonly Burst[]>([]);
-  protected readonly shutterHidden = signal(true);
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
-  private readonly shutter = viewChild.required<ElementRef<HTMLElement>>('shutter');
   private readonly reveal = viewChild.required<ElementRef<HTMLElement>>('reveal');
   private readonly scene = signal<WorkshopScene | null>(null);
 
   private snap: CraftSnapshot = { pending: false, picked: [] };
   private burstCount = 0;
-  private booted = false;
-  private rolling = false;
   private visible = true;
   private alive = true;
   private watchdog: ReturnType<typeof setTimeout> | undefined;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
-  private readonly onWindowResize = () => this.fitIfOpen();
+  private readonly onWindowResize = () => this.refit();
 
   constructor() {
     effect(() => {
@@ -183,14 +173,10 @@ export class Workshop {
     effect(() => {
       this.scene()?.setReady(this.ready() && !this.pending());
     });
+    afterNextRender(() => void this.boot());
     afterRenderEffect(() => {
       const scene = this.scene();
       if (!scene) return;
-      if (!this.open()) {
-        untracked(() => this.revealNow());
-        scene.pause();
-        return;
-      }
       untracked(() => {
         this.fit(scene);
         scene.setBench(this.benchItems());
@@ -210,44 +196,11 @@ export class Workshop {
   }
 
   protected toggle(): void {
-    if (this.rolling) return;
-    if (this.open()) this.rollDown();
-    else this.rollUp();
+    this.openSignal.update((open) => !open);
   }
 
   protected takeOffItem(id: string): void {
     this.takeOff.emit(id);
-  }
-
-  private rollUp(): void {
-    this.openSignal.set(true);
-    if (!this.booted) {
-      this.booted = true;
-      void this.boot();
-    }
-    this.roll(ROLL_UP, () => this.shutterHidden.set(true));
-  }
-
-  private rollDown(): void {
-    this.revealNow();
-    this.roll(ROLL_DOWN, () => {
-      this.revealNow();
-      this.openSignal.set(false);
-    });
-  }
-
-  private roll(frames: Keyframe[], done: () => void): void {
-    const shutter = this.shutter().nativeElement;
-    if (typeof shutter.animate !== 'function' || prefersReducedMotion()) {
-      done();
-      return;
-    }
-    this.rolling = true;
-    this.shutterHidden.set(false);
-    shutter.animate(frames, ROLL_OPTS).finished.then(() => {
-      this.rolling = false;
-      done();
-    });
   }
 
   private revealNow(): void {
@@ -282,7 +235,7 @@ export class Workshop {
   private begin(picked: readonly string[]): void {
     const expected = nextRarity(this.belt()[0]?.rarity ?? 'Common');
     const scene = this.scene();
-    const viaScene = scene !== null && this.open();
+    const viaScene = scene !== null && this.visible;
     this.clearResult();
     this.run.set({
       ids: this.items().map((i) => i.publicItemId),
@@ -307,7 +260,7 @@ export class Workshop {
       scene.succeed({ id: 'crafted', name: result.name, rarity: result.rarity });
       this.watchdog = setTimeout(() => this.revealNow(), REVEAL_WATCHDOG_MS);
     }
-    if (!run.viaScene || !scene || !this.open()) this.revealed.set(true);
+    if (!run.viaScene || !scene || !this.visible) this.revealed.set(true);
   }
 
   private fail(): void {
@@ -340,7 +293,7 @@ export class Workshop {
       handle.destroy();
       return;
     }
-    this.resizeObserver = new ResizeObserver(() => this.fitIfOpen());
+    this.resizeObserver = new ResizeObserver(() => this.refit());
     this.resizeObserver.observe(this.stage().nativeElement);
     window.addEventListener('resize', this.onWindowResize);
     this.intersectionObserver = new IntersectionObserver((entries) => {
@@ -353,9 +306,9 @@ export class Workshop {
     this.scene.set(handle);
   }
 
-  private fitIfOpen(): void {
+  private refit(): void {
     const scene = this.scene();
-    if (scene && this.open()) this.fit(scene);
+    if (scene) this.fit(scene);
   }
 
   private fit(scene: WorkshopScene): void {
@@ -373,7 +326,7 @@ export class Workshop {
   }
 
   private syncLoop(scene: WorkshopScene): void {
-    if (this.visible && this.open()) {
+    if (this.visible) {
       scene.resume();
       return;
     }

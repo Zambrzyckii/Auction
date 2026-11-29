@@ -98,7 +98,7 @@
     display: none;
   }
 
-  app-workshop .room:not([hidden]) {
+  app-workshop .room {
     display: grid;
     border: var(--u) solid var(--m-ink);
     border-top: 0;
@@ -209,23 +209,6 @@
 
   app-workshop .stamp[data-rarity='Legendary'] {
     color: var(--m-legend);
-  }
-
-  app-workshop .shutter {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    background: repeating-linear-gradient(
-      180deg,
-      var(--m-panel-hi) 0 3px,
-      var(--m-slat) 3px 6px,
-      var(--m-slat-lo) 6px 9px
-    );
-    border-bottom: calc(var(--u) * 2) solid var(--m-ink);
-  }
-
-  app-workshop .shutter[hidden] {
-    display: none;
   }
 
   app-workshop .desk {

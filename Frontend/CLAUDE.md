@@ -188,7 +188,7 @@ rules bind every change it makes.
     pixelated `canvas.scene`.
   - `create-auction.html` has `app-item-preview` in the listing form.
   - `inventory.html` has `app-workshop`, `app-shelf-sort` and `ul.shelf` (with `.picking` while the
-    workshop is open) of `li.card` (with `.fresh` on the crafted card). A card holds `.pick`, `.name`,
+    workshop is in picking mode) of `li.card` (with `.fresh` on the crafted card). A card holds `.pick`, `.name`,
     `.rarity`, `.price`, `.cue`, `.status`, `.fit` and `.sell`. Its checkbox is `[disabled]` while a
     craft is pending or the card shows a fit reason, so an unfit card cannot be picked. A picked card
     carries `.picked`, a card with a fit reason `.unfit` and a card whose entrance has played
@@ -352,10 +352,13 @@ rules bind every change it makes.
   behind the same guard as the item art. Its components carry no stylesheet, because the
   workshop's rules would pass the 4 kB component warning, so `_inventory.scss` and
   `_workshop.scss` dress them. The workshop reads the craft only from its `pending` and `picked`
-  inputs. A spent card stays hidden until a poll drops it, and the crafted card stays hidden until
-  the press reveals it. The reveal comes at once when no scene ran, when the door rolls down and
-  when the press loop pauses off screen, and in any case 4000 ms after the craft succeeds. A pick
-  after the craft clears the result, so the crafted card shows at once. The card's pick banner
+  inputs. The room is always shown and the press scene boots after the first render. The workshop
+  button `button.door` only toggles picking, `open()` is that flag, and it carries `aria-pressed`
+  with the pull text `Load the press` or `Done loading`. While picking, `app-workshop` sticks to the
+  top and the shelf gets `.picking`. A spent card stays hidden until a poll drops it, and the
+  crafted card stays hidden until the press reveals it. The reveal comes at once when no scene ran
+  or the scene is off screen, when the press loop pauses off screen, and in any case 4000 ms after
+  the craft succeeds. A pick after the craft clears the result, so the crafted card shows at once. The card's pick banner
   (`li.card::before`) passes clicks through to the label.
 - `pixel/warehouse/` is the war page frame. `war-yard.ts` is the canvas scene, which `war-scene.ts`
   loads lazily through `bootStreet` behind the same guard as the item art. `war-watch.ts` holds the
