@@ -619,7 +619,8 @@ rules bind every change it makes.
     host and paints `floor(width / --wpx)` art pixels wide (`desk-watch.ts:25-31`,
     `desk-view.ts:36`). Under `MIN_ART_WIDTH` (40, `desk-watch.ts:23`) nothing paints. The stage is
     sized to the art times `--wpx` (`desk-view.ts:65-68`) and the canvases are `pixelated`
-    (`_wallet.scss:56-67`).
+    (`_wallet.scss:56-67`). The page reserves the scrollbar gutter on the root
+    (`_wallet.scss:254-256`), so a classic scrollbar cannot shrink `main` and flip the scale.
   - `DeskView.resize` repaints only when the art width, the layout or `--wpx` changed
     (`desk-view.ts:39`) and `setWallet` only when one of the three numbers differs (`sameWallet`,
     `desk-watch.ts:33-40`, `desk-view.ts:44`), so a poll with the same numbers paints nothing.

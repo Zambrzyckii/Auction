@@ -250,3 +250,7 @@
     }
   }
 }
+
+:root:not(:has(app-welcome, app-door-page, app-hub)):has(app-wallet) {
+  scrollbar-gutter: stable;
+}
