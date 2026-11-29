@@ -77,4 +77,30 @@
     background: var(--m-panel2);
     box-shadow: none;
   }
+
+  main:has(> app-roulette) {
+    container: roulette / inline-size;
+  }
+
+  @container roulette (min-width: 1550px) {
+    main > app-roulette:has(> app-roulette-scene) {
+      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
+      column-gap: calc(var(--u) * 8);
+      row-gap: 0;
+      align-items: start;
+
+      > :not(app-roulette-scene) {
+        grid-column: 1;
+      }
+
+      > app-roulette-scene {
+        grid-column: 2;
+        grid-row: 1 / span 24;
+      }
+
+      > :not(app-roulette-scene) ~ :not(app-roulette-scene) {
+        margin-top: calc(var(--u) * 4);
+      }
+    }
+  }
 }
