@@ -17,6 +17,9 @@ import { bootStreet, browserDeps, SceneHandle } from './street-boot';
 
 const RESIZE_DEBOUNCE_MS = 150;
 
+const STREET_LABEL =
+  'A street at dusk. A billboard says everybody starts with $300. Below it stand a tenement over a laundromat, an old auction hall, a boarded-up pawnshop, a check cashing shop, a card room and a fenced storage yard.';
+
 export type StreetFx = ({ kind: 'event' } & StreetEventFx) | ({ kind: 'levelup' } & LevelUpFx);
 
 @Component({
@@ -29,6 +32,7 @@ export class StreetScene {
   readonly reserve = input(0);
   readonly hud = input<HudState | null>(null);
   readonly fx = input<StreetFx | null>(null);
+  readonly label = input(STREET_LABEL);
 
   private readonly wrap = viewChild.required<ElementRef<HTMLElement>>('wrap');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');

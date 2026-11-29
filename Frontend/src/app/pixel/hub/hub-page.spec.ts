@@ -26,6 +26,12 @@ describe('HubPage', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('labels the street for the hub', () => {
+    const label = root().querySelector('canvas[role="img"]')?.getAttribute('aria-label');
+    expect(label).toMatch(/^A street at dusk\. A billboard shows your name/);
+    expect(label).not.toContain('$300');
+  });
+
   it('reads the hud values to screen readers once they are known', () => {
     expect(root().querySelector('p.sr')).toBeNull();
 

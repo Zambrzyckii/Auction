@@ -25,6 +25,15 @@ describe('StreetScene', () => {
     expect(canvas?.getAttribute('aria-label')).toMatch(/^A street at dusk\./);
   });
 
+  it('takes its description from the label input', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    fixture.componentRef.setInput('label', 'A quiet street.');
+    fixture.detectChanges();
+    const canvas: HTMLCanvasElement | null =
+      fixture.nativeElement.querySelector('canvas[role="img"]');
+    expect(canvas?.getAttribute('aria-label')).toBe('A quiet street.');
+  });
+
   it('runs the guard after the first render and starts no scene without a 2d context', async () => {
     vi.stubGlobal('matchMedia', vi.fn());
     vi.stubGlobal('IntersectionObserver', vi.fn());
