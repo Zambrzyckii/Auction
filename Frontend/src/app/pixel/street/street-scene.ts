@@ -94,6 +94,7 @@ export class StreetScene {
     };
     const settle = () => {
       if (wrap.clientWidth !== this.measuredWidth) handle.resize();
+      wrap.style.height = canvas.style.height;
       center();
     };
     this.relayout = () => {
