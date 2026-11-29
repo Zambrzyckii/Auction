@@ -35,6 +35,18 @@ const BANK_RAMPS = {
   moss: ['#1a2418', '#2c3c26', '#46603a', '#6e8a52'],
 };
 
+const WALLET_RAMPS = {
+  hide: ['#22131a', '#3f251f', '#5e3f2c', '#836043'],
+  bill: ['#24382c', '#3e5c40', '#7c9670', '#c9d4ae'],
+  gunmetal: ['#171a24', '#2a3140', '#46526a', '#71809a'],
+  beige: ['#4a3e34', '#857560', '#b9a98a', '#ddd0b0'],
+  keycap: ['#3a3530', '#6a625a', '#c8c0b0', '#eee8d8'],
+  panel: ['#150d10', '#22151a', '#311f22', '#43302c'],
+  deskwood: ['#24120d', '#3f2216', '#5e3520', '#7e4d2c'],
+  lcd: ['#1e2a18', '#3a4a26', '#7d9450', '#a8bc72'],
+  enamel: ['#0f2018', '#1c3a2a', '#2f5c40', '#4f8a5c'],
+};
+
 const EARLIER_RAMPS = [
   'brick',
   'mauve',
@@ -94,8 +106,32 @@ describe('pixel toolkit ramps', () => {
     });
   });
 
+  it.each(Object.entries(WALLET_RAMPS))('holds the %s ramp', (name, ramp) => {
+    expect((pix.R as Record<string, readonly string[]>)[name]).toEqual(ramp);
+  });
+
+  it.each(Object.entries(WALLET_RAMPS))(
+    'resolves every %s colour to its own index',
+    (name, ramp) => {
+      const own = (pix.R as Record<string, readonly string[]>)[name];
+      ramp.forEach((colour, i) => {
+        expect(pix.rampOf.get(colour)?.ramp).toBe(own);
+        expect(pix.rampOf.get(colour)?.i).toBe(i);
+      });
+    },
+  );
+
+  it('leaves the rubber ramp out', () => {
+    expect('rubber' in pix.R).toBe(false);
+  });
+
+  it('keeps the pawnshop clerk outline colour unclaimed', () => {
+    expect(pix.rampOf.has('#3a0e14')).toBe(false);
+  });
+
   it('keeps the first ramp that claims a colour', () => {
     expect(pix.rampOf.get(pix.R.brick[0])?.ramp).toBe(pix.R.brick);
+    expect(pix.rampOf.get(pix.R.moss[3])?.ramp).toBe(pix.R.moss);
   });
 
   it.each(EARLIER_RAMPS)(
