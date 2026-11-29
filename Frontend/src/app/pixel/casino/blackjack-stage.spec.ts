@@ -187,3 +187,135 @@ describe('DealStage', () => {
     expect(onDealing).not.toHaveBeenCalled();
   });
 });
+
+describe('DealStage settle report', () => {
+  let calls: string[];
+  let room: {
+    run: Mock<(steps: readonly BjStep[]) => void>;
+    place: Mock<(hand: TableHand | null) => void>;
+  };
+  let onDealing: Mock<(on: boolean) => void>;
+  let done: Mock<(hand: TableHand | null) => void>;
+  let stage: DealStage;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    calls = [];
+    room = {
+      run: vi.fn(() => {
+        calls.push('run');
+      }),
+      place: vi.fn(() => {
+        calls.push('place');
+      }),
+    };
+    onDealing = vi.fn();
+    done = vi.fn((_hand: TableHand | null) => {
+      calls.push('done');
+    });
+    stage = new DealStage(onDealing, done);
+  });
+
+  afterEach(() => {
+    stage.stop();
+    vi.useRealTimers();
+  });
+
+  const attach = (first: TableHand | null = null, reduced = false): void =>
+    stage.attach(room satisfies DealStageRoom, first, reduced);
+
+  it('reports a hand seen before attach at once', () => {
+    const h = hand();
+    stage.see(h, true);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(h);
+  });
+
+  it('reports a staged hand when the room goes idle', () => {
+    attach();
+    const h = hand();
+    stage.see(h, true);
+    expect(done).not.toHaveBeenCalled();
+    stage.idle();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(h);
+  });
+
+  it('reports a staged hand when the scene is hidden', () => {
+    attach();
+    const h = hand();
+    stage.see(h, true);
+    expect(done).not.toHaveBeenCalled();
+    stage.hidden();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(h);
+  });
+
+  it('reports a staged hand when the watchdog fires', () => {
+    attach();
+    const h = hand();
+    stage.see(h, true);
+    expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(DEAL_WATCHDOG_MS);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(h);
+  });
+
+  it('reports an unstaged hand right after the room runs', () => {
+    attach();
+    calls.length = 0;
+    stage.see(hand(), false);
+    expect(calls).toEqual(['run', 'done']);
+  });
+
+  it('reports a hand with no steps at once', () => {
+    attach(hand());
+    const same = hand();
+    stage.see(same, true);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(same);
+  });
+
+  it('reports a null hand at once after an in-progress hand and runs nothing', () => {
+    attach(hand());
+    stage.see(null, true);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(null);
+    expect(room.run).not.toHaveBeenCalled();
+  });
+
+  it('reports a lone sweep at once', () => {
+    attach(stood());
+    stage.see(null, true);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(null);
+  });
+
+  it('reports only the newest hand when it replaces a staged one', () => {
+    attach();
+    stage.see(hand(), true);
+    const b = hand({ playerCards: [9, 20, 2] });
+    stage.see(b, false);
+    expect(done).not.toHaveBeenCalled();
+    stage.idle();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(b);
+  });
+
+  it('reports once when the room goes idle synchronously', () => {
+    room.run.mockImplementation(() => stage.idle());
+    attach();
+    const h = hand();
+    stage.see(h, true);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith(h);
+  });
+
+  it('reports nothing after stop', () => {
+    attach();
+    stage.see(hand(), true);
+    stage.stop();
+    vi.advanceTimersByTime(DEAL_WATCHDOG_MS * 2);
+    expect(done).not.toHaveBeenCalled();
+  });
+});

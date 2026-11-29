@@ -10,6 +10,7 @@ import type { FeltBet, SpinView, ToteSpin } from './roulette-watch';
     [spin]="spin()"
     [history]="history()"
     [chips]="chips()"
+    (settled)="done.push($event)"
   />`,
 })
 class Host {
@@ -17,6 +18,7 @@ class Host {
   readonly spin = signal<SpinView | null>(null);
   readonly history = signal<readonly ToteSpin[] | null>(null);
   readonly chips = signal<number | null>(null);
+  readonly done: SpinView[] = [];
 }
 
 const result: SpinView = {
@@ -77,5 +79,14 @@ describe('RouletteScene', () => {
       host.spin.set(null);
       fixture.detectChanges();
     }).not.toThrow();
+  });
+
+  it('settles a spin at once without a scene', async () => {
+    await create();
+    host.spin.set(result);
+    fixture.detectChanges();
+    expect(host.done).toEqual([result]);
+    fixture.detectChanges();
+    expect(host.done).toHaveLength(1);
   });
 });

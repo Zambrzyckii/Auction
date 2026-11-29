@@ -17,9 +17,13 @@ export class DealStage {
   private room: DealStageRoom | null = null;
   private reduced = false;
   private shown: ShownHand | null = null;
+  private held: { readonly hand: TableHand | null } | null = null;
   private watchdog: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly onDealing: (on: boolean) => void) {}
+  constructor(
+    private readonly onDealing: (on: boolean) => void,
+    private readonly onDone?: (hand: TableHand | null) => void,
+  ) {}
 
   get planned(): ShownHand | null {
     return this.shown;
@@ -33,15 +37,25 @@ export class DealStage {
   }
 
   see(hand: TableHand | null, visible: boolean): void {
-    if (!this.room) return;
+    if (!this.room) {
+      this.onDone?.(hand);
+      return;
+    }
     const steps = bjSteps(this.shown, hand);
-    if (steps.length === 0) return;
-    if (visible && !this.reduced && hasMotion(steps)) {
+    if (steps.length === 0) {
+      this.finish(hand);
+      return;
+    }
+    const staged = visible && !this.reduced && hasMotion(steps);
+    if (staged) {
       this.onDealing(true);
       this.arm();
     }
+    const queued = staged || this.held !== null;
+    if (queued) this.held = { hand };
     this.shown = hand ? shownOf(hand) : null;
     this.room.run(steps);
+    if (!queued) this.onDone?.(hand);
   }
 
   idle(): void {
@@ -54,6 +68,14 @@ export class DealStage {
 
   stop(): void {
     this.disarm();
+  }
+
+  private finish(hand: TableHand | null): void {
+    if (this.held) {
+      this.held = { hand };
+      return;
+    }
+    this.onDone?.(hand);
   }
 
   private arm(): void {
@@ -70,5 +92,8 @@ export class DealStage {
   private end(): void {
     this.disarm();
     this.onDealing(false);
+    const held = this.held;
+    this.held = null;
+    if (held) this.onDone?.(held.hand);
   }
 }

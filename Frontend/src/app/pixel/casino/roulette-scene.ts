@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -32,13 +33,17 @@ export class RouletteScene {
   readonly spin = input<SpinView | null>(null);
   readonly history = input<readonly ToteSpin[] | null>(null);
   readonly chips = input<number | null>(null);
+  readonly settled = output<SpinView>();
 
   protected readonly rolling = signal(false);
 
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly room = signal<RouletteRoom | null>(null);
-  private readonly stage = new SpinStage((on) => this.rolling.set(on));
+  private readonly stage = new SpinStage(
+    (on) => this.rolling.set(on),
+    (spin) => this.settled.emit(spin),
+  );
   private readonly host = new RoomHost<RouletteRoomOpts, RouletteRoom>({
     frame: () => this.frame().nativeElement,
     canvas: () => this.canvas().nativeElement,

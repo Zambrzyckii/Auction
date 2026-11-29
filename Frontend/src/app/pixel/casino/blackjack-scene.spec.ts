@@ -5,11 +5,16 @@ import type { TableHand } from './blackjack-watch';
 
 @Component({
   imports: [BlackjackScene],
-  template: `<app-blackjack-scene [hand]="hand()" [chips]="chips()" />`,
+  template: `<app-blackjack-scene
+    [hand]="hand()"
+    [chips]="chips()"
+    (settled)="done.push($event)"
+  />`,
 })
 class Host {
   readonly hand = signal<TableHand | null>(null);
   readonly chips = signal<number | null>(null);
+  readonly done: (TableHand | null)[] = [];
 }
 
 const dealt: TableHand = {
@@ -82,5 +87,17 @@ describe('BlackjackScene', () => {
       host.chips.set(null);
       fixture.detectChanges();
     }).not.toThrow();
+  });
+
+  it('settles each hand at once without a scene', async () => {
+    await create();
+    const n = host.done.length;
+    host.hand.set(dealt);
+    fixture.detectChanges();
+    expect(host.done.at(-1)).toBe(dealt);
+    expect(host.done).toHaveLength(n + 1);
+    host.hand.set(null);
+    fixture.detectChanges();
+    expect(host.done.at(-1)).toBeNull();
   });
 });

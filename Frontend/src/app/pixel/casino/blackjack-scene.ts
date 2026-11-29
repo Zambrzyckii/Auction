@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -30,13 +31,17 @@ export function blackjackRoomDeps(): StreetBootDeps<BlackjackRoomOpts, Blackjack
 export class BlackjackScene {
   readonly hand = input<TableHand | null>(null);
   readonly chips = input<number | null>(null);
+  readonly settled = output<TableHand | null>();
 
   protected readonly dealing = signal(false);
 
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly room = signal<BlackjackRoom | null>(null);
-  private readonly stage = new DealStage((on) => this.dealing.set(on));
+  private readonly stage = new DealStage(
+    (on) => this.dealing.set(on),
+    (hand) => this.settled.emit(hand),
+  );
   private readonly host = new RoomHost<BlackjackRoomOpts, BlackjackRoom>({
     frame: () => this.frame().nativeElement,
     canvas: () => this.canvas().nativeElement,
