@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../en/deployment.md](../en/deployment.md)
 
-Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcznego kroku. CI buduje jeden obraz na commit, host pobiera dokładnie ten obraz i uruchamia stos z nakładką produkcyjną, która trzyma każdy port na interfejsie loopback. Stos nie jest jeszcze wystawiony do internetu, bo gateway nie ma TLS ([infrastructure.md](infrastructure.md#czego-brakuje)).
+Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcznego kroku. CI buduje na commit dwa obrazy, api i gateway z bundlem Angulara, host pobiera dokładnie te obrazy i uruchamia stos z nakładką produkcyjną, która trzyma każdy port na interfejsie loopback. Stos nie jest jeszcze wystawiony do internetu, bo gateway nie ma TLS ([infrastructure.md](infrastructure.md#czego-brakuje)).
 
 ## Status
 
@@ -11,10 +11,10 @@ Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako 
 ## Pipeline
 
 1. Każdy job z [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) uruchamia się przy pushu do `main`.
-2. `image` publikuje `ghcr.io/zambrzyckii/auction` z tagami `latest` i sha commita.
+2. `image` publikuje `ghcr.io/zambrzyckii/auction` i `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, każdy z tagami `latest` i sha commita.
 3. `deploy` czeka na każdy job testowy i na `image`, a potem działa w środowisku GitHub `production`, które przyjmuje wdrożenia tylko z `main`. Naraz działa jedno wdrożenie (grupa concurrency `deploy-production`), a job poddaje się po 15 minutach.
 4. Job ładuje klucz wdrożeniowy do `ssh-agent`, więc klucz nigdy nie trafia na dysk runnera, zapisuje klucze hosta z sekretu do `known_hosts` i wysyła `auctions <sha>` przez SSH.
-5. Host przełącza się na commit, pobiera obraz z tym samym sha i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.
+5. Host przełącza się na commit, pobiera obrazy z tym samym sha i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.
 
 ## Komenda wdrożenia
 
@@ -45,6 +45,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 [`compose.production.yaml`](../../compose.production.yaml) dopasowuje [`compose.yaml`](../../compose.yaml) do hosta i jest walidowany w jobie `compose-config` z `IMAGE_TAG=ci`.
 
 - `api` uruchamia obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Backend/` i nie eksportuje telemetrii (`Observability__Enabled` ma wartość `false`).
+- `gateway` analogicznie uruchamia swój obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Frontend/`, więc host nie potrzebuje toolchaina Node.
 - `postgres` nie publikuje portu, a `gateway` publikuje tylko `127.0.0.1:8080`. Docker zapisuje własne reguły zapory, więc port opublikowany na wszystkich interfejsach byłby publiczny nawet przy zamkniętej zaporze hosta.
 - `otel-collector`, `prometheus`, `tempo` i `grafana` przechodzą za profil `observability` i startują tylko z `--profile observability`.
 - `pgbackup` sprawdza swoje zdrowie co 15 s zamiast co 5 minut z obrazu, więc `up --wait` nie utyka na pierwszej próbie.
@@ -71,7 +72,7 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 
 - Nie ma TLS ani publicznego punktu wejścia. Do gatewaya dochodzi się tunelem SSH, np. `ssh -L 8080:127.0.0.1:8080 <host>`.
 - Po restarcie hosta vault w trybie dev wraca pusty, a api restartuje się w pętli, dopóki `vault-init` nie uruchomi się ponownie (issue #24, [STATE.md](STATE.md#znane-luki)).
-- Rollback uruchamia poprzedni commit z obrazem otagowanym jego sha, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje ten obraz.
+- Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
 
 ## Powiązane dokumenty

@@ -22,7 +22,7 @@ Projects live under `src/` (application code) and `tests/` (test projects).
 dotnet build AuctionServer.slnx
 dotnet run --project src/AuctionServer.Api        # http://localhost:5244 (https profile: 7009)
 dotnet test AuctionServer.slnx                    # NOTE: starts Docker containers, see below
-docker compose up -d                              # from the repo ROOT: nginx gateway on :8080 in front of the API + postgres behind PgBouncer (host port 5436) + redis for the read cache + rabbitmq as the event transport (management UI on 127.0.0.1:15672) + openbao serving the api secrets; run ./Infrastructure/secrets/gen-secrets.sh once first, migrates at startup
+docker compose up -d                              # from the repo ROOT: nginx gateway on :8080 serving the Angular bundle in front of the API + postgres behind PgBouncer (host port 5436) + redis for the read cache + rabbitmq as the event transport (management UI on 127.0.0.1:15672) + openbao serving the api secrets; run ./Infrastructure/secrets/gen-secrets.sh once first, migrates at startup
 ```
 
 ### Tests

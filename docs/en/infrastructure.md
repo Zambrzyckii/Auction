@@ -12,7 +12,7 @@ Started on 2026-10-14 with the Compose file. On 2026-10-23 the Compose stack gre
 
 | Service | Image (pinned) | Published | Role |
 |---|---|---|---|
-| gateway | nginx:1.28.3-alpine | 8080 | the only entry point, described in [Gateway](#gateway) |
+| gateway | build `Frontend/` (`nginx:1.31.7-alpine`) | 8080 | the only entry point, serves the Angular bundle and proxies the api, described in [Gateway](#gateway) |
 | api | build `Backend/` | none (127.0.0.1:8081 with `compose.debug.yaml`) | the host, telemetry enabled through the `Observability` section, forwarded headers trusted from the `edge` network, non-root on a read-only filesystem |
 | bots | build `Bots/` (`python:3.14-slim`) | none | the market bot fleet behind the `bots` profile, 100 scripted accounts on the market feed and the gateway, 256 MB, read-only ([bots.md](bots.md)) |
 | postgres | postgres:16-alpine | 5436 | the one database |
@@ -32,7 +32,7 @@ The telemetry pipeline is described in [`Infrastructure/README.md`](../../Infras
 
 ## Gateway
 
-`Infrastructure/gateway/nginx.conf` is the whole gateway. Compose mounts it read-only into the `gateway` service, publishes port 8080 and starts nginx only after the api reports healthy. The decision record is [ADR-006](adr/006-nginx-gateway.md).
+`Infrastructure/gateway/nginx.conf` is the whole gateway configuration. The `gateway` service is built from `Frontend/Dockerfile`, which is nginx with the Angular bundle baked into `/usr/share/nginx/html`. Compose mounts the file read-only over the image's default configuration, publishes port 8080 and starts nginx only after the api reports healthy. The decision record is [ADR-006](adr/006-nginx-gateway.md).
 
 | Path | What happens |
 |---|---|
@@ -41,12 +41,14 @@ The telemetry pipeline is described in [`Infrastructure/README.md`](../../Infras
 | `/health`, `/health/live`, `/health/ready` | proxied to the api |
 | `/openapi/` | proxied for `127.0.0.1`, `172.16.0.0/12` and `192.168.0.0/16`, everyone else gets 403 |
 | `/gateway-health` | answered by nginx itself, used by its container healthcheck |
-| anything else | 404 from nginx |
+| hashed bundles (`chunk-*.js`, `main-*.js`, `styles-*.css`) | served from the image with a year of `immutable` cache, because a new build changes the hash in the name. A missing one gets 404 instead of the index fallback, so a stale tab fails cleanly after a deploy |
+| `/fonts/`, `/pixel/`, `/street/` | served from the image with a day of cache |
+| anything else | the file when one exists (`favicon.ico`, `3rdpartylicenses.txt`), otherwise `index.html` with `no-cache`, so an Angular route such as `/hub` survives a refresh |
 
-- Rate limits per client address. Requests without an `Authorization` header share the `anonymous` zone (20 requests per second, burst 40), requests with one use the `authenticated` zone (60 per second, burst 120). `/api/users/login` and `/api/users/register` use the `login` zone instead (1 per second, burst 5). A rejected request gets 429 with `Retry-After: 1` and `{"error":"Too many requests"}`. nginx cannot verify a JWT, so any `Authorization` header buys the bigger bucket. Limits per user live in the host since phase seven, see [Per-user rate limits](#per-user-rate-limits).
+- Rate limits per client address. Requests without an `Authorization` header share the `anonymous` zone (20 requests per second, burst 40), requests with one use the `authenticated` zone (60 per second, burst 120). `/api/users/login` and `/api/users/register` use the `login` zone instead (1 per second, burst 5). A rejected request gets 429 with `Retry-After: 1` and `{"error":"Too many requests"}`. nginx cannot verify a JWT, so any `Authorization` header buys the bigger bucket. The limits sit on the proxied api locations only, so the client's static files are served without them. Limits per user live in the host since phase seven, see [Per-user rate limits](#per-user-rate-limits).
 - Body size. 64 KB by default and 4 MB for `PUT /api/profiles/me/avatar`. The api caps an avatar request at `Profiles:Avatar:MaxBytes` (2 MiB) plus 8 KiB of multipart overhead, so the gateway never rejects a body the api would accept. Raising `MaxBytes` towards its 5 MiB maximum needs the 4 MB limit raised too. A rejected body gets 413 with `{"error":"Request body too large"}`.
 - Headers to the api. `Host`, `X-Forwarded-Proto`, `X-Forwarded-For` with the connecting address only and `X-Request-Id` with a fresh 32-character id. Values the client sent for the last two are discarded.
-- Compression. gzip for `application/json` and `text/plain` responses of 1 KB or more, with `Vary: Accept-Encoding`. The OpenAPI document shrinks from 31 KB to under 3 KB.
+- Compression. gzip for `application/json`, `text/plain`, `text/css` and `application/javascript` responses of 1 KB or more, with `Vary: Accept-Encoding`. The OpenAPI document shrinks from 31 KB to under 3 KB.
 - Access log. One JSON object per request on stdout (`docker compose logs gateway`) with `time`, `remote_addr`, `method`, `uri`, `status`, `request_time`, `upstream_response_time` and `request_id`. The `Authorization` header is never logged, and `request_id` equals the `X-Request-Id` the api receives.
 - Finding the api. nginx asks Docker's DNS (`127.0.0.11`) for the api address every 5 seconds, so a recreated api with a new address is found without restarting nginx. The switch costs at most one 5-second window of 502 responses. Such a 502 carries `{"error":"Api unavailable"}` like the other gateway errors.
 - Trust on the host side. The `Gateway` section (`Gateway__Enabled`, `Gateway__TrustedNetworks__0`) makes the host accept `X-Forwarded-For` and `X-Forwarded-Proto` only from the `edge` network. The section is fail-fast. An enabled gateway needs at least one network, and every entry must be a canonical CIDR such as `172.16.80.0/24`, never `172.16.80.1/24`. `UseForwardedHeaders` is the first middleware.
