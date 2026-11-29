@@ -139,6 +139,32 @@ app-door-page {
     background: var(--m-error-bg);
   }
 
+  @supports (-moz-appearance: none) {
+    .paper label:has(> input[type='date']) {
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        right: calc(var(--u) * 4);
+        bottom: calc(var(--u) * 3 + 1px);
+        width: 24px;
+        height: 24px;
+        background: var(--m-paper-hi) url('/street/door/calendar.png') 0 0 / 100% 100% no-repeat;
+        image-rendering: pixelated;
+        pointer-events: none;
+      }
+    }
+
+    .paper label:has(> input[type='date']:focus)::after {
+      background-color: var(--m-mark);
+    }
+
+    .paper label:has(+ .error:not(.form-error)):has(> input[type='date'])::after {
+      background-color: var(--m-error-bg);
+    }
+  }
+
   .paper .error {
     margin: calc(var(--u) * -3) 0 0;
     display: flex;
