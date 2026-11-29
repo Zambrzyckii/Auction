@@ -8,7 +8,7 @@ import type { HudState } from '../../pixel/street/hud';
 import { BUILDING_LINKS, BUILDING_PATHS } from '../welcome/welcome-rules';
 import { playerXp } from './hub-rules';
 import { HudData } from './hud-data';
-import { buildFx, HubFx, METER_TOPICS, MeterReading, newestTopic } from './meter-rules';
+import { buildFx, HubFx, METER_TOPICS, MeterReading, meterTopic } from './meter-rules';
 
 function sameHud(a: HudState | null, b: HudState | null): boolean {
   if (a === null || b === null) return a === b;
@@ -73,7 +73,7 @@ export class Hub {
       const prev = this.previous;
       this.previous = next;
       if (prev === null) return;
-      const fx = buildFx(prev, next, newestTopic(this.seen, Date.now()));
+      const fx = buildFx(prev, next, meterTopic(this.seen, Date.now()));
       if (fx !== null) this.fx.set(fx);
     });
   }

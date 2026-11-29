@@ -9,7 +9,6 @@ interface TopicRule {
 }
 
 const TOPIC_RULES: Readonly<Record<string, TopicRule>> = {
-  AuctionChanged: { at: 'auction', up: 'SOLD', down: 'YOU WON' },
   AuctionListChanged: { at: 'auction', up: 'SOLD', down: 'YOU WON' },
   WarehouseChanged: { at: 'storage', up: 'WAR WON', down: 'WAR ENTRY' },
   CasinoChanged: { at: 'casino', up: 'CASHED OUT', down: 'CHIPS' },
@@ -19,13 +18,16 @@ const TOPIC_RULES: Readonly<Record<string, TopicRule>> = {
 
 const WIRE_RULE: TopicRule = { at: 'bank', up: 'WIRE IN', down: 'WIRE OUT' };
 
+const WALLET_TOPIC = 'WalletChanged';
+const BROADCAST_TOPICS: ReadonlySet<string> = new Set(['AuctionListChanged', 'WarehouseChanged']);
+
 const SPARKS = 12;
 const MAX_COINS = 34;
 const MAX_BILLS = 16;
 const BILLS_FROM = 1000;
 const SPOTLIGHT_FROM = 2000;
 
-export const METER_TOPICS: readonly string[] = Object.keys(TOPIC_RULES);
+export const METER_TOPICS: readonly string[] = [...Object.keys(TOPIC_RULES), WALLET_TOPIC];
 
 export type HubFx = StreetFx;
 
@@ -43,6 +45,21 @@ export function newestTopic(
     }
   }
   return newest;
+}
+
+export function meterTopic(
+  seen: ReadonlyMap<string, number>,
+  now: number,
+  windowMs = 6000,
+): string | null {
+  const walletAt = seen.get(WALLET_TOPIC);
+  const paired = walletAt !== undefined && now - walletAt <= windowMs;
+  const usable = new Map(
+    [...seen].filter(
+      ([topic]) => topic !== WALLET_TOPIC && (paired || !BROADCAST_TOPICS.has(topic)),
+    ),
+  );
+  return newestTopic(usable, now, windowMs);
 }
 
 export interface MeterReading {

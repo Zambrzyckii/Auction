@@ -1,5 +1,12 @@
 import type { HudState } from '../../pixel/street/hud';
-import { buildFx, MeterReading, newestTopic, rewardBetween } from './meter-rules';
+import {
+  buildFx,
+  METER_TOPICS,
+  meterTopic,
+  MeterReading,
+  newestTopic,
+  rewardBetween,
+} from './meter-rules';
 
 const at = (cash: number, level: number, total = cash): MeterReading => ({
   hud: { name: 'Bob', cash, level, share: 0.31, nextAt: 16000 },
@@ -8,7 +15,7 @@ const at = (cash: number, level: number, total = cash): MeterReading => ({
 
 describe('buildFx', () => {
   it('maps a topic and the cash direction to a building and a word', () => {
-    expect(buildFx(at(2840, 3), at(7090, 3), 'AuctionChanged')).toMatchObject({
+    expect(buildFx(at(2840, 3), at(7090, 3), 'AuctionListChanged')).toMatchObject({
       kind: 'event',
       at: 'auction',
       word: 'SOLD',
@@ -117,7 +124,7 @@ describe('buildFx', () => {
   });
 
   it('takes the amount from the total delta', () => {
-    expect(buildFx(at(2840, 3, 3000), at(2840, 3, 3500), 'AuctionChanged')).toMatchObject({
+    expect(buildFx(at(2840, 3, 3000), at(2840, 3, 3500), 'AuctionListChanged')).toMatchObject({
       kind: 'event',
       word: 'SOLD',
       amount: 500,
@@ -126,6 +133,24 @@ describe('buildFx', () => {
       word: 'CHIPS',
       amount: -200,
     });
+  });
+
+  it('treats AuctionChanged as no topic and plays a wire', () => {
+    expect(buildFx(at(2840, 3), at(3040, 3), 'AuctionChanged')).toMatchObject({
+      at: 'bank',
+      word: 'WIRE IN',
+    });
+  });
+
+  it('lists the topics the hub listens to, with the wallet push last', () => {
+    expect(METER_TOPICS).toEqual([
+      'AuctionListChanged',
+      'WarehouseChanged',
+      'CasinoChanged',
+      'LoanChanged',
+      'PawnshopChanged',
+      'WalletChanged',
+    ]);
   });
 
   it('plays a single level with its own reward', () => {
@@ -163,5 +188,41 @@ describe('newestTopic', () => {
 
   it('returns null when every topic is outside the window', () => {
     expect(newestTopic(seen, 11000)).toBeNull();
+  });
+});
+
+describe('meterTopic', () => {
+  const topic = (entries: Record<string, number>, now = 5000): string | null =>
+    meterTopic(new Map(Object.entries(entries)), now);
+
+  it('ignores a broadcast topic without the wallet push', () => {
+    expect(topic({ AuctionListChanged: 4000 })).toBeNull();
+  });
+
+  it('counts a broadcast topic with a wallet push in the same window', () => {
+    expect(topic({ AuctionListChanged: 4000, WalletChanged: 4500 })).toBe('AuctionListChanged');
+  });
+
+  it('needs no pairing for a topic only the player receives', () => {
+    expect(topic({ CasinoChanged: 4000 })).toBe('CasinoChanged');
+  });
+
+  it('never picks the wallet push itself', () => {
+    expect(topic({ WalletChanged: 4000 })).toBeNull();
+  });
+
+  it('ignores a wallet push that is outside the window', () => {
+    expect(topic({ AuctionListChanged: 9000, WalletChanged: 1000 }, 10000)).toBeNull();
+  });
+
+  it('picks the newest usable topic', () => {
+    const seen = { CasinoChanged: 4000, AuctionListChanged: 4500 };
+    expect(topic({ ...seen, WalletChanged: 4600 })).toBe('AuctionListChanged');
+    expect(topic(seen)).toBe('CasinoChanged');
+  });
+
+  it('pairs the warehouse broadcast the same way', () => {
+    expect(topic({ WarehouseChanged: 4000 })).toBeNull();
+    expect(topic({ WarehouseChanged: 4000, WalletChanged: 4100 })).toBe('WarehouseChanged');
   });
 });

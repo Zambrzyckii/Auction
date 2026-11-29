@@ -148,7 +148,8 @@ describe('Hub', () => {
 
   it('plays a sold event when the wallet grows after an auction topic', () => {
     setPlayer(2840, 3);
-    push.emit('AuctionChanged');
+    push.emit('AuctionListChanged');
+    push.emit('WalletChanged');
 
     setPlayer(7090, 3);
 
@@ -160,6 +161,32 @@ describe('Hub', () => {
       spotlight: true,
     });
     expect(page().fx()).toBe(fixture.componentInstance.fx());
+  });
+
+  it('plays a wire after a bid on another auction', () => {
+    setPlayer(2840, 3);
+    push.emit('AuctionChanged');
+
+    setPlayer(3040, 3);
+
+    expect(fixture.componentInstance.fx()).toMatchObject({
+      at: 'bank',
+      word: 'WIRE IN',
+      amount: 200,
+    });
+  });
+
+  it('plays a wire after an auction ended elsewhere without a wallet push', () => {
+    setPlayer(2840, 3);
+    push.emit('AuctionListChanged');
+
+    setPlayer(3040, 3);
+
+    expect(fixture.componentInstance.fx()).toMatchObject({
+      at: 'bank',
+      word: 'WIRE IN',
+      amount: 200,
+    });
   });
 
   it('plays nothing when only the locked part moves', () => {
