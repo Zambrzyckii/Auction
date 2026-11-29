@@ -80,9 +80,9 @@ Tego samego dnia właściciel zdecydował, że przed startem frontendu Angular b
 
 Planowane nadal po nich:
 
-- Boty rynkowe AI weszły na `main` 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), a od 2026-11-17 przejście UI/UX nad celowo surowym frontendem trwa na gałęzi `ui-ux`.
+- Boty rynkowe AI weszły na `main` 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), a przejście UI/UX w pixel arcie nad frontendem, wymieniane tu do 2026-11-29, weszło tego dnia po pracy na gałęzi `ui-ux` od 2026-11-17 (zobacz [CHANGELOG.md](CHANGELOG.md)). Nie zapisano tu dalszej pozycji.
 
-RabbitMQ, wymieniany tu do 2026-11-04, wszedł tego dnia jako transport zdarzeń za `IIntegrationEventPublisher` z rynkowym exchange'em tylko do konsumpcji dla botów (zobacz [ADR-013](adr/013-rabbitmq-transport.md)). Frontend Angular, wymieniany tu do 2026-11-10, wszedł tego dnia jako widoki MVP na istniejącym API (zobacz [frontend.md](frontend.md)). Widoki dla pozostałych modułów, wymieniane tu do 2026-11-14, weszły tego dnia na tym samym API (zobacz [frontend.md](frontend.md)). Braki API z kanałem push na Server-Sent Events, wymieniane tu do 2026-11-15, weszły tego dnia z klientem Angular, który je konsumuje (zobacz [frontend.md](frontend.md) i [ADR-016](adr/016-server-sent-events-push.md)). Właściwe przejście UI/UX nie czeka już na boty i od 2026-11-17 biegnie na własnej gałęzi (zobacz [DECISIONS.md](DECISIONS.md)).
+RabbitMQ, wymieniany tu do 2026-11-04, wszedł tego dnia jako transport zdarzeń za `IIntegrationEventPublisher` z rynkowym exchange'em tylko do konsumpcji dla botów (zobacz [ADR-013](adr/013-rabbitmq-transport.md)). Frontend Angular, wymieniany tu do 2026-11-10, wszedł tego dnia jako widoki MVP na istniejącym API (zobacz [frontend.md](frontend.md)). Widoki dla pozostałych modułów, wymieniane tu do 2026-11-14, weszły tego dnia na tym samym API (zobacz [frontend.md](frontend.md)). Braki API z kanałem push na Server-Sent Events, wymieniane tu do 2026-11-15, weszły tego dnia z klientem Angular, który je konsumuje (zobacz [frontend.md](frontend.md) i [ADR-016](adr/016-server-sent-events-push.md)). Przejście UI/UX nie czekało na boty, biegło na własnej gałęzi od 2026-11-17 i weszło 2026-11-29 (zobacz [DECISIONS.md](DECISIONS.md)).
 
 ## 7. Zasady projektu
 
