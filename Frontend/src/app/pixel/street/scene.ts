@@ -565,7 +565,7 @@ class Scene {
       const k = Math.min(1, (performance.now() - anim.t0) / (anim.ms ?? HUD_COUNT_MS)),
         e = 1 - Math.pow(1 - k, 3);
       this.hudShown = {
-        cash: Math.round(anim.c0 + (anim.c1 - anim.c0) * e),
+        cash: k >= 1 ? anim.c1 : Math.round(anim.c0 + (anim.c1 - anim.c0) * e),
         share: anim.p0 + (anim.p1 - anim.p0) * e,
       };
       if (k >= 1) {

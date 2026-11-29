@@ -53,6 +53,23 @@ describe('street hud', () => {
     expect(`${fitted} - LV 12`.length * 5).toBeLessThanOrEqual(120);
   });
 
+  it('keeps up to two decimals in money', () => {
+    expect(hud.money(1234.5)).toBe('1,234.5');
+    expect(hud.money(1234.56)).toBe('1,234.56');
+    expect(hud.money(1234.567)).toBe('1,234.57');
+    expect(hud.money(2840)).toBe('2,840');
+    expect(hud.money(0.1 + 0.2)).toBe('0.3');
+  });
+
+  it('prints cents while the cash line fits and whole dollars when it does not', () => {
+    expect(hud.cashLine(1234.5, 120)).toBe('$1,234.5');
+    expect(hud.cashLine(1234567.89, 60)).toBe('$1,234,568');
+  });
+
+  it('keys the paper on the cents of the shown cash', () => {
+    expect(hud.hudKey(STATE, 265.4, 0.4)).not.toBe(hud.hudKey(STATE, 265.3, 0.4));
+  });
+
   it('tags the next level, and the top level at the cap', () => {
     expect(hud.hudTag(STATE)).toBe('LV 4 AT $16,000');
     expect(hud.hudTag({ ...STATE, level: 99, nextAt: 10_000_000 })).toBe('LV 100 AT $10,000,000');
@@ -129,6 +146,17 @@ describe('street hud', () => {
       now += 450;
       made.draw();
       expect(made.hudState()).toEqual({ cash: 900, share: 0.7, animating: false });
+    });
+
+    it('settles the count-up on a target with cents', () => {
+      let now = 1000;
+      vi.stubGlobal('performance', { now: () => now });
+      made = makeScene(false);
+      made.setHud(STATE);
+      made.setHud({ ...STATE, cash: 265.5 });
+      now += 900;
+      made.draw();
+      expect(made.hudState()).toEqual({ cash: 265.5, share: 0.4, animating: false });
     });
 
     describe('level up', () => {

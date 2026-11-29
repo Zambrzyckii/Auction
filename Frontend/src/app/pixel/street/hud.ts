@@ -15,7 +15,15 @@ const BAR_H = 9;
 const KICK_Y = 3;
 const CASH_Y = 11;
 
-export const money = (n: number): string => Math.round(n).toLocaleString('en-US');
+const MONEY = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+
+export const money = (n: number): string => MONEY.format(n);
+
+export function cashLine(cash: number, width: number): string {
+  const exact = '$' + money(cash);
+  if (measure(exact, 'jersey') <= width) return exact;
+  return '$' + money(Math.round(cash));
+}
 
 export function hudTag(state: HudState): string {
   if (state.level >= MAX_LEVEL) return 'TOP LEVEL';
@@ -51,7 +59,7 @@ export function hudPaper(
   const kickInk = gold ? R.gold[2] : R.black[3];
   text(paper, kick, centered(width, kick), KICK_Y, kickInk, 'tiny', { alignTop: true });
 
-  const cash = '$' + money(shownCash);
+  const cash = cashLine(shownCash, width);
   text(paper, cash, centered(width, cash, 'jersey'), CASH_Y, cashInk, 'jersey', {
     alignTop: true,
     shadow: R.paper[1],
@@ -83,7 +91,7 @@ export function hudKey(
 ): string {
   return [
     state.name,
-    Math.round(shownCash),
+    money(shownCash),
     state.level,
     Math.round(shownShare * 200),
     state.nextAt,
