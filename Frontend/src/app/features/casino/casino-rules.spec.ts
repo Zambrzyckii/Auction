@@ -1,5 +1,13 @@
 import { Casino as CasinoDto, ChipPurchase, Wallet } from '../../core/api/models';
-import { cashOutProblem, casinoPollMs, purchaseNotice, purchaseProblem } from './casino-rules';
+import { DEAL_WATCHDOG_MS } from '../../pixel/casino/blackjack-stage';
+import { ROLL_WATCHDOG_MS } from '../../pixel/casino/roulette-stage';
+import {
+  cashOutProblem,
+  casinoPollMs,
+  purchaseNotice,
+  purchaseProblem,
+  RESULT_HOLD_MS,
+} from './casino-rules';
 
 function purchase(overrides: Partial<ChipPurchase>): ChipPurchase {
   return {
@@ -111,5 +119,13 @@ describe('purchaseNotice', () => {
     expect(purchaseNotice(expired)).toBe(
       'Purchase of 100 chips expired, the chips still arrive if your wallet was charged',
     );
+  });
+});
+
+describe('RESULT_HOLD_MS', () => {
+  it('is 10 seconds and outlasts both scene watchdogs', () => {
+    expect(RESULT_HOLD_MS).toBe(10000);
+    expect(RESULT_HOLD_MS).toBeGreaterThan(ROLL_WATCHDOG_MS);
+    expect(RESULT_HOLD_MS).toBeGreaterThan(DEAL_WATCHDOG_MS);
   });
 });

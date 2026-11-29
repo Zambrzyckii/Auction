@@ -5,10 +5,11 @@
   [spin]="lastSpin()"
   [history]="historyPoller.value()"
   [chips]="balance()"
+  (settled)="onSettled($event)"
 />
 @if (casinoPoller.value(); as casino) {
-  <p class="chip-balance">Chip balance: {{ balance() | number }}</p>
-  @if (balance() === 0) {
+  <p class="chip-balance">Chip balance: {{ shownBalance() | number }}</p>
+  @if (shownBalance() === 0) {
     <p class="buy-first">Buy chips first. <a routerLink="/casino">Go to the casino</a></p>
   } @else {
     <form class="bet-form" (submit)="$event.preventDefault(); addBet()">
@@ -61,7 +62,7 @@
       type="button"
       class="spin"
       (click)="spin()"
-      [disabled]="action.pending() || spinFormProblem() !== null"
+      [disabled]="action.pending() || holding() || spinFormProblem() !== null"
     >
       Spin
     </button>

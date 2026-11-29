@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { pushStub, PushStub } from '../../../testing/push-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
@@ -13,7 +15,10 @@ import {
 } from '../../core/api/models';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { PushClient } from '../../core/push/push-client';
+import { BlackjackScene } from '../../pixel/casino/blackjack-scene';
+import type { TableHand } from '../../pixel/casino/blackjack-watch';
 import { Blackjack } from './blackjack';
+import { RESULT_HOLD_MS } from './casino-rules';
 
 const MY_ID = '26a451d4-dd74-4a58-859f-636aca258443';
 const CASINO_URL = '/api/casino';
@@ -351,5 +356,217 @@ describe('Blackjack', () => {
     flushAll(casino({ balance: 1234 }));
     const balance = el().querySelector('p.chip-balance');
     expect(balance?.textContent?.trim()).toBe('Chip balance: 1,234');
+  });
+});
+
+@Component({ selector: 'app-blackjack-scene', template: '' })
+class StagingBlackjackScene {
+  readonly hand = input<TableHand | null>(null);
+  readonly chips = input<number | null>(null);
+  readonly settled = output<unknown>();
+}
+
+describe('Blackjack with a staging scene', () => {
+  let fixture: ComponentFixture<Blackjack>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    installStorageStub();
+    new TokenStorage().set(
+      tokenWithClaims({ nameid: MY_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
+    );
+    await TestBed.configureTestingModule({
+      imports: [Blackjack],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: PushClient, useValue: pushStub() },
+      ],
+    })
+      .overrideComponent(Blackjack, {
+        remove: { imports: [BlackjackScene] },
+        add: { imports: [StagingBlackjackScene] },
+      })
+      .compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Blackjack);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  function el(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function stub(): StagingBlackjackScene {
+    return fixture.debugElement.query(By.directive(StagingBlackjackScene)).componentInstance;
+  }
+
+  function settle(): void {
+    stub().settled.emit(stub().hand());
+    fixture.detectChanges();
+  }
+
+  function button(selector: string): HTMLButtonElement | null {
+    return el().querySelector(selector);
+  }
+
+  function flushAll(state: CasinoDto, history: BlackjackHandHistory[] = []): void {
+    http.expectOne(CASINO_URL).flush(state);
+    http.expectOne({ method: 'GET', url: HANDS_URL }).flush(history);
+    fixture.detectChanges();
+  }
+
+  function dealWith(dto: BlackjackHand): void {
+    const field = el().querySelector('.deal-form input') as HTMLInputElement;
+    field.value = '10';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (el().querySelector('button.deal') as HTMLButtonElement).click();
+    http.expectOne({ method: 'POST', url: HANDS_URL }).flush(dto, {
+      status: 201,
+      statusText: 'Created',
+    });
+    fixture.detectChanges();
+  }
+
+  function dealAndSettle(): void {
+    flushAll(casino({}));
+    dealWith(handDto({}));
+    settle();
+    http.expectOne(CASINO_URL).flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) }));
+    fixture.detectChanges();
+  }
+
+  function standAndLose(): void {
+    (el().querySelector('button.stand') as HTMLButtonElement).click();
+    http.expectOne({ method: 'POST', url: `${HANDS_URL}/hand-1/actions` }).flush(
+      handDto({
+        status: 'Completed',
+        visibleDealerCards: [5, 18, 31],
+        dealerTotal: 19,
+        outcome: 'Lose',
+        payout: 0,
+        balance: 90,
+        completedOn: '2026-11-14T10:01:00Z',
+      }),
+    );
+    fixture.detectChanges();
+  }
+
+  function flushStandRefreshes(): void {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 90 }));
+    http.expectOne({ method: 'GET', url: HANDS_URL }).flush([historyDto({})]);
+    fixture.detectChanges();
+  }
+
+  function drainPolls(): void {
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 90 })));
+    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([]));
+  }
+
+  it('keeps Hit, Stand and Double until the scene settles a stand', () => {
+    dealAndSettle();
+    standAndLose();
+    for (const selector of ['button.hit', 'button.stand', 'button.double']) {
+      expect(button(selector)).not.toBeNull();
+      expect(button(selector)!.disabled).toBe(true);
+    }
+    expect(el().querySelector('.outcome')).toBeNull();
+    expect(button('button.new-hand')).toBeNull();
+    expect(el().querySelector('.hidden-card')).not.toBeNull();
+
+    flushStandRefreshes();
+    expect(el().querySelector('.outcome')).toBeNull();
+    expect(button('button.stand')).not.toBeNull();
+
+    settle();
+    expect(el().querySelector('.outcome')?.textContent).toContain('Lose');
+    expect(button('button.new-hand')).not.toBeNull();
+    expect(button('button.stand')).toBeNull();
+  });
+
+  it('keeps the deal form until the scene settles a natural', () => {
+    flushAll(casino({}));
+    dealWith(
+      handDto({
+        status: 'Completed',
+        playerCards: [0, 22],
+        playerTotal: 21,
+        visibleDealerCards: [5, 18],
+        dealerTotal: 15,
+        outcome: 'Blackjack',
+        payout: 25,
+        completedOn: '2026-11-14T10:00:01Z',
+      }),
+    );
+    expect(el().querySelector('.deal-form')).not.toBeNull();
+    expect(button('button.deal')!.disabled).toBe(true);
+    expect(el().querySelector('.outcome')).toBeNull();
+    expect(el().textContent).toContain('Chip balance: 100');
+
+    http.expectOne(CASINO_URL).flush(casino({ balance: 115 }));
+    http.expectOne({ method: 'GET', url: HANDS_URL }).flush([historyDto({})]);
+    fixture.detectChanges();
+
+    settle();
+    expect(el().querySelector('.outcome')?.textContent).toContain('Blackjack, payout 25');
+    expect(el().textContent).toContain('Chip balance: 115');
+  });
+
+  it('keeps a vanished hand until its history entry settles', () => {
+    dealAndSettle();
+    vi.advanceTimersByTime(5000);
+    http.expectOne(CASINO_URL).flush(casino({ balance: 110 }));
+    fixture.detectChanges();
+    expect(button('button.stand')).not.toBeNull();
+    expect(button('button.stand')!.disabled).toBe(true);
+    expect(el().querySelector('.deal-form')).toBeNull();
+
+    stub().settled.emit(null);
+    fixture.detectChanges();
+    expect(button('button.stand')).not.toBeNull();
+    expect(el().querySelector('.deal-form')).toBeNull();
+
+    http
+      .expectOne({ method: 'GET', url: HANDS_URL })
+      .flush([historyDto({ publicHandId: 'hand-1', outcome: 'Lose', payout: 0, autoStood: true })]);
+    fixture.detectChanges();
+    expect(button('button.stand')).not.toBeNull();
+    expect(el().querySelector('.outcome')).toBeNull();
+
+    settle();
+    expect(el().querySelector('.auto-stood')).not.toBeNull();
+    expect(el().querySelector('.outcome')?.textContent).toContain('Lose');
+  });
+
+  it('shows the result after RESULT_HOLD_MS without a settle', () => {
+    dealAndSettle();
+    standAndLose();
+    flushStandRefreshes();
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().querySelector('.outcome')).toBeNull();
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(el().querySelector('.outcome')).not.toBeNull();
+    drainPolls();
+  });
+
+  it('ignores a settle for an older hand', () => {
+    dealAndSettle();
+    const dealt = stub().hand();
+    standAndLose();
+    stub().settled.emit(dealt);
+    fixture.detectChanges();
+    expect(el().querySelector('.outcome')).toBeNull();
+    flushStandRefreshes();
   });
 });
