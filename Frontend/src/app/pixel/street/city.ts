@@ -301,7 +301,7 @@ function tenement(): Building {
 function auctionHall(): Building {
   srand(23);
   const W = 88,
-    HH = 92,
+    HH = 114,
     s = pad(W, HH),
     X = 1,
     Y = 1,
@@ -320,7 +320,7 @@ function auctionHall(): Building {
   });
   cornice(s, X, Y + 9, W, R.paper);
   for (const qx of [X, X + W - 4])
-    for (let j = Y + 13; j < Y + 80; j += 3)
+    for (let j = Y + 13; j < Y + 88; j += 3)
       box(s, qx, j, Math.floor((j - Y) / 3) % 2 ? 4 : 3, 2, R.paper);
   const arch = (x: number, y: number, w: number, h: number) => {
     const r = w / 2,
@@ -358,8 +358,8 @@ function auctionHall(): Building {
     s.hline(x - 1, y + h + 1, w + 2, R.paper[1]);
     for (let k = 0; k < 3; k++) s.rect(x + 2 + k * 3, y + h - 3, 2, 3, R.lit[0]);
   };
-  for (const ax of [X + 10, X + 32, X + 54]) arch(ax, Y + 17, 12, 30);
-  const mq = { x: X + 3, y: Y + 60, w: 82, h: 18 };
+  for (const ax of [X + 10, X + 32, X + 54]) arch(ax, Y + 17, 12, 36);
+  const mq = { x: X + 3, y: Y + 68, w: 82, h: 18 };
   box(s, mq.x, mq.y, mq.w, mq.h, R.red);
   s.rect(mq.x + 3, mq.y + 3, mq.w - 6, mq.h - 6, R.paper[3]);
   s.hline(mq.x + 3, mq.y + mq.h - 4, mq.w - 6, R.paper[2]);
@@ -378,7 +378,7 @@ function auctionHall(): Building {
   for (const b of fx.bulbs) s.set(b[0], b[1], R.gold[1]);
   s.hline(mq.x, mq.y + mq.h, mq.w, R.black[1]);
   s.hline(mq.x + 1, mq.y + mq.h + 1, mq.w - 2, R.brick[0]);
-  const bl = { x: X + 72, y: Y + 9, w: 11, h: 48 };
+  const bl = { x: X + 72, y: Y + 9, w: 11, h: 56 };
   box(s, bl.x, bl.y, bl.w, bl.h, R.red);
   s.rect(bl.x + 2, bl.y + 2, bl.w - 4, bl.h - 4, R.red[0]);
   const letters: [number, number][] = [];
@@ -387,7 +387,7 @@ function auctionHall(): Building {
       s,
       ch,
       bl.x + Math.floor((bl.w - measure(ch)) / 2),
-      bl.y + 4 + k * 6,
+      bl.y + 8 + k * 6,
       NEON.gold,
     );
     letters.push(...m.pts);
@@ -399,20 +399,20 @@ function auctionHall(): Building {
   }
   s.rect(bl.x + 3, bl.y - 3, 1, 3, R.black[3]);
   s.rect(bl.x + 7, bl.y - 3, 1, 3, R.black[3]);
-  const gy = Y + 80;
-  box(s, X + 33, gy, 22, 12, R.wood);
-  s.rect(X + 35, gy + 2, 8, 9, R.wood[1]);
-  s.rect(X + 45, gy + 2, 8, 9, R.wood[1]);
-  s.rect(X + 36, gy + 3, 6, 3, R.lit[2]);
-  s.rect(X + 46, gy + 3, 6, 3, R.lit[2]);
-  s.set(X + 42, gy + 7, R.gold[3]);
-  s.set(X + 45, gy + 7, R.gold[3]);
+  const gy = Y + 88;
+  box(s, X + 33, gy, 22, 26, R.wood);
+  s.rect(X + 35, gy + 2, 8, 23, R.wood[1]);
+  s.rect(X + 45, gy + 2, 8, 23, R.wood[1]);
+  s.rect(X + 36, gy + 4, 6, 8, R.lit[2]);
+  s.rect(X + 46, gy + 4, 6, 8, R.lit[2]);
+  s.set(X + 42, gy + 15, R.gold[3]);
+  s.set(X + 45, gy + 15, R.gold[3]);
   for (const px of [X + 9, X + 63]) {
-    box(s, px, gy + 1, 14, 10, R.gold);
-    s.rect(px + 2, gy + 3, 10, 6, R.paper[3]);
-    s.hline(px + 3, gy + 4, 8, R.red[2]);
-    s.hline(px + 3, gy + 6, 6, R.paper[0]);
-    s.hline(px + 3, gy + 7, 7, R.paper[1]);
+    box(s, px, gy + 6, 14, 10, R.gold);
+    s.rect(px + 2, gy + 8, 10, 6, R.paper[3]);
+    s.hline(px + 3, gy + 9, 8, R.red[2]);
+    s.hline(px + 3, gy + 11, 6, R.paper[0]);
+    s.hline(px + 3, gy + 12, 7, R.paper[1]);
   }
   s.hline(X + 31, Y + HH - 1, 26, R.concrete[3]);
   s.outline();
