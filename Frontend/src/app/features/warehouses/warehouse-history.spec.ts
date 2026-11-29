@@ -79,6 +79,10 @@ describe('WarehouseHistory', () => {
       cell.textContent?.trim(),
     );
     expect(outcomes).toEqual(['won', 'lost', 'running', 'cancelled']);
+    const marked = Array.from(el().querySelectorAll('table.history td.outcome')).map((cell) =>
+      cell.getAttribute('data-outcome'),
+    );
+    expect(marked).toEqual(outcomes);
     expect(el().textContent).toContain('Lobby timed out');
     expect(el().querySelector('a[href="/warehouses/w-3"]')).not.toBeNull();
   });
@@ -95,7 +99,9 @@ describe('WarehouseHistory', () => {
   it('shows the empty state', () => {
     http.expectOne(URL).flush([]);
     fixture.detectChanges();
-    expect(el().textContent).toContain('You have not joined any warehouse war yet');
+    expect(el().querySelector('p.no-history')?.textContent).toBe(
+      'You have not joined any warehouse war yet.',
+    );
   });
 
   it('shows the normalized error on a gateway failure', () => {

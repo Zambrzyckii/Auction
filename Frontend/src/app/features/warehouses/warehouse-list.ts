@@ -10,13 +10,14 @@ import { startPolling } from '../../core/polling/poll';
 import { ProfileDirectory } from '../../core/profiles/profile-directory';
 import { refreshOn } from '../../core/push/refresh-on';
 import { clock } from '../../core/time/clock';
+import { UnitNumberPipe } from '../../pixel/warehouse/unit-number';
 
 const LIST_POLL_MS = 5000;
 const INVITES_POLL_MS = 10_000;
 
 @Component({
   selector: 'app-warehouse-list',
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, UnitNumberPipe],
   templateUrl: './warehouse-list.html',
 })
 export class WarehouseList {
