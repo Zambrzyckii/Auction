@@ -149,11 +149,11 @@ describe('PawnshopRoom', () => {
 
   const reduced = () => make({ reduced: true });
 
-  it('builds, resizes to scale 2 and centres the counter', () => {
+  it('builds, resizes to scale 4 and centres the counter', () => {
     const r = make();
     expect(requests).toBe(0);
-    r.resize(1906, 458);
-    expect(r.size).toEqual({ scale: 2, width: 960, height: 400 });
+    r.resize(1906);
+    expect(r.size).toEqual({ scale: 4, width: 1920, height: 800 });
     expect(r.focusX).toBe(238);
     expect(mod.FOCUS_X).toBe(238);
   });

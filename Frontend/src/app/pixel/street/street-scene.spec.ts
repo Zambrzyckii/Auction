@@ -48,6 +48,13 @@ describe('StreetScene', () => {
     expect(root.querySelector('canvas')?.style.width).toBe('');
   });
 
+  it('keeps the billboard inert unless a board tip is given', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.boardTip()).toBeNull();
+  });
+
   it('accepts a reserve before the scene boots', async () => {
     vi.stubGlobal('matchMedia', vi.fn());
     vi.stubGlobal('IntersectionObserver', vi.fn());

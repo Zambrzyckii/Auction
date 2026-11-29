@@ -62,8 +62,9 @@ rules bind every change it makes.
 - `/welcome`, `/login`, `/register` and `/hub` show no top bar. The street's buildings are the
   navigation and the door pages lead back to the street. `styles.scss` hides the bar with
   `body:has(app-welcome, app-door-page, app-hub) .topbar`, so renaming those selectors or that class
-  brings the bar back. A signed-in player on a page that belongs to a building gets the nav strip
-  instead, and `body:has(app-hub-strip .strip) .topbar { display: none; }` swaps the bar for it.
+  brings the bar back. Any visitor on a page that belongs to a building gets the nav strip
+  instead (logged out its back button leads to `/welcome`, and cash, level and Log out are
+  hidden), and `body:has(app-hub-strip .strip) .topbar { display: none; }` swaps the bar for it.
   Four `:has` selectors in three groups decide what a full-frame pixel page shows. `styles.scss`
   holds the bar hide list and the strip swap rule. The skin exclusions sit in `pixel/skin/_base.scss`
   and in the `inside` mixin of `pixel/skin/_tools.scss`. A new full-frame page joins the hide list
@@ -95,12 +96,18 @@ rules bind every change it makes.
   effects (coin and bill counts, spotlight threshold, level-up reward) lives in the constants and
   formulas of `meter-rules.ts`, while `scene.ts` owns the drawing and its timings. `StreetScene`
   takes a `label` input for the aria-label of its canvas, which defaults to the welcome text
-  (`STREET_LABEL`, `street-scene.ts:20`), and `hub-page.html` passes its own. `/` redirects a
-  logged-in player to `/hub` and everyone else to `/welcome` (`redirectTo` function in
+  (`STREET_LABEL`, `street-scene.ts:20`), and `hub-page.html` passes its own. The billboard is
+  inert on `/welcome` and a link only where `StreetScene` gets a `boardTip` input, which turns on
+  the scene options `onBoardPick` and `onBoardHover` (`scene.ts`, `bindPointer`). `boardHit`
+  (`city.ts`) tests the board before the buildings, so the check cashing roof under it never gets
+  the click. While the pointer is over the board the scene draws the same gold outline the
+  buildings get (`boardHover` flag, `boardOutline` sprite sized from `boardRect`). `hub-page.html` passes `boardTip="Your profile"` and re-emits `boardPicked`, `Hub`
+  navigates to `/profile` in `openProfile`, and the hidden `nav.sr` has a `Profile` link. `/`
+  redirects a logged-in player to `/hub` and everyone else to `/welcome` (`redirectTo` function in
   `app.routes.ts`), and `/hub` sits behind `authGuard`. Login and register land on `/hub` too,
   through the `sanitizeReturnUrl` fallback in `features/auth/login.ts` and the register navigation
   (owner decision of 2026-11-22). Every logout lands on `/welcome`, the top bar's in `app.ts:33`,
-  `hub.ts:87` and the strip's in `hub-strip.ts:46`.
+  `hub.ts:87` and the strip's in `hub-strip.ts:52`.
 - The pixel fonts, the `--m-*` tokens and the default `--u: 3px` live in
   `src/app/pixel/street/_street-theme.scss`, which `styles.scss` loads once. Components use the
   tokens and declare no `@font-face`.
@@ -138,7 +145,7 @@ rules bind every change it makes.
   `body:not(:has(app-welcome, app-door-page, app-hub))` through the `tools.inside` mixin, except two
   rules that sit on `:root` because the viewport scrollbar reads the root element. They are the
   `color-scheme` rule (`_base.scss:3-5`, for the scrollbar colours) and the wallet's
-  `scrollbar-gutter: stable` (`_wallet.scss:254-256`, for its gutter).
+  `scrollbar-gutter: stable` (`_wallet.scss:260-262`, for its gutter).
   The wrapper adds two type selectors, so the skin beats the old base rules at `styles.scss:5-75`
   by specificity, not by order. A later rule overrides the skin only when it reaches that
   specificity, for example `body main button` against the skin's `button`. The skin hooks only onto
@@ -182,7 +189,7 @@ rules bind every change it makes.
     pixelated `canvas.scene`.
   - `create-auction.html` has `app-item-preview` in the listing form.
   - `inventory.html` has `app-workshop`, `app-shelf-sort` and `ul.shelf` (with `.picking` while the
-    workshop is open) of `li.card` (with `.fresh` on the crafted card). A card holds `.pick`, `.name`,
+    workshop is in picking mode) of `li.card` (with `.fresh` on the crafted card). A card holds `.pick`, `.name`,
     `.rarity`, `.price`, `.cue`, `.status`, `.fit` and `.sell`. Its checkbox is `[disabled]` while a
     craft is pending or the card shows a fit reason, so an unfit card cannot be picked. A picked card
     carries `.picked`, a card with a fit reason `.unfit` and a card whose entrance has played
@@ -241,11 +248,14 @@ rules bind every change it makes.
     and the restored in-progress hand does not hold. In jsdom no room boots, so the scene reports at
     once and the page releases in the same change detection.
   - `_casino.scss` seats the roulette forms beside the table on a wide window. The `main` that
-    holds `app-roulette` is the container `roulette` (`_casino.scss:81-83`), and from a `main` 1550
-    px wide (`@container roulette (min-width: 1550px)`, `:85`) the page grid has two columns, the
+    holds `app-roulette` is the container `roulette` (`_casino.scss:84-86`), and from a `main` 1550
+    px wide (`@container roulette (min-width: 1550px)`, `:88`) the page grid has two columns, the
     forms on the left and the scene on the right across 24 rows, with the scene column at least
-    `960px + var(--u) * 2` so `Room.resize` keeps scale 2 at 1906 px. Below that the page stays one
-    column. The rule has no media query, as the global stylesheet may hold none.
+    `960px + var(--u) * 2`, so the frame is 960 px wide and `Room.resize` picks scale 2 with nothing
+    trimmed. Below that the page stays one column. The rule has no media query, as the global stylesheet may hold none.
+    Blackjack has the same rule under its own container `blackjack` (`_casino.scss:110-134`), with the
+    same 1550 px threshold and columns, so the chip balance, the table section with Hit, Stand and
+    Double, the deal form and the history sit left and the scene sits right.
   - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
     right after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format`
     inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
@@ -281,7 +291,11 @@ rules bind every change it makes.
     the class is set, so the layout holds. Deliveries, sales and withdrawals are not staged, so
     nothing is hidden for them.
   - `wallet.html` has `<app-wallet-desk [wallet]="poller.value()" />` right after the `h2`, outside
-    the `@if` (`wallet.html:2`), so the desk is drawn shut while the poll has no value. The host is
+    the `@if` (`wallet.html:2`), so the desk is drawn shut while the poll has no value. Right under
+    it sits `<p class="back"><a routerLink="/profile">Back to the profile</a></p>` (`wallet.html:3`).
+    The other paragraphs overlay the desk, so `_wallet.scss:181-185` puts this one in the `head` grid
+    area at the right edge of the heading row, and the overlay rule skips it (`:not(.error, .back)`).
+    The host is
     `aria-hidden` and has `data-layout` (`wide` or `narrow`, set on each paint), `data-cash`
     (`empty` while `availableFunds` is 0) and `data-open` (an empty value while `lockedFunds` is 0)
     (`wallet-desk.ts:29-34`, `desk-watch.ts:58-64`). Its five canvases have `data-layer`, and the
@@ -293,14 +307,16 @@ rules bind every change it makes.
     (`_wallet.scss:169-179`). The figure of the first row turns grey on `data-cash="empty"` and the
     second on `data-open` (`_wallet.scss:151-154`). The error paragraph hides the desk
     (`_wallet.scss:69-71`) and the `Setting up your wallet…` paragraph sits low over the scene
-    (`_wallet.scss:181-193`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
+    (`_wallet.scss:187-199`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
     the entrance selector at `_alive.scss:31`, so the rows still drop in under `no-preference`, and
     the hover lift of `_alive.scss:19` is switched off at `_wallet.scss:106-113`.
   - `own-profile.html` has `<app-player-card>` at the top of the loaded profile with the inputs
     `username`, `level`, `memberSince`, `userId` and `avatarUrl` and `[sealed]="profile.isPrivate"`
     (`own-profile.html:3-12`). It projects `<app-profile-avatar>` into the card, so `img.avatar`
     stays inside it, and `<app-profile-xp [level]="profile.level" />` follows the card
-    (`own-profile.html:13`). The table, the notice and the three sections keep their markup.
+    (`own-profile.html:13`). `a.wallet-link` to `/wallet` follows the XP bar, `_profiles.scss`
+    styles it as the strip's taxi button and seats it beside the heading from 760 px. The table,
+    the notice and the three sections keep their markup.
   - `player-profile.html` has the same card block with `[sealed]="profile.level === null"` and no XP
     bar (`player-profile.html:4-13`). Its friend `li` has `data-mono` (the first letter of the
     username), `data-tone` from `friend.userId | monogramTone` and `data-long` when the username is
@@ -344,17 +360,30 @@ rules bind every change it makes.
   behind the same guard as the item art. Its components carry no stylesheet, because the
   workshop's rules would pass the 4 kB component warning, so `_inventory.scss` and
   `_workshop.scss` dress them. The workshop reads the craft only from its `pending` and `picked`
-  inputs. A spent card stays hidden until a poll drops it, and the crafted card stays hidden until
-  the press reveals it. The reveal comes at once when no scene ran, when the door rolls down and
-  when the press loop pauses off screen, and in any case 4000 ms after the craft succeeds. A pick
-  after the craft clears the result, so the crafted card shows at once. The card's pick banner
+  inputs. The room is always shown and the press scene boots after the first render. The workshop
+  button `button.door` only toggles picking, `open()` is that flag, and it carries `aria-pressed`
+  with the pull text `Load the press` or `Done loading`. While picking, `app-workshop` sticks to the
+  top and the shelf gets `.picking`. The door keeps one size in both modes (big sign and hint
+  always), and `.door-pull` has a `min-width` of the longer label so the wrapped layout never differs. A spent card stays hidden until a poll drops it, and the
+  crafted card stays hidden until the press reveals it. The reveal comes at once when no scene ran
+  or the scene is off screen, when the press loop pauses off screen, and in any case 4000 ms after
+  the craft succeeds. A pick after the craft clears the result, so the crafted card shows at once. The card's pick banner
   (`li.card::before`) passes clicks through to the label.
 - `pixel/warehouse/` is the war page frame. `war-yard.ts` is the canvas scene, which `war-scene.ts`
   loads lazily through `bootStreet` behind the same guard as the item art. `war-watch.ts` holds the
   pure helpers `warPhase`, `warLeader` and `warMove`, which turn two polls into the phase, the
   leader and the move (raise or settle) the scene plays. The `app-war-scene` component takes
   `status`, `players`, `isLeader`, `currentPrice` and `manifest` as inputs, and carries no
-  stylesheet, because `_war.scss` dresses it. At 1200 px and up the scene is sticky and
+  stylesheet, because `_war.scss` dresses it. The estimate sign on the easel (`signSprite`,
+  `war-yard.ts`) is straight and sized by `signWidth` from the widest line in the `micro` font, with
+  a minimum of 34 art px. The widest line the server can send is `-2499980`, from 10 Legendary
+  items at most 99,999 each (`Item.cs:109` in Inventory, `ItemCountMax` of Large in
+  `appsettings.json`) and the 2.5 estimate multiplier. It gives a 40 px sign, the room between the
+  easel at x 30 and the crate at x 70. `_war.scss` frames `.yard` with its ink border and two
+  rings of box shadow outside it, so `WarScene.fit` still measures `clientWidth` inside the border.
+  Between 310 and 363 px of yard width the scene runs at scale 2 when the height allows
+  (`war-yard.ts:325`) with a camera of fewer than 182 art px, and the left of the sign is cut there
+  (checked at a 360 px window). At 1200 px and up the scene is sticky and
   `_war.scss` sets `overflow-x: clip` on `main`, so a wide table is clipped there instead of
   scrolling, because any scrolling ancestor of a sticky element disables the stickiness.
   `unit-number.ts` holds the pure `UnitNumberPipe` (`unitNumber`, a plain name like `monogramTone`,
@@ -380,10 +409,13 @@ rules bind every change it makes.
   constructor callback, and import nothing from Angular. The components
   `app-cage-scene`, `app-roulette-scene` and `app-blackjack-scene` take their data as inputs, the
   last two also emit `settled`, and carry no stylesheet, because `_casino.scss` dresses them. Their
-  canvas is `aria-hidden`. `Room.resize` picks the largest whole scale, at most 4 and at least 1,
-  that fits both the frame width and half the window height (`HEIGHT_SHARE` in `room-host.ts`). A
-  frame narrower than the 480 px canvas scrolls inside itself and `RoomHost` centres the scene's
-  `focusX`. The rooms read every number from the server. The roulette room stages `pocket`,
+  canvas is `aria-hidden`. `Room.resize` takes `coverScale` of the frame width, the smallest whole
+  scale whose canvas covers the frame (`ceil(width / 480)`), one step less when that would trim more
+  than a third of the canvas, clamped to 1 through 6 (`MAX_SCALE`). It has no height bound, so a
+  scene may cover most of the window and the page scrolls. The canvas is then wider than the frame,
+  the frame scrolls sideways inside itself (its scrollbar is hidden in `_casino.scss`, `_bank.scss`
+  and `_pawnshop.scss`) and `RoomHost` centres the scene's `focusX`. `DeskView.resize` takes only a
+  width, so the wallet desk is not affected. The rooms read every number from the server. The roulette room stages `pocket`,
   `totalStake`, `totalPayout` and each bet's `payout`, and the blackjack room stages the totals,
   outcome and payout of the hand. Neither
   computes a rule or a payout. The arithmetic on those numbers, in the rooms and the watch helpers,
@@ -420,6 +452,15 @@ rules bind every change it makes.
   `appsettings.json:133` in the Api project). `/transfers` loads no loans and no offers, so the loan
   side idles there. The LED shows only NEXT!, the board shows only its header and the facade neon is
   not drawn.
+  - The facade neon sits in the green sign `L.sign` (`rooms.ts:107`, baked at `rooms.ts:170`). Its
+    lines use the pitch `NEON_PITCH` (6, `bank-labels.ts:12`), so three lines take
+    `neonBlockRows(3)` (18) of the 20 inner rows, and `bank-room.ts` centres the block on the inner
+    rows from the sprite height. The widest line today is `LONG $5,000`, 44 art px of the 96 px
+    inner width. The sign takes lines of roughly 23 characters (an estimate at 4 art px each) before the glyphs touch its edge,
+    which fits any principal the offers can carry in practice (the backend only requires a positive
+    `decimal`, `BankingModuleExtensions.cs:45-50`) but not a 64 character offer name. The banner
+    `NO CREDIT? NO PROBLEM!` hangs straight. `drawTv` clips every rect of the race to the 28 by 18
+    screen, so a horse leaving the right edge is cut at the glass.
 - `pixel/pawnshop/` holds the pawnshop scene, `app-pawnshop-scene`, on `/pawnshop`. The art modules
   are `rooms.ts` (the baked 480x200 shop, `rooms.ts:27-28`), `crew.ts` (the four crew bodies and the
   stock minis), `player-actions.ts` (your poses) and `dust.ts` (the dust clumps and motes).
@@ -697,7 +738,7 @@ rules bind every change it makes.
     `desk-view.ts:36`). Under `MIN_ART_WIDTH` (40, `desk-watch.ts:23`) nothing paints. The stage is
     sized to the art times `--wpx` (`desk-view.ts:65-68`) and the canvases are `pixelated`
     (`_wallet.scss:56-67`). The page reserves the scrollbar gutter on the root
-    (`_wallet.scss:254-256`), so a classic scrollbar cannot shrink `main` and flip the scale.
+    (`_wallet.scss:260-262`), so a classic scrollbar cannot shrink `main` and flip the scale.
   - `DeskView.resize` repaints only when the art width, the layout or `--wpx` changed
     (`desk-view.ts:39`) and `setWallet` only when one of the three numbers differs (`sameWallet`,
     `desk-watch.ts:33-40`, `desk-view.ts:44`), so a poll with the same numbers paints nothing.
@@ -707,8 +748,8 @@ rules bind every change it makes.
     first value and the first value after a null are baselines. A moment flips `cashM`, `boxM` or
     `tapeM` between `a` and `b` (`nextFlip`, `desk-watch.ts:54-56`), which the template writes
     to `data-m`. Inside `prefers-reduced-motion: no-preference` the canvas runs `w-cash-a` or
-    `w-cash-b` for 0.5 s (`_wallet.scss:198`), `w-box-*` for 0.42 s (`:202`) and `w-feed-*` for
-    0.46 s (`:206`), and the two keyframe sets of a moment are the same except for the name, so a
+    `w-cash-b` for 0.5 s (`_wallet.scss:204`), `w-box-*` for 0.42 s (`:208`) and `w-feed-*` for
+    0.46 s (`:212`), and the two keyframe sets of a moment are the same except for the name, so a
     flip restarts the animation (`:211-251`). Cash and box drop in, and the tape slides up from
     9 art pixels below.
   - `cashTier` (`cash-tier.ts:3-10`) maps `availableFunds` to `empty` (0 or less), `crumbs` (under

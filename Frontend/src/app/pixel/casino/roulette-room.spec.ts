@@ -105,7 +105,7 @@ describe('RouletteRoom', () => {
 
   it('builds and resizes without throwing', () => {
     const { r } = make();
-    expect(() => r.resize(960, 400)).not.toThrow();
+    expect(() => r.resize(960)).not.toThrow();
     expect(r.focusX).toBe(150);
     expect(r.rolling).toBe(false);
   });
@@ -313,7 +313,7 @@ describe('RouletteRoom', () => {
 
   it('plays the felt, the chips and the bets to their end without throwing', () => {
     const { r } = make();
-    r.resize(960, 400);
+    r.resize(960);
     r.setChips(1000);
     r.setBets([{ type: 'Red', selection: null, stake: 50 }]);
     step(1000);

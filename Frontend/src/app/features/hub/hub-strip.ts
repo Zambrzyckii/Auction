@@ -14,8 +14,10 @@ import { HudData } from './hud-data';
     @if (where(); as door) {
       <app-nav-strip
         [where]="door"
-        [cash]="data.wallet()?.availableFunds ?? null"
-        [level]="data.level()"
+        [back]="session.isLoggedIn() ? '/hub' : '/welcome'"
+        [signedIn]="session.isLoggedIn()"
+        [cash]="cash()"
+        [level]="level()"
         (loggedOut)="logout()"
       />
     }
@@ -23,14 +25,18 @@ import { HudData } from './hud-data';
 })
 export class HubStrip {
   private readonly router = inject(Router);
-  private readonly session = inject(Session);
+  protected readonly session = inject(Session);
   protected readonly data = inject(HudData);
 
   private readonly url = signal(this.router.url);
 
-  protected readonly where = computed(() =>
-    this.session.isLoggedIn() ? stripWhere(this.url()) : null,
+  protected readonly where = computed(() => stripWhere(this.url()));
+
+  protected readonly cash = computed(() =>
+    this.session.isLoggedIn() ? (this.data.wallet()?.availableFunds ?? null) : null,
   );
+
+  protected readonly level = computed(() => (this.session.isLoggedIn() ? this.data.level() : null));
 
   constructor() {
     this.router.events

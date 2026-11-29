@@ -73,10 +73,10 @@ describe('RoomHost', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
-  it('fits to the frame width and half the window height', async () => {
+  it('fits to the frame width', async () => {
     const room = await host.start({ reduced: false });
     expect(room).toBe(handle);
-    expect(handle.resize).toHaveBeenCalledWith(600, 450);
+    expect(handle.resize).toHaveBeenCalledWith(600);
     expect(FakeResizeObserver.last!.observe).toHaveBeenCalledWith(frame);
     expect(FakeIntersectionObserver.last!.observe).toHaveBeenCalledWith(canvas);
   });

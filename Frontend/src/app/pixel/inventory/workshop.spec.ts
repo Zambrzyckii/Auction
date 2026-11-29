@@ -73,23 +73,27 @@ describe('Workshop', () => {
     set(() => host.pending.set(true));
   };
 
-  it('starts closed with the craft button projected', () => {
-    expect(q('button.door')!.getAttribute('aria-expanded')).toBe('false');
-    expect(q('.room')!.hasAttribute('hidden')).toBe(true);
+  it('shows the room with the craft button projected and picking off', () => {
+    expect(q('button.door')!.getAttribute('aria-pressed')).toBe('false');
+    expect(q('.room')!.hasAttribute('hidden')).toBe(false);
     expect(q('app-workshop button.craft')).not.toBeNull();
-    expect(q('.door-pull')!.textContent).toBe('Roll the door up');
+    expect(q('.door-pull')!.textContent).toBe('Load the press');
+    expect(ws.open()).toBe(false);
   });
 
-  it('opens and closes the door at once without Element.animate', () => {
+  it('toggles picking with the button and keeps the room shown', () => {
     q('button.door')!.click();
     fixture.detectChanges();
-    expect(q('button.door')!.getAttribute('aria-expanded')).toBe('true');
+    expect(q('button.door')!.getAttribute('aria-pressed')).toBe('true');
     expect(q('.room')!.hasAttribute('hidden')).toBe(false);
-    expect(q('.door-pull')!.textContent).toBe('Roll the door down');
+    expect(q('.door-pull')!.textContent).toBe('Done loading');
     expect(ws.open()).toBe(true);
+    expect(q('.shutter')).toBeNull();
     q('button.door')!.click();
     fixture.detectChanges();
-    expect(q('button.door')!.getAttribute('aria-expanded')).toBe('false');
+    expect(q('button.door')!.getAttribute('aria-pressed')).toBe('false');
+    expect(q('.room')!.hasAttribute('hidden')).toBe(false);
+    expect(ws.open()).toBe(false);
   });
 
   it('keeps the pick order and the first three on the belt', () => {

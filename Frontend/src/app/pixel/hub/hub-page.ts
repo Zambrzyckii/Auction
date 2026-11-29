@@ -17,5 +17,6 @@ export class HubPage {
   readonly fx = input<StreetFx | null>(null);
   readonly email = input.required<string>();
   readonly picked = output<BuildingId>();
+  readonly boardPicked = output<void>();
   readonly loggedOut = output<void>();
 }

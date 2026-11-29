@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Observable, retry, tap, throwError, timer } from 'rxjs';
 import { actionState } from '../../core/actions/action-state';
 import { toApiError } from '../../core/api/api-error';
@@ -27,6 +28,7 @@ const PROVISIONING_WINDOW_MS = 30_000;
     PlayerCard,
     ProfileAvatar,
     ProfileXp,
+    RouterLink,
     SocialLinksSection,
   ],
   templateUrl: './own-profile.html',

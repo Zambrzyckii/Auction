@@ -29,6 +29,8 @@ export type StreetFx = ({ kind: 'event' } & StreetEventFx) | ({ kind: 'levelup' 
 })
 export class StreetScene {
   readonly picked = output<BuildingId>();
+  readonly boardPicked = output<void>();
+  readonly boardTip = input<string | null>(null);
   readonly reserve = input(0);
   readonly hud = input<HudState | null>(null);
   readonly fx = input<StreetFx | null>(null);
@@ -72,6 +74,7 @@ export class StreetScene {
   private async start(): Promise<void> {
     const wrap = this.wrap().nativeElement;
     const canvas = this.canvas().nativeElement;
+    const boardTip = untracked(this.boardTip);
     const opts: SceneOptions = {
       interactive: true,
       cssWidth: () => (this.measuredWidth = wrap.clientWidth),
@@ -80,6 +83,10 @@ export class StreetScene {
         window.innerHeight - this.reserve() - (wrap.getBoundingClientRect().top + window.scrollY),
       onHover: (building, event) => this.showTip(building, event),
       onPick: (building) => this.picked.emit(building.id),
+      ...(boardTip !== null && {
+        onBoardPick: () => this.boardPicked.emit(),
+        onBoardHover: (event: PointerEvent) => this.placeTip(boardTip, '', event),
+      }),
     };
     const handle = await bootStreet(canvas, opts, browserDeps(), () => this.alive);
     if (!handle) return;
@@ -118,8 +125,13 @@ export class StreetScene {
       tip.hidden = true;
       return;
     }
-    this.tipName().nativeElement.textContent = building.name;
-    this.tipRoute().nativeElement.textContent = 'Opens ' + building.route;
+    this.placeTip(building.name, 'Opens ' + building.route, event);
+  }
+
+  private placeTip(name: string, route: string, event: PointerEvent): void {
+    const tip = this.tip().nativeElement;
+    this.tipName().nativeElement.textContent = name;
+    this.tipRoute().nativeElement.textContent = route;
     tip.hidden = false;
     const wrap = this.wrap().nativeElement;
     const rect = wrap.getBoundingClientRect();

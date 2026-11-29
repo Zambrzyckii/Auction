@@ -16,7 +16,7 @@ export const PAPER = '#f4ecdc';
 export const GOLD = '#ffd75e';
 export const GREEN = '#9be86a';
 export const REDL = '#ff8a6a';
-const MAX_SCALE = 4;
+const MAX_SCALE = 6;
 const PLATE_CLEAR_MS = 2800;
 
 export interface RoomOpts {
@@ -71,6 +71,13 @@ interface Spark {
 const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 export const fmt = (n: number): string => numberFormat.format(n);
 export const clamp = (v: number, a: number, z: number) => Math.max(a, Math.min(z, v));
+
+export function coverScale(cssWidth: number): number {
+  const over = Math.ceil(cssWidth / ART_W);
+  const trimmed = over * ART_W - cssWidth;
+  const scale = trimmed * 3 > over * ART_W ? over - 1 : over;
+  return clamp(scale, 1, MAX_SCALE);
+}
 export const easeOut = (k: number) => 1 - Math.pow(1 - k, 3);
 
 export function faceOf(p: Face, t: number, period: number, reduced: boolean): HTMLCanvasElement {
@@ -155,12 +162,8 @@ export abstract class Room implements Painter {
     return this.isPaused;
   }
 
-  resize(cssWidth = ART_W * this.scale, maxHeight = Infinity): void {
-    const scale = clamp(
-      Math.min(Math.floor(cssWidth / ART_W), Math.floor(maxHeight / ART_H)),
-      1,
-      MAX_SCALE,
-    );
+  resize(cssWidth = ART_W * this.scale): void {
+    const scale = coverScale(cssWidth);
     const cssW = ART_W * scale + 'px',
       cssH = ART_H * scale + 'px';
     if (scale === this.scale && this.cv.style.width === cssW && this.cv.style.height === cssH) {

@@ -12,5 +12,7 @@ export class NavStrip {
   readonly where = input.required<string>();
   readonly cash = input.required<number | null>();
   readonly level = input.required<number | null>();
+  readonly back = input('/hub');
+  readonly signedIn = input(true);
   readonly loggedOut = output<void>();
 }

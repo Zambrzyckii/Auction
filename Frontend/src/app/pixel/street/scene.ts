@@ -4,7 +4,7 @@
 import type { FontKey } from './pix';
 import { R, INK, Sprite, mix, measure, text } from './pix';
 import type { Building, BuildingId } from './city';
-import { compose, CORE, CORE_X } from './city';
+import { boardHit, boardRect, compose, CORE, CORE_X } from './city';
 import type { PersonSpec, CarKind } from './actors';
 import * as A from './actors';
 import { deviceScale, streetFit, widthScale } from './street-fit';
@@ -21,6 +21,8 @@ interface SceneOptions {
   scaleWidth?: () => number;
   onHover?: (building: Building | null, event?: PointerEvent) => void;
   onPick?: (building: Building) => void;
+  onBoardPick?: () => void;
+  onBoardHover?: (event: PointerEvent) => void;
   mode?: Mode;
   scale?: number;
   fit?: boolean;
@@ -158,6 +160,7 @@ interface World {
   overlays: Record<string, Record<string, HTMLCanvasElement>>;
   loans: HTMLCanvasElement[];
   outline: Record<string, HTMLCanvasElement>;
+  boardOutline: HTMLCanvasElement;
   bubbles: Map<string, HTMLCanvasElement>;
   labels: Map<string, HTMLCanvasElement>;
 }
@@ -169,7 +172,7 @@ let shared: World | null = null;
 function cv(sp: Sprite) {
   return sp.canvas();
 }
-function outlineOf(b: Building, col: string) {
+function outlineOf(b: { s: Sprite }, col: string) {
   const s = new Sprite(b.s.w + 2, b.s.h + 2);
   b.s.each((x, y, c) => {
     if (!c) return;
@@ -182,6 +185,13 @@ function outlineOf(b: Building, col: string) {
       if (!b.s.get(x + dx, y + dy)) s.set(x + 1 + dx, y + 1 + dy, col);
   });
   return cv(s);
+}
+
+function boardOutlineOf(city: World['city'], col: string) {
+  const r = boardRect(city.billboard),
+    mask = new Sprite(r.w, r.h);
+  mask.rect(0, 0, r.w, r.h, col);
+  return outlineOf({ s: mask }, col);
 }
 
 const PEOPLE: Record<string, PersonSpec> = {
@@ -313,6 +323,7 @@ function build() {
     ),
     loans: city.buildings.find((b) => b.id === 'bank')!.fx.loans.map(cv),
     outline: Object.fromEntries(city.buildings.map((b) => [b.id, outlineOf(b, '#f6dc6a')])),
+    boardOutline: boardOutlineOf(city, '#f6dc6a'),
     bubbles: new Map(),
     labels: new Map(),
   };
@@ -384,6 +395,7 @@ class Scene {
   pawnOpenAt: number;
   loanAt: number[];
   hover: Building | null;
+  boardHover: boolean;
   t: number;
   last: number;
   running: boolean;
@@ -440,6 +452,7 @@ class Scene {
     this.pawnOpenAt = -1;
     this.loanAt = [-1, -1, -1];
     this.hover = null;
+    this.boardHover = false;
     this.t = 0;
     this.last = 0;
     this.running = false;
@@ -930,16 +943,21 @@ class Scene {
           ay < this.city.GROUND &&
           b.s.get(Math.floor(ax - b.x + 1), Math.floor(ay - b.y + 1)),
       );
+    const overBoard = (e: MouseEvent) =>
+      !!this.opts.onBoardPick && boardHit(this.city.billboard, ...toArt(e));
     this.cv.addEventListener(
       'pointermove',
       (e) => {
-        const b = pick(...toArt(e)) || null;
-        if (b !== this.hover) {
+        const board = overBoard(e);
+        const b = board ? null : pick(...toArt(e)) || null;
+        if (b !== this.hover || board !== this.boardHover) {
           this.hover = b;
-          this.cv.style.cursor = b ? 'pointer' : 'default';
+          this.boardHover = board;
           this.draw();
         }
-        this.opts.onHover && this.opts.onHover(b, e);
+        this.cv.style.cursor = b || board ? 'pointer' : 'default';
+        if (board) this.opts.onBoardHover && this.opts.onBoardHover(e);
+        else this.opts.onHover && this.opts.onHover(b, e);
       },
       { signal },
     );
@@ -947,6 +965,7 @@ class Scene {
       'pointerleave',
       () => {
         this.hover = null;
+        this.boardHover = false;
         this.draw();
         this.opts.onHover && this.opts.onHover(null);
       },
@@ -955,6 +974,10 @@ class Scene {
     this.cv.addEventListener(
       'click',
       (e) => {
+        if (overBoard(e)) {
+          this.opts.onBoardPick && this.opts.onBoardPick();
+          return;
+        }
         const b = pick(...toArt(e));
         if (b && this.opts.onPick) this.opts.onPick(b);
       },
@@ -1378,6 +1401,10 @@ class Scene {
       }
     }
     if (this.hover) this.blit(w.outline[this.hover.id], this.hover.x - 2, this.hover.y - 2);
+    if (this.boardHover) {
+      const r = boardRect(c.billboard);
+      this.blit(w.boardOutline, r.x - 1, r.y - 1);
+    }
     this.drawHud();
     this.drawFlashes();
     this.drawBills();

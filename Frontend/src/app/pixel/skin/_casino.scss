@@ -15,8 +15,11 @@
     overflow-y: hidden;
     background: var(--m-field-lo);
     border: var(--u) solid var(--m-ink);
-    scrollbar-width: thin;
-    scrollbar-color: var(--m-line) var(--m-ink);
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   app-cage-scene canvas.scene,
@@ -99,6 +102,32 @@
       }
 
       > :not(app-roulette-scene) ~ :not(app-roulette-scene) {
+        margin-top: calc(var(--u) * 4);
+      }
+    }
+  }
+
+  main:has(> app-blackjack) {
+    container: blackjack / inline-size;
+  }
+
+  @container blackjack (min-width: 1550px) {
+    main > app-blackjack:has(> app-blackjack-scene) {
+      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
+      column-gap: calc(var(--u) * 8);
+      row-gap: 0;
+      align-items: start;
+
+      > :not(app-blackjack-scene) {
+        grid-column: 1;
+      }
+
+      > app-blackjack-scene {
+        grid-column: 2;
+        grid-row: 1 / span 24;
+      }
+
+      > :not(app-blackjack-scene) ~ :not(app-blackjack-scene) {
         margin-top: calc(var(--u) * 4);
       }
     }

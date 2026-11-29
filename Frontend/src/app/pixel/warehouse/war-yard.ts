@@ -1,6 +1,6 @@
 // The warehouse war forecourt: one canvas at art resolution, scaled by whole numbers.
 // The host feeds it the phase (set), bids (raise) and the settlement (settle).
-import { INK, R, Sprite, box, text } from '../street/pix';
+import { INK, R, Sprite, box, measure, text } from '../street/pix';
 import { iconFor } from '../items/item-icon';
 import { rarityOf } from '../items/rarity';
 
@@ -135,18 +135,28 @@ export function easelLines(min?: number, max?: number): readonly string[] {
   return ['EST', String(min), `-${max}`];
 }
 
+const SIGN_PAD = 2;
+const SIGN_MIN_W = 34;
+const SIGN_PITCH = 10;
+const SIGN_LEGS = 4;
+
+export function signWidth(lineWidths: readonly number[]): number {
+  return Math.max(SIGN_MIN_W, Math.max(...lineWidths) + SIGN_PAD * 2 + 4);
+}
+
 function signSprite(lines: readonly string[]): Sprite {
-  const w = 30;
-  const h = 34;
+  const w = signWidth(lines.map((line) => measure(line, 'micro')));
+  const faceH = lines.length * SIGN_PITCH + 4;
+  const h = faceH + SIGN_LEGS + 2;
   const p = new Sprite(w, h);
-  for (let j = 2; j < h - 4; j++) {
-    const off = j < (h - 4) / 2 ? 1 : 0;
-    p.hline(2 + off, j, w - 6, j === 2 ? R.paper[3] : R.paper[2]);
+  for (let j = 2; j < 2 + faceH; j++) {
+    p.hline(2, j, w - 4, j === 2 ? R.paper[3] : R.paper[2]);
   }
-  p.vline(4, h - 6, 6, R.wood[1]);
-  p.vline(w - 7, h - 8, 8, R.wood[0]);
+  p.vline(5, h - 6, 6, R.wood[1]);
+  p.vline(w - 6, h - 6, 6, R.wood[1]);
   lines.forEach((line, i) => {
-    text(p, line, 5 + (i === 0 ? 4 : 0), 5 + i * 8, i === 0 ? R.red[2] : R.black[1], 'tiny', {
+    const x = 2 + Math.floor((w - 4 - measure(line, 'micro')) / 2);
+    text(p, line, x, 5 + i * SIGN_PITCH, i === 0 ? R.red[2] : R.black[1], 'micro', {
       alignTop: true,
     });
   });
@@ -670,7 +680,7 @@ export class WarYard {
   private drawPeople(): void {
     const g = this.gx;
     const shout = this.now < this.shoutUntil;
-    this.b.drawImage(this.easel, g + 30, 72);
+    this.b.drawImage(this.easel, g + 30, 106 - this.easel.height);
     this.b.drawImage(this.crate, g + 70, 92);
     this.b.drawImage(shout ? this.barkerUp : this.barkerDown, g + 72, 76);
     if (shout && !this.opts.reduced) {

@@ -97,10 +97,10 @@ describe('Inventory', () => {
     expect(el().querySelectorAll('li.card app-item-tile').length).toBe(2);
   });
 
-  it('keeps the craft button in the DOM while the workshop is closed (jsdom has no matchMedia or IntersectionObserver)', () => {
+  it('keeps the craft button in the DOM while picking is off (jsdom has no matchMedia or IntersectionObserver)', () => {
     http.expectOne('/api/inventory').flush([item({})]);
     fixture.detectChanges();
-    expect(el().querySelector('button.door')?.getAttribute('aria-expanded')).toBe('false');
+    expect(el().querySelector('button.door')?.getAttribute('aria-pressed')).toBe('false');
     expect(el().querySelector('button.craft')).not.toBeNull();
   });
 

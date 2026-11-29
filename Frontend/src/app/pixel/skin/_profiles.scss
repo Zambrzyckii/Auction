@@ -21,6 +21,25 @@
     background: var(--m-panel2);
   }
 
+  app-own-profile > a.wallet-link {
+    justify-self: start;
+    padding: calc(var(--u) * 2) calc(var(--u) * 3);
+    border: var(--u) solid var(--m-ink);
+    color: var(--m-ink);
+    background: var(--m-taxi);
+    font: 16px/16px var(--m-pixel);
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-taxi-hi),
+      inset 0 calc(var(--u) * -2) 0 var(--m-taxi-lo);
+
+    &:hover {
+      color: var(--m-ink);
+      background: var(--m-taxi-hi);
+    }
+  }
+
   main:has(> app-own-profile, > app-player-profile),
   app-friends-section,
   app-social-links-section,
@@ -45,7 +64,7 @@
     app-own-profile:has(> app-player-card) {
       grid-template-columns: max-content minmax(0, 1fr);
       grid-template-areas:
-        'h h'
+        'h wallet'
         'card back'
         'card note'
         'card booth'
@@ -57,6 +76,11 @@
 
       > h2 {
         grid-area: h;
+      }
+
+      > a.wallet-link {
+        grid-area: wallet;
+        align-self: center;
       }
 
       > app-player-card {
@@ -122,7 +146,7 @@
     app-own-profile:has(> app-player-card) {
       grid-template-columns: max-content minmax(0, 1fr) minmax(0, 0.8fr);
       grid-template-areas:
-        'h h h'
+        'h wallet wallet'
         'card back back'
         'card note note'
         'card booth booth'

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { pushStub, PushStub } from '../../../testing/push-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { tokenWithClaims } from '../../../testing/token-fixture';
@@ -28,6 +29,7 @@ describe('Wallet', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: PushClient, useValue: push },
       ],
     }).compileComponents();
@@ -97,6 +99,13 @@ describe('Wallet', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector(':scope > h2')?.nextElementSibling?.localName).toBe('app-wallet-desk');
     expect(el.textContent).toContain('Setting up');
+    http.expectOne(WALLET_URL).flush({ availableFunds: 300, lockedFunds: 0, lifetimeTurnover: 0 });
+  });
+
+  it('links back to the profile', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/profile');
+    expect(link?.textContent).toBe('Back to the profile');
     http.expectOne(WALLET_URL).flush({ availableFunds: 300, lockedFunds: 0, lifetimeTurnover: 0 });
   });
 

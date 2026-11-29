@@ -178,7 +178,13 @@
     top: calc(var(--a) * 165);
   }
 
-  app-wallet:has(> app-wallet-desk) > p:not(.error) {
+  app-wallet:has(> app-wallet-desk) > p.back {
+    grid-area: head;
+    align-self: center;
+    justify-self: end;
+  }
+
+  app-wallet:has(> app-wallet-desk) > p:not(.error, .back) {
     grid-area: scene;
     align-self: end;
     justify-self: center;

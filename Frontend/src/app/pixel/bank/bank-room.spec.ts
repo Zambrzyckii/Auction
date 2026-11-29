@@ -132,11 +132,11 @@ describe('BankRoom', () => {
     expect(mod.STAMP_PAID).toEqual(['#3a2a08', '#7a5a14', '#d9a520', '#ffd75e']);
   });
 
-  it('builds, resizes to scale 2 and focuses the loan window', () => {
+  it('builds, resizes to scale 4 and focuses the loan window', () => {
     const r = make();
     expect(requests).toBe(0);
-    r.resize(1906, 458);
-    expect(r.size).toEqual({ scale: 2, width: 960, height: 400 });
+    r.resize(1906);
+    expect(r.size).toEqual({ scale: 4, width: 1920, height: 800 });
     expect(r.focusX).toBe(244);
   });
 
@@ -234,6 +234,43 @@ describe('BankRoom', () => {
     r.setOffers(null);
     expect(r.painted.board).toEqual([]);
     expect(r.painted.neon).toEqual([]);
+  });
+
+  it('fits the facade neon block in the sign with a margin', async () => {
+    const labels = await import('./bank-labels');
+    const { L } = await import('./rooms');
+    const inner = L.sign.h - 4;
+    expect(labels.neonBlockRows(3)).toBeLessThanOrEqual(inner - 2);
+    expect(labels.neonBlockRows(0)).toBe(0);
+  });
+
+  it('clips every pixel of the monitor race to the screen', () => {
+    const fills: number[][] = [];
+    const base = looseContext();
+    const cv = document.createElement('canvas');
+    cv.getContext = (() =>
+      new Proxy(base, {
+        get: (t, prop) =>
+          prop === 'fillRect'
+            ? (...a: number[]) => fills.push(a)
+            : (t as unknown as Record<string | symbol, unknown>)[prop],
+        set: () => true,
+      })) as never;
+    const r = new mod.BankRoom(cv);
+    made.push(r);
+    r.resize(1906);
+    const draw = r as unknown as { drawTv(t: number): void };
+    const S = r.size.scale;
+    for (let t = 0; t < 40; t += 0.25) {
+      fills.length = 0;
+      draw.drawTv(t);
+      for (const [x, y, w, h] of fills) {
+        expect(x).toBeGreaterThanOrEqual(444 * S);
+        expect(y).toBeGreaterThanOrEqual(20 * S);
+        expect(x + w).toBeLessThanOrEqual(472 * S);
+        expect(y + h).toBeLessThanOrEqual(38 * S);
+      }
+    }
   });
 
   it('unlocks the rows when the turnover grows', () => {
@@ -367,7 +404,7 @@ describe('BankRoom', () => {
 
     it('requests no frame in a reduced room', () => {
       const r = make({ reduced: true });
-      r.resize(960, 400);
+      r.resize(960);
       r.place(shown(overdue()));
       r.setOffers(offers);
       r.setWallet({ availableFunds: 1, lifetimeTurnover: 1 });
