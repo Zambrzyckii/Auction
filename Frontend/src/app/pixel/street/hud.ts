@@ -1,5 +1,6 @@
 import type { FontKey } from './pix';
 import { R, Sprite, measure, text } from './pix';
+import { MAX_LEVEL } from '../wallet/level-ladder';
 
 export interface HudState {
   readonly name: string;
@@ -15,6 +16,11 @@ const KICK_Y = 3;
 const CASH_Y = 11;
 
 export const money = (n: number): string => Math.round(n).toLocaleString('en-US');
+
+export function hudTag(state: HudState): string {
+  if (state.level >= MAX_LEVEL) return 'TOP LEVEL';
+  return `LV ${state.level + 1} AT $${money(state.nextAt)}`;
+}
 
 const kickLine = (name: string, level: number): string => `${name} - LV ${level}`;
 
@@ -58,7 +64,7 @@ export function hudPaper(
     paper.rect(0, barY, fill, BAR_H, R.green[2]);
     paper.hline(0, barY, fill, R.green[3]);
   }
-  const tag = `LV ${state.level + 1} AT $${money(state.nextAt)}`;
+  const tag = hudTag(state);
   text(paper, tag, centered(width, tag), barY + 1, R.paper[3], 'tiny', { alignTop: true });
   if (gold) {
     paper.hline(0, 0, width, R.gold[3]);

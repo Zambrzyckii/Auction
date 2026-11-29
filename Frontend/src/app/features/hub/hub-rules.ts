@@ -23,7 +23,10 @@ export function stripWhere(url: string): string | null {
   return BUILDING_LINKS.find((link) => link.id === id)?.name ?? null;
 }
 
+const MAX_LEVEL = 100;
+
 export function playerXp(level: number, turnover: number): { share: number; nextAt: number } {
+  if (level >= MAX_LEVEL) return { share: 1, nextAt: 1000 * MAX_LEVEL * MAX_LEVEL };
   const from = 1000 * level * level;
   const nextAt = 1000 * (level + 1) * (level + 1);
   const share = (turnover - from) / (nextAt - from);

@@ -53,6 +53,12 @@ describe('street hud', () => {
     expect(`${fitted} - LV 12`.length * 5).toBeLessThanOrEqual(120);
   });
 
+  it('tags the next level, and the top level at the cap', () => {
+    expect(hud.hudTag(STATE)).toBe('LV 4 AT $16,000');
+    expect(hud.hudTag({ ...STATE, level: 99, nextAt: 10_000_000 })).toBe('LV 100 AT $10,000,000');
+    expect(hud.hudTag({ ...STATE, level: 100, nextAt: 10_000_000 })).toBe('TOP LEVEL');
+  });
+
   it('builds the paper at the billboard size', () => {
     const paper = hud.hudPaper(STATE, 500, 0.4, 120);
     expect(paper.w).toBe(120);

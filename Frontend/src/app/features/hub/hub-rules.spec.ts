@@ -42,4 +42,18 @@ describe('playerXp', () => {
     expect(playerXp(3, 8000).share).toBe(0);
     expect(playerXp(3, 17000).share).toBe(1);
   });
+
+  it('keeps measuring up to the last level below the cap', () => {
+    expect(playerXp(99, 9_870_000)).toEqual({
+      share: (9_870_000 - 9_801_000) / (10_000_000 - 9_801_000),
+      nextAt: 10_000_000,
+    });
+  });
+
+  it('stays full at the level cap and above it', () => {
+    const capped = { share: 1, nextAt: 10_000_000 };
+    expect(playerXp(100, 10_240_000)).toEqual(capped);
+    expect(playerXp(100, 10_000_000)).toEqual(capped);
+    expect(playerXp(120, 5)).toEqual(capped);
+  });
 });
