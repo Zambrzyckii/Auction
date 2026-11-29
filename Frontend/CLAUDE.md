@@ -72,17 +72,32 @@ rules bind every change it makes.
   holds the page (`hub.ts`), `hub-rules.ts`, the `HudData` read-only adapter (`hud-data.ts`, polls
   the wallet and the profile every 5 s while logged in and refreshes the wallet on the
   `WalletChanged` push) and the strip wrapper (`hub-strip.ts`, mounted once in `app.html`). The
-  billboard HUD is drawn by `pixel/street/hud.ts` behind `Scene.setHud`. The street reacts to
+  billboard HUD is drawn by `pixel/street/hud.ts` behind `Scene.setHud`. Its cash line is
+  `cashLine` (`hud.ts:22`), which prints up to two decimals, the same text as the strip's `number`
+  pipe for every stored amount (the wallet keeps two decimals), and falls back to whole dollars
+  when the line is wider than the paper. Its level tag is `hudTag` (`hud.ts:28`), which reads
+  `TOP LEVEL` at `MAX_LEVEL` (100, from `pixel/wallet/level-ladder.ts`). The street reacts to
   money events through `meter-rules.ts` and the `fx` input. `Hub` listens to the topics in
-  `METER_TOPICS` and diffs each new HUD state and the total funds (available plus locked) against
-  the previous ones with `buildFx`, so a lock move plays nothing. It passes the result down
-  `HubPage` and `StreetScene` to `Scene.play` or `Scene.playLevelUp`. The scaling of the effects
-  (coin and bill counts, spotlight threshold, level-up reward) lives in the constants and formulas
-  of `meter-rules.ts`, while `scene.ts` owns the drawing and its timings. `/` redirects a logged-in
-  player to `/hub` and everyone else to `/welcome` (`redirectTo` function in `app.routes.ts`), and
-  `/hub` sits behind `authGuard`. Login and register land on `/hub` too, through the
-  `sanitizeReturnUrl` fallback in `features/auth/login.ts` and the register navigation (owner
-  decision of 2026-11-22).
+  `METER_TOPICS` (the five rows of `TOPIC_RULES` plus `WalletChanged`) and diffs each new HUD
+  state and the total funds (available plus locked) against the previous ones with `buildFx`, so a
+  lock move plays nothing. `meterTopic` (`meter-rules.ts`) picks the topic that names the
+  building, the newest one of the last six seconds. `WalletChanged` is never picked itself. The
+  two topics every player receives, `AuctionListChanged` and `WarehouseChanged`, count only when
+  the player's own `WalletChanged` came in the same six seconds, and `AuctionChanged` (every bid)
+  is not a meter topic. A transfer sends no push, so it plays a wire at the bank, unless a casino,
+  loan or pawnshop topic (which needs no pairing) falls in the window. CHIPS, LOAN, WAR ENTRY and
+  the PAWNSHOP payment reach the client as `WalletChanged` alone (`PushRoutes.cs:44`, `:47`, `:50`
+  and `:52`), so they play as a wire unless a matching topic falls in the window. `Hub` passes the
+  result down `HubPage` and `StreetScene` to `Scene.play` or `Scene.playLevelUp`. The scaling of the effects (coin and bill counts, spotlight threshold,
+  level-up reward) lives in the constants and formulas of `meter-rules.ts`, while `scene.ts` owns
+  the drawing and its timings. `StreetScene` takes a `label` input for the aria-label of its
+  canvas, which defaults to the welcome text (`STREET_LABEL`, `street-scene.ts:20`), and
+  `hub-page.html` passes its own. `/` redirects a logged-in player to `/hub` and everyone else to
+  `/welcome` (`redirectTo` function in `app.routes.ts`), and `/hub` sits behind `authGuard`. Login
+  and register land on `/hub` too, through the `sanitizeReturnUrl` fallback in
+  `features/auth/login.ts` and the register navigation (owner decision of 2026-11-22). Every
+  logout lands on `/welcome`, the top bar's in `app.ts:33`, `hub.ts:87` and the strip's in
+  `hub-strip.ts:46`.
 - The pixel fonts, the `--m-*` tokens and the default `--u: 3px` live in
   `src/app/pixel/street/_street-theme.scss`, which `styles.scss` loads once. Components use the
   tokens and declare no `@font-face`.
@@ -93,7 +108,11 @@ rules bind every change it makes.
 - The welcome street fits the window height. `pixel/street/street-fit.ts` keeps the width scale and
   cuts up to `MAX_SKY_ROWS` (14) sky rows above the billboard, and drops to a smaller scale only
   where the 640-column street still covers the window. The street frame measures the pitch with
-  `appHeightProbe` and passes it to `<app-street-scene>` as `reserve`.
+  `appHeightProbe` and passes it to `<app-street-scene>` as `reserve`. `settle` in
+  `street-scene.ts:97` also pins the `.scene` wrapper to the canvas height after every resize. The
+  wrapper scrolls sideways (`overflow-x: auto`, `street-scene.scss:3`), so with a classic
+  scrollbar its bar of about 10 px lies over the bottom of the road instead of adding to the page
+  height, and the road loses those 10 px. Overlay scrollbars see no change.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule
@@ -102,11 +121,21 @@ rules bind every change it makes.
 - Firefox keeps a text field at least as tall as the normal line height of its font and ignores a
   smaller `line-height`, so the door sheet inputs set `height: calc(27px + var(--u) * 6)`. Without
   it every field grows by about 5 px in Firefox and /register scrolls at 1906x917.
+- Firefox draws a native calendar icon inside `input[type='date']` that no pseudo-element reaches,
+  and it stays under `appearance` and `-moz-appearance` too, so the door sheet cannot restyle it
+  the way it restyles `::-webkit-calendar-picker-indicator`. Inside
+  `@supports (-moz-appearance: none)` it covers the icon instead with
+  `label:has(> input[type='date'])::after`, a 24 px box that paints `calendar.png` on the field
+  colour (plain, focused and error), with `pointer-events: none` so the click still reaches the
+  native button. Its offsets follow `--u`. The rule needs the wrapping `label` that
+  `register.html` has.
 - The inner pages, everything but `/welcome`, `/login`, `/register` and `/hub`, get their look from
   the global skin in `src/app/pixel/skin/` (`_skin.scss` uses one partial per concern), which
   `styles.scss` loads as its last line through `meta.load-css`. Every skin rule sits under
-  `body:not(:has(app-welcome, app-door-page, app-hub))` through the `tools.inside` mixin, except the
-  `color-scheme` rule, which sits on `:root` because the viewport scrollbar reads the root element.
+  `body:not(:has(app-welcome, app-door-page, app-hub))` through the `tools.inside` mixin, except two
+  rules that sit on `:root` because the viewport scrollbar reads the root element. They are the
+  `color-scheme` rule (`_base.scss:3-5`, for the scrollbar colours) and the wallet's
+  `scrollbar-gutter: stable` (`_wallet.scss:254-256`, for its gutter).
   The wrapper adds two type selectors, so the skin beats the old base rules at `styles.scss:5-75`
   by specificity, not by order. A later rule overrides the skin only when it reaches that
   specificity, for example `body main button` against the skin's `button`. The skin hooks only onto
@@ -173,15 +202,44 @@ rules bind every change it makes.
     also clears at once when the scene leaves the screen or the tab hides. Neither class is ever
     set under reduced motion, while the scene is off screen or the tab is hidden, or when no scene
     booted. A spin that is already there on load plays nothing. The blackjack page restores only
-    the active in-progress hand on load (`blackjack.ts:113`, `casino.activeBlackjackHand`), so a
+    the active in-progress hand on load (`blackjack.ts:139`, `casino.activeBlackjackHand`), so a
     settled hand never replays. That hand plays nothing when the casino poll answers before the
     room boots. When the poll is slower than fonts plus the chunk, `DealStage` sees the hand as a
     fresh deal, deals it from the shoe and hides the text for about 1.75 s. Inside
     `prefers-reduced-motion: no-preference`, `_casino.scss` hides the page's result text with
     `visibility: hidden` while a class is set.
-    That is `p.chip-balance`, `section.last-spin`, `table.history`, `p.spin-problem` and
-    `p.buy-first` on the roulette page, and `p.chip-balance`, `p.dealer`, `p.player`, `p.outcome`,
-    `p.auto-stood`, `table.history` and `button.new-hand` on the blackjack page.
+    That is `p.chip-balance`, `section.last-spin` and `table.history` on the roulette page, and
+    `p.chip-balance`, `p.dealer`, `p.player`, `p.outcome`, `p.auto-stood` and `table.history` on
+    the blackjack page (`_casino.scss:43-52`). The three selectors that hid text the page itself
+    changes, `p.spin-problem`, `p.buy-first` and `button.new-hand`, are gone, because the page
+    now holds those values (next bullet).
+  - Both scenes have a `settled` output (`roulette-scene.ts:36`, `blackjack-scene.ts:34`) that
+    emits the spin or the hand (`TableHand | null` for blackjack) once the room has played it.
+    `SpinStage` and `DealStage` own the contract. Every new value they see ends in exactly one
+    report, at once when nothing is staged (no room yet, a hidden scene, reduced motion, and for
+    blackjack a hand with no step or no moving step) and at the end of the staged run otherwise,
+    which is the room's settle or idle, a hidden scene or the watchdog. A newer value replaces the pending one, and nothing is reported after
+    `stop`. The pages hold the result until that report. `Roulette` and `Blackjack` keep a
+    `held` snapshot, set by `hold()` in the success callback of every POST answer (spin, deal,
+    hit, stand and double, `roulette.ts:125`, `blackjack.ts:169`) and cleared by `release()`. While
+    it is set, `shownBalance` (and `shownHand` on blackjack) return the snapshot, so `Chip balance`,
+    the bet or deal form and the hand with its Hit, Stand and Double stay as they were, and the
+    `holding` computed disables Spin, Hit, Stand, Double and Deal. The scenes still get the live
+    `balance()`, `hand()` and `lastSpin()`, because the rooms keep their own rail and board.
+    `onSettled` releases only for the value the page holds (`spin === lastSpin()`, or
+    `hand === hand()` with no `lostHandId`), and a timer releases after `RESULT_HOLD_MS` (10000, in
+    `casino-rules.ts:3`), so a scene that never reports cannot lock the page. A blackjack hand that
+    vanishes from the casino poll (the auto-stand) takes the same hold in the casino effect
+    (`blackjack.ts:142`) and stays held through the null settle until its history entry has been
+    fed and settled. A refused POST makes no hold, and the restored in-progress hand does not hold.
+    In jsdom no room boots, so the scene reports at once and the page releases in the same change
+    detection.
+  - `_casino.scss` seats the roulette forms beside the table on a wide window. The `main` that
+    holds `app-roulette` is the container `roulette` (`_casino.scss:81-83`), and from a `main` 1550 px
+    wide (`@container roulette (min-width: 1550px)`, `:85`) the page grid has two columns, the forms
+    on the left and the scene on the right across 24 rows, with the scene column at least
+    `960px + var(--u) * 2` so `Room.resize` keeps scale 2 at 1906 px. Below that the page stays one
+    column. The rule has no media query, as the global stylesheet may hold none.
   - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
     right after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format`
     inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
@@ -230,7 +288,7 @@ rules bind every change it makes.
     second on `data-open` (`_wallet.scss:151-154`). The error paragraph hides the desk
     (`_wallet.scss:69-71`) and the `Setting up your wallet…` paragraph sits low over the scene
     (`_wallet.scss:181-193`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
-    the entrance selector at `_alive.scss:35`, so the rows still drop in under `no-preference`, and
+    the entrance selector at `_alive.scss:31`, so the rows still drop in under `no-preference`, and
     the hover lift of `_alive.scss:19` is switched off at `_wallet.scss:106-113`.
   - `own-profile.html` has `<app-player-card>` at the top of the loaded profile with the inputs
     `username`, `level`, `memberSince`, `userId` and `avatarUrl` and `[sealed]="profile.isPrivate"`
@@ -312,9 +370,10 @@ rules bind every change it makes.
   `cage-watch.ts` turns two polls of the casino account into one move or none, `roulette-watch.ts`
   turns bets into felt zones and stacks, and `blackjack-watch.ts` turns the shown hand and the new
   hand into steps. `SpinStage` (`roulette-stage.ts`) and `DealStage` (`blackjack-stage.ts`) hold
-  the rules for `rolling` and `dealing` and import nothing from Angular. The components
-  `app-cage-scene`, `app-roulette-scene` and `app-blackjack-scene` take their data as inputs and
-  carry no stylesheet, because `_casino.scss` dresses them. Their canvas is `aria-hidden`.
+  the rules for `rolling` and `dealing` and for the `settled` report, through an optional second
+  constructor callback, and import nothing from Angular. The components
+  `app-cage-scene`, `app-roulette-scene` and `app-blackjack-scene` take their data as inputs, the
+  last two also emit `settled`, and carry no stylesheet, because `_casino.scss` dresses them. Their canvas is `aria-hidden`.
   `Room.resize` picks the largest whole scale, at most 4 and at least 1, that fits both the frame
   width and half the window height (`HEIGHT_SHARE` in `room-host.ts`). A frame narrower than
   the 480 px canvas scrolls inside itself and `RoomHost` centres the scene's `focusX`. The rooms
@@ -393,9 +452,16 @@ rules bind every change it makes.
   `backdropDeps()` (`backdrop.ts:41-46`), so `backdrop.ts` reaches them only through `import type`.
   The host holds two `.bd-pane` cells with one canvas each, `data-side` left and right, and
   `_auction.scss` puts them in the page's side gutters behind the 240u column, with
-  `pointer-events: none` and `z-index: -1` on `app-auction-backdrop` (`_auction.scss:18-27`) and
+  `pointer-events: none` and `z-index: -1` on `app-auction-backdrop` (`_auction.scss:18-29`) and
   `isolation: isolate` on the page host (`_auction.scss:13-16`). The column is set at
-  `_auction.scss:5` and the pane cells at `:29-35`.
+  `_auction.scss:5` and the pane cells at `:31-38`. The host is a flex row that spans the page, and
+  each pane is `position: sticky; top: 0` with `height: min(100%, 100vh)`, so a pane is at most one
+  window tall and both follow the scroll beside the viewport on a long page, like the war scene. A
+  short page looks as it did. Because `main:has(table)` gives `main` `overflow-x: auto`, which would
+  make `main` the scroll container and disable the stickiness, `_auction.scss:60-62` sets
+  `overflow-x: clip` on the `main` that holds a pane canvas that is not `hidden`, the war page's
+  solution. A window too narrow for any pane to draw keeps `overflow-x: auto`, so the bids table can
+  still scroll there.
   - `moodOf` returns one of six moods. A missing auction, a Pending auction, your own Active auction
     and an Active auction where you hold no bid are `idle`. On an Active auction you are `lead`
     when you hold the winning bid and `outbid` when you only hold an older bid. A Closed auction is
@@ -413,7 +479,7 @@ rules bind every change it makes.
     computed calls it, so a username that resolves later reaches the board.
   - The engine draws at 30 fps (`fps` in `scenes/board.ts:111`, the throttle at
     `backdrop-engine.ts:246`). A pane is `floor(clientWidth / u)` by `floor(clientHeight / u)` art
-    pixels, with `u` read from `--u` (3 when it is missing), and a pane smaller than `MIN_W` 28 by
+    pixels (so at most one window tall, 305 art pixels at 917 px and `u` 3), with `u` read from `--u` (3 when it is missing), and a pane smaller than `MIN_W` 28 by
     `MIN_H` 60 hides its canvas (`backdrop-engine.ts:12-13` and `:130-137`). The loop runs only when
     motion is allowed, the host is on screen, the tab is visible and at least one pane is drawn
     (`wanted()`, `backdrop-engine.ts:233`). Under reduced motion nothing loops and each repaint
@@ -429,17 +495,17 @@ rules bind every change it makes.
     `price-bump.ts:4`) and sets `data-lead` to `me` or `other`. Unless motion is reduced
     (`price-bump.ts:86`) it also sets `data-bump` to `a` or `b`, alternating, for `POP_MS` (750),
     and adds eight sparks. The two values select the identical keyframes `auction-pop-a` and
-    `auction-pop-b` on `td.current-price` (`_auction.scss:418-424` and `:448-482`), so a second
+    `auction-pop-b` on `td.current-price` (`_auction.scss:423-429` and `:453-487`), so a second
     bump changes the animation name and restarts it. `data-lead` lives for the full 2000 ms of the
     tag and not only for the pop, because the tag colour reads `--bump-accent` from the host
-    (`_auction.scss:279-284`). `app-extension-tag` sits after the countdown and shows `+N s`
+    (`_auction.scss:282-289`). `app-extension-tag` sits after the countdown and shows `+N s`
     (`extensionText`, `extension-tag.ts:4`) for the same `TAG_MS` when `endsOn` grows. Both tags and
     the stamps keep their text in `data-text` and draw it with `::before` and
-    `content: attr(data-text)` (`_auction.scss:323-325`, `_hall.scss:127-129`), so no cell gets a
+    `content: attr(data-text)` (`_auction.scss:328-330`, `_hall.scss:127-129`), so no cell gets a
     text node and the old cell text stays the same.
   - `app-countdown` gets `data-left` from `leftBand` (`countdown.ts:4`), `red` under 10 s, `amber`
     under 60 s and no attribute otherwise. The bands colour it on the detail page
-    (`_auction.scss:290-301`) and in the list and the running table of my auctions
+    (`_auction.scss:295-306`) and in the list and the running table of my auctions
     (`_hall.scss:213-224`), and `red` also pulses every second.
   - `app-end-stamp` sits in `span.lot-row` on the detail page and in the finished table of my
     auctions. `endStampOf` (`end-stamp.ts:10`) gives SOLD for a Closed auction with a winner, NO
@@ -449,12 +515,12 @@ rules bind every change it makes.
     that loads on an ended auction shows the stamp already placed. The stamp box is 64 px by default,
     and the `row` tiles of my auctions use it with a 10 px stamp font (`_hall.scss:100-110` and
     `:143-148`). Next to a `lot` tile the box is 96 px (`_hall.scss:112`), and on the detail page it
-    is 192 px (`_auction.scss:502`). The piece of the 192 px selector that matters is
+    is 192 px (`_auction.scss:507`). The piece of the 192 px selector that matters is
     `app-item-tile.lot ~`. A plain `app-auction-detail td.lot app-end-stamp` has specificity (0,1,3)
     and loses to the 96 px rule `td.lot app-item-tile.lot ~ app-end-stamp` (0,2,3), while the 192 px
     selector reaches (0,2,4). Do not simplify it back.
-  - `_auction.scss` also holds the lot card and bid bar skin (`_auction.scss:81-275`), the YOU chip
-    on `span.you` (`_auction.scss:377`) and the grey `p.error.hint` (`_auction.scss:388-395`). The
+  - `_auction.scss` also holds the lot card and bid bar skin (`_auction.scss:86-280`), the YOU chip
+    on `span.you` (`_auction.scss:382`) and the grey `p.error.hint` (`_auction.scss:393-400`). The
     hint follows `!bidAmount()`, so an emptied field, where `valueAsNumber` is NaN, shows the grey
     hint like the initial 0. `_hall.scss` holds the status chips on `span.status[data-status]`, the
     end stamp, the list countdown bands and the Legendary edge on
@@ -530,8 +596,9 @@ rules bind every change it makes.
     "Avatar" is the accessible photo.
   - `app-profile-xp` reads `HudData.wallet` (`profile-xp.ts:18`), the signal the nav strip reads
     too, and renders nothing while it is null. Otherwise `playerXp(level, lifetimeTurnover)`
-    (`hub-rules.ts:26`) gives `share` and `nextAt`, and `app-xp-bar` gets `share`, `turnover` and
-    `nextAt` (`profile-xp.ts:21-24`). The bar fills `round(share * XP_SEGMENTS)` segments, with
+    (`hub-rules.ts:28`) gives `share` and `nextAt`, and `app-xp-bar` gets `share`, `turnover` and
+    `nextAt` (`profile-xp.ts:21-24`). From level 100 (`MAX_LEVEL`, `hub-rules.ts:26`, a copy of the
+    backend cap) `playerXp` returns a share of 1 and a `nextAt` of 10,000,000. The bar fills `round(share * XP_SEGMENTS)` segments, with
     `XP_SEGMENTS` 23 (`xp-bar.ts:3`), and prints `turnover / nextAt` through `xpLabel`. It follows
     the 5 s poll of `HudData`. `own-profile.spec.ts` provides a stub `HudData` with a null wallet
     signal (`own-profile.spec.ts:46` and `:54`), the one change to an old spec's setup, so the spec
@@ -653,11 +720,12 @@ rules bind every change it makes.
   `src/styles.scss:18` still caps `main` at 56rem outside the skin, so deleting the declaration
   narrows every inner page to 896 px.
   `_wallet.scss` lays the three wallet rows over the wallet desk as plates with a figure under each
-  and sets the container, the scale and the layout of the desk, see `pixel/wallet/` above. No rule
-  or template refers to `public/pixel/wallet/` any more, and its `cash.png`, `lock.png` and
-  `receipt.png` stay on disk unused. `_alive.scss` holds the neon titles, the entrance of shelf
-  cards, table rows and wallet rows, the hover lift, the stamped notices and the tile hop. The tile
-  shine lives in `pixel/items/item-tile.scss`. The entrance `x-drop` fills `backwards`, never
+  and sets the container, the scale and the layout of the desk, see `pixel/wallet/` above.
+  `_alive.scss` holds the neon titles, the entrance of shelf
+  cards, table rows and wallet rows, the hover lift, the stamped notices and the tile hop. The
+  `x-stamp` of the notices starts transparent at its own size, with no scale in its first frame,
+  because a doubled full-width `p.error` left Chromium a stale sideways overflow after the
+  animation. The tile shine lives in `pixel/items/item-tile.scss`. The entrance `x-drop` fills `backwards`, never
   `both`, because a held end frame with `opacity: 1` would beat the dimming of unfit cards while
   picking, as animation values outrank normal declarations. A shelf card drops once. `appDropOnce`
   marks it `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`,
