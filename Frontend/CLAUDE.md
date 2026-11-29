@@ -114,12 +114,12 @@ rules bind every change it makes.
   change and the three frame pages stay untouched. The exception is the item templates, the war
   page, the three casino pages, the bank and transfers pages, the pawnshop page, the auction detail
   and my auctions pages, the own and player profile pages with their friends and social links
-  sections and the warehouse list, my wars and wallet pages, which gained these hooks for the item tiles,
-  the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the auction
-  extras, the player card with its binder, slips and stickers, the storage yard and the wallet desk, styled by
-  `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_casino.scss`,
-  `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_profiles.scss`, `_player-card.scss`,
-  `_warehouses.scss` and `_wallet.scss`.
+  sections and the warehouse list, my wars and wallet pages, which gained these hooks for the item
+  tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
+  auction extras, the player card with its binder, slips and stickers, the storage yard and the
+  wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_profiles.scss`,
+  `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`, and no hook of its own for the
     auction extras. Its countdowns get `data-left` from `app-countdown` and its Legendary tiles an
     edge, both styled by `_hall.scss`.
@@ -218,8 +218,8 @@ rules bind every change it makes.
     nothing is hidden for them.
   - `wallet.html` has `<app-wallet-desk [wallet]="poller.value()" />` right after the `h2`, outside
     the `@if` (`wallet.html:2`), so the desk is drawn shut while the poll has no value. The host is
-    `aria-hidden` and has `data-layout` (`wide` or `narrow`, set on each paint), `data-cash` (`empty`
-    while `availableFunds` is 0) and `data-open` (an empty value while `lockedFunds` is 0)
+    `aria-hidden` and has `data-layout` (`wide` or `narrow`, set on each paint), `data-cash`
+    (`empty` while `availableFunds` is 0) and `data-open` (an empty value while `lockedFunds` is 0)
     (`wallet-desk.ts:29-34`, `desk-watch.ts:58-64`). Its five canvases have `data-layer`, and the
     `tape`, `box` and `cash` canvases also have `data-m`, `a` or `b` (`wallet-desk.html:3-6`). The
     table and its paragraphs keep their markup. `_wallet.scss` lays the table over the front of the
@@ -229,9 +229,9 @@ rules bind every change it makes.
     (`_wallet.scss:169-179`). The figure of the first row turns grey on `data-cash="empty"` and the
     second on `data-open` (`_wallet.scss:151-154`). The error paragraph hides the desk
     (`_wallet.scss:69-71`) and the `Setting up your wallet…` paragraph sits low over the scene
-    (`_wallet.scss:181-193`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by the
-    entrance selector at `_alive.scss:35`, so the rows still drop in under `no-preference`, and the hover lift of
-    `_alive.scss:19` is switched off at `_wallet.scss:106-113`.
+    (`_wallet.scss:181-193`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
+    the entrance selector at `_alive.scss:35`, so the rows still drop in under `no-preference`, and
+    the hover lift of `_alive.scss:19` is switched off at `_wallet.scss:106-113`.
   - `own-profile.html` has `<app-player-card>` at the top of the loaded profile with the inputs
     `username`, `level`, `memberSince`, `userId` and `avatarUrl` and `[sealed]="profile.isPrivate"`
     (`own-profile.html:3-12`). It projects `<app-profile-avatar>` into the card, so `img.avatar`
@@ -594,12 +594,12 @@ rules bind every change it makes.
   `wallet.html` hooks above.
   - `desk-watch.ts`, `cash-tier.ts`, `level-ladder.ts` and `tape-lines.ts` are pure and import
     nothing from the painter. `desk-watch.ts` holds the types, `deskFit`, `sameWallet`,
-    `changedLayers`, `cashState` and `openState`. The painter is `desk-kit.ts` (the layout, `hash`,
-    `rivet` and `qmix`), `desk-room.ts`, `desk-cash.ts`, `desk-box.ts` and `desk-machine.ts`, and
-    `paintDesk(W, mode, wallet)` in `desk-art.ts:31` returns the layout and five sprites, `room`,
-    `tape`, `machine`, `box` and `cash`. `DeskView` copies them onto the five canvases
-    (`desk-view.ts:57-64`). A null wallet paints the furniture shut (`desk-art.ts:30`). The art is
-    184 px high in the wide layout and 420 in the narrow one (`desk-kit.ts:33`, `:48`).
+    `changedLayers`, `cashState` and `openState`. The painter is `desk-kit.ts` (the layout, `COLS`,
+    `ell`, `hash`, `rivet` and `qmix`), `desk-room.ts`, `desk-cash.ts`, `desk-box.ts` and
+    `desk-machine.ts`, and `paintDesk(W, mode, wallet)` in `desk-art.ts:31` returns the layout and
+    five sprites, `room`, `tape`, `machine`, `box` and `cash`. `DeskView` copies them onto the five
+    canvases (`desk-view.ts:57-64`). A null wallet paints the furniture shut (`desk-art.ts:30`). The
+    art is 184 px high in the wide layout and 420 in the narrow one (`desk-kit.ts:33`, `:48`).
   - `walletDeskDeps()` (`wallet-desk.ts:20-24`) is `roomDeps` with a dynamic import of
     `desk-view.ts`, behind the same guard as the other scenes. `desk-view.ts` is the only importer
     of `desk-art.ts` (`desk-view.ts:2`), and `wallet-desk.ts` imports `desk-view.ts` with
@@ -608,9 +608,10 @@ rules bind every change it makes.
     (`desk-view.ts:49-51`), and it paints only on a change.
   - `pix.ts` gained nine ramps in `R`, `hide`, `bill`, `gunmetal`, `beige`, `keycap`, `panel`,
     `deskwood`, `lcd` and `enamel` (`pix.ts:46-54`). The red of the rubber band stays a local
-    `RUBBER` array (`desk-cash.ts:7`), because its darkest tone `#3a0e14` is the pawnshop clerk's
-    outline colour (`pawnshop/crew.ts:72`) and a ramp in `R` would let `rampOf` claim it
-    (`pix.spec.ts:124-130`).
+    `RUBBER` array (`desk-cash.ts:7`). Its darkest tone `#3a0e14` is also `over[0]` of the pawnshop
+    clerk's look (`pawnshop/crew.ts:72`), and the outline next to it is ink today, because `rampOf`
+    has no entry for that colour (`pix.ts:217-219`). A `rubber` ramp in `R` would make `rampOf`
+    claim it and turn the clerk's ink outline red, so `pix.spec.ts:128-130` pins it unclaimed.
   - The scale and the layout come from container queries, not from the window. `_wallet.scss` makes
     `main:has(> app-wallet)` the container `wallet` (`_wallet.scss:4-6`) and sets `--wpx`, the size
     of one art pixel, and `--w-layout` on `app-wallet`. `--wpx` is 2 (`:9`), 1 below 330 px
@@ -654,18 +655,18 @@ rules bind every change it makes.
   `_wallet.scss` lays the three wallet rows over the wallet desk as plates with a figure under each
   and sets the container, the scale and the layout of the desk, see `pixel/wallet/` above. No rule
   or template refers to `public/pixel/wallet/` any more, and its `cash.png`, `lock.png` and
-  `receipt.png` stay on disk unused. `_alive.scss` holds the neon titles, the entrance of shelf cards, table
-  rows and wallet rows, the hover lift, the stamped notices and the tile hop. The tile shine lives
-  in `pixel/items/item-tile.scss`. The entrance `x-drop` fills `backwards`, never `both`, because a
-  held end frame with `opacity: 1` would beat the dimming of unfit cards while picking, as
-  animation values outrank normal declarations. A shelf card drops once. `appDropOnce` marks it
-  `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`, because a sort
-  press moves the `@for` nodes and a moved node restarts its CSS animation. Every animation and
-  transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`, `_warehouses.scss`,
-  `_wallet.scss`, `_auction.scss`, `_hall.scss`, `_player-card.scss` and `item-tile.scss` sits inside
-  `prefers-reduced-motion: no-preference`, so the hover lift itself stays and only its transition
-  goes. The button and games link transition in `_controls.scss` sits outside it, and a
-  `prefers-reduced-motion: reduce` block there switches it off.
+  `receipt.png` stay on disk unused. `_alive.scss` holds the neon titles, the entrance of shelf
+  cards, table rows and wallet rows, the hover lift, the stamped notices and the tile hop. The tile
+  shine lives in `pixel/items/item-tile.scss`. The entrance `x-drop` fills `backwards`, never
+  `both`, because a held end frame with `opacity: 1` would beat the dimming of unfit cards while
+  picking, as animation values outrank normal declarations. A shelf card drops once. `appDropOnce`
+  marks it `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`,
+  because a sort press moves the `@for` nodes and a moved node restarts its CSS animation. Every
+  animation and transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`,
+  `_warehouses.scss`, `_wallet.scss`, `_auction.scss`, `_hall.scss`, `_player-card.scss` and
+  `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so the hover lift itself
+  stays and only its transition goes. The button and games link transition in `_controls.scss` sits
+  outside it, and a `prefers-reduced-motion: reduce` block there switches it off.
 - The budgets in `angular.json` stay as they are unless the owner decides otherwise.
 
 ## Session
