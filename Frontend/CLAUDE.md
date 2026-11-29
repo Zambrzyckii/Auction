@@ -100,7 +100,8 @@ rules bind every change it makes.
   inert on `/welcome` and a link only where `StreetScene` gets a `boardTip` input, which turns on
   the scene options `onBoardPick` and `onBoardHover` (`scene.ts`, `bindPointer`). `boardHit`
   (`city.ts`) tests the board before the buildings, so the check cashing roof under it never gets
-  the click. `hub-page.html` passes `boardTip="Your profile"` and re-emits `boardPicked`, `Hub`
+  the click. While the pointer is over the board the scene draws the same gold outline the
+  buildings get (`boardHover` flag, `boardOutline` sprite sized from `boardRect`). `hub-page.html` passes `boardTip="Your profile"` and re-emits `boardPicked`, `Hub`
   navigates to `/profile` in `openProfile`, and the hidden `nav.sr` has a `Profile` link. `/`
   redirects a logged-in player to `/hub` and everyone else to `/welcome` (`redirectTo` function in
   `app.routes.ts`), and `/hub` sits behind `authGuard`. Login and register land on `/hub` too,

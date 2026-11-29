@@ -637,10 +637,12 @@ const BILL = {
 function billboardWidth() {
   return Math.max(measure(BILL.kick), measure(BILL.big, 'jersey'), measure(BILL.tag)) + 16;
 }
+export function boardRect(bill: Billboard) {
+  return { x: bill.x + 1, y: bill.y + BILL.Y, w: bill.w, h: BILL.PH };
+}
 export function boardHit(bill: Billboard, ax: number, ay: number): boolean {
-  const left = bill.x + 1,
-    top = bill.y + BILL.Y;
-  return ax >= left && ax < left + bill.w && ay >= top && ay < top + BILL.PH;
+  const r = boardRect(bill);
+  return ax >= r.x && ax < r.x + r.w && ay >= r.y && ay < r.y + r.h;
 }
 function billboard(legs: { x: number; len: number }[]): Billboard {
   srand(5);
