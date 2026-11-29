@@ -43,6 +43,20 @@ describe('NavStrip', () => {
     expect(root().querySelector('.lv')).toBeNull();
   });
 
+  it('points the back button where it is told', () => {
+    fixture.componentRef.setInput('back', '/welcome');
+    fixture.detectChanges();
+
+    expect(root().querySelector('.back')?.getAttribute('href')).toBe('/welcome');
+  });
+
+  it('hides the log out button when not signed in', () => {
+    fixture.componentRef.setInput('signedIn', false);
+    fixture.detectChanges();
+
+    expect(root().querySelector('.out')).toBeNull();
+  });
+
   it('emits loggedOut', () => {
     const emitted = vi.fn();
     fixture.componentInstance.loggedOut.subscribe(emitted);

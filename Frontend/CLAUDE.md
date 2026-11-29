@@ -62,8 +62,9 @@ rules bind every change it makes.
 - `/welcome`, `/login`, `/register` and `/hub` show no top bar. The street's buildings are the
   navigation and the door pages lead back to the street. `styles.scss` hides the bar with
   `body:has(app-welcome, app-door-page, app-hub) .topbar`, so renaming those selectors or that class
-  brings the bar back. A signed-in player on a page that belongs to a building gets the nav strip
-  instead, and `body:has(app-hub-strip .strip) .topbar { display: none; }` swaps the bar for it.
+  brings the bar back. Any visitor on a page that belongs to a building gets the nav strip
+  instead (logged out its back button leads to `/welcome`, and cash, level and Log out are
+  hidden), and `body:has(app-hub-strip .strip) .topbar { display: none; }` swaps the bar for it.
   Four `:has` selectors in three groups decide what a full-frame pixel page shows. `styles.scss`
   holds the bar hide list and the strip swap rule. The skin exclusions sit in `pixel/skin/_base.scss`
   and in the `inside` mixin of `pixel/skin/_tools.scss`. A new full-frame page joins the hide list
@@ -100,7 +101,7 @@ rules bind every change it makes.
   `app.routes.ts`), and `/hub` sits behind `authGuard`. Login and register land on `/hub` too,
   through the `sanitizeReturnUrl` fallback in `features/auth/login.ts` and the register navigation
   (owner decision of 2026-11-22). Every logout lands on `/welcome`, the top bar's in `app.ts:33`,
-  `hub.ts:87` and the strip's in `hub-strip.ts:46`.
+  `hub.ts:87` and the strip's in `hub-strip.ts:52`.
 - The pixel fonts, the `--m-*` tokens and the default `--u: 3px` live in
   `src/app/pixel/street/_street-theme.scss`, which `styles.scss` loads once. Components use the
   tokens and declare no `@font-face`.

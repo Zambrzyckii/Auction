@@ -28,6 +28,7 @@ describe('HubStrip', () => {
         provideRouter([
           { path: 'auctions', children: [] },
           { path: 'hub', children: [] },
+          { path: 'login', children: [] },
         ]),
         { provide: HudData, useValue: hudStub },
         { provide: Session, useValue: session },
@@ -49,8 +50,18 @@ describe('HubStrip', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders nothing while logged out', async () => {
+  it('shows a bare strip back to the welcome street while logged out', async () => {
     await setup(false, '/auctions');
+
+    expect(strip()?.querySelector('.where')?.textContent).toBe('Auction hall');
+    expect(strip()?.querySelector('.back')?.getAttribute('href')).toBe('/welcome');
+    expect(strip()?.querySelector('.out')).toBeNull();
+    expect(strip()?.querySelector('.cash')).toBeNull();
+    expect(strip()?.querySelector('.lv')).toBeNull();
+  });
+
+  it('keeps the strip off the login page while logged out', async () => {
+    await setup(false, '/login');
 
     expect(strip()).toBeNull();
   });
@@ -61,6 +72,8 @@ describe('HubStrip', () => {
     expect(strip()?.querySelector('.where')?.textContent).toBe('Auction hall');
     expect(strip()?.querySelector('.cash')?.textContent).toBe('$2,840');
     expect(strip()?.querySelector('.lv')?.textContent).toBe('LV 3');
+    expect(strip()?.querySelector('.back')?.getAttribute('href')).toBe('/hub');
+    expect(strip()?.querySelector('.out')).not.toBeNull();
   });
 
   it('renders nothing on the hub', async () => {
