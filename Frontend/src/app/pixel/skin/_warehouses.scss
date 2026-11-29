@@ -49,7 +49,6 @@
       gap: 0;
       padding: calc(var(--u) * 10) 0 calc(var(--u) * 8);
       font: 16px/20px var(--m-pixel);
-      // the roof over the row of units and the yard asphalt under it
       background:
         linear-gradient(var(--m-ink), var(--m-ink)) 0 calc(var(--u) * 9) / 100% var(--u) no-repeat,
         linear-gradient(var(--y-concrete-lo), var(--y-concrete-lo)) 0 calc(var(--u) * 7) / 100%
@@ -110,7 +109,6 @@
       z-index: 1;
       min-width: 0;
     }
-    // the lintel with the unit plate
     table.wars tr:has(> td)::before {
       content: 'UNIT ' attr(data-unit);
       grid-area: plate;
@@ -125,7 +123,6 @@
       border: var(--u) solid var(--m-ink);
       box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-paper3);
     }
-    // the roll-up door, painted under rows 2 to 5
     table.wars tr:has(> td)::after {
       content: '';
       grid-row: 2 / 6;
@@ -155,7 +152,6 @@
         );
     }
     table.wars tr[data-status='Bidding']::after {
-      // the door already rides up a hand: a lit gap at the bottom, as on the war page
       background:
         linear-gradient(
           0deg,
@@ -181,7 +177,6 @@
           var(--m-slat-edge) 21px 24px
         );
     }
-    // Tier: a big stencil painted across the slats
     table.wars td:nth-child(1) {
       grid-area: tier;
       align-self: center;
@@ -211,7 +206,6 @@
     table.wars tr[data-tier='Large'] {
       --y-paint: var(--m-red-hi);
     }
-    // Status: a lamp on the lintel, a rotating amber beacon while bidding
     table.wars td:nth-child(2) {
       grid-area: lamp;
       justify-self: end;
@@ -269,7 +263,6 @@
       pointer-events: none;
       opacity: 0;
     }
-    // Estimate: a cardboard sign taped to the door, a seller's guess
     table.wars td:nth-child(3) {
       grid-area: est;
       justify-self: end;
@@ -304,7 +297,6 @@
       color: var(--m-red);
       rotate: 14deg;
     }
-    // Entry fee: a paper price tag
     table.wars td:nth-child(4) {
       grid-area: fee;
       justify-self: start;
@@ -331,7 +323,6 @@
       font: 14px/16px var(--m-pixel);
       color: var(--m-red);
     }
-    // Current price: chalk on a framed slate
     table.wars td:nth-child(5) {
       grid-area: price;
       justify-self: center;
@@ -360,7 +351,6 @@
       color: #b9c2b8;
       text-shadow: none;
     }
-    // Items: a crate with the count stencilled on it
     table.wars td:nth-child(6) {
       grid-area: crate;
       justify-self: end;
@@ -385,7 +375,6 @@
       content: 'ITEMS';
       font: 14px/16px var(--m-pixel);
     }
-    // Timing: an LED strip across the door
     table.wars td:nth-child(8) {
       grid-area: led;
       justify-self: stretch;
@@ -412,7 +401,6 @@
       color: #4a2f22;
       text-shadow: none;
     }
-    // Players: padlocks on a hasp, one closed lock per player
     table.wars td:nth-child(7) {
       grid-area: locks;
       justify-self: start;
@@ -478,7 +466,6 @@
         var(--on), var(--on), var(--on), var(--on), var(--on),
         linear-gradient(var(--m-ink), var(--m-ink)), linear-gradient(#8a8794, #5e5b68);
     }
-    // Detail: the way in, a big pull handle under the door
     table.wars td:nth-child(9) {
       grid-area: in;
       justify-self: stretch;
@@ -636,7 +623,6 @@
       gap: calc(var(--u) * 6) calc(var(--u) * 5);
       padding: calc(var(--u) * 16) calc(var(--u) * 6) calc(var(--u) * 8);
       font: 16px/20px var(--m-pixel);
-      // the clip
       background:
         linear-gradient(var(--m-ink), var(--m-ink)) 50% calc(var(--u) * 4) / calc(var(--u) * 14)
           calc(var(--u) * 3) no-repeat,
@@ -723,7 +709,6 @@
     table.history td:nth-child(7)::before {
       content: 'PLAYERS';
     }
-    // the reason, handwritten in ballpoint
     table.history td:nth-child(8) {
       display: block;
       margin-top: calc(var(--u) * 2);
@@ -744,7 +729,6 @@
       color: var(--m-ink);
       text-decoration-color: var(--m-ink);
     }
-    // the stamp over the stub, in the style of the war page verdict
     table.history td.outcome::after {
       position: absolute;
       right: calc(var(--u) * 3);
