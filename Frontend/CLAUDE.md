@@ -365,7 +365,16 @@ rules bind every change it makes.
   pure helpers `warPhase`, `warLeader` and `warMove`, which turn two polls into the phase, the
   leader and the move (raise or settle) the scene plays. The `app-war-scene` component takes
   `status`, `players`, `isLeader`, `currentPrice` and `manifest` as inputs, and carries no
-  stylesheet, because `_war.scss` dresses it. At 1200 px and up the scene is sticky and
+  stylesheet, because `_war.scss` dresses it. The estimate sign on the easel (`signSprite`,
+  `war-yard.ts`) is straight and sized by `signWidth` from the widest line in the `micro` font, with
+  a minimum of 34 art px. The widest line the server can send is `-2499980`, from 10 Legendary
+  items at most 99,999 each (`Item.cs:109` in Inventory, `ItemCountMax` of Large in
+  `appsettings.json`) and the 2.5 estimate multiplier. It gives a 40 px sign, the room between the
+  easel at x 30 and the crate at x 70. `_war.scss` frames `.yard` with its ink border and two
+  rings of box shadow outside it, so `WarScene.fit` still measures `clientWidth` inside the border.
+  Between 310 and 363 px of yard width the scene runs at scale 2 when the height allows
+  (`war-yard.ts:325`) with a camera of fewer than 182 art px, and the left of the sign is cut there
+  (checked at a 360 px window). At 1200 px and up the scene is sticky and
   `_war.scss` sets `overflow-x: clip` on `main`, so a wide table is clipped there instead of
   scrolling, because any scrolling ancestor of a sticky element disables the stickiness.
   `unit-number.ts` holds the pure `UnitNumberPipe` (`unitNumber`, a plain name like `monogramTone`,

@@ -184,4 +184,25 @@ describe('WarYard', () => {
     expect(easelLines(150, 220)).toEqual(['EST', '150', '-220']);
     expect(easelLines()).toEqual(['EST', '4200', '-9800']);
   });
+
+  describe('signWidth', () => {
+    const SPAN = 40;
+
+    it('keeps a minimum width for a short estimate', async () => {
+      const { signWidth } = await import('./war-yard');
+      expect(signWidth([14, 16, 20])).toBe(34);
+    });
+
+    it('pads the widest line evenly on both sides', async () => {
+      const { signWidth } = await import('./war-yard');
+      expect(signWidth([14, 28, 28])).toBe(28 + 2 * 2 + 4);
+      expect(signWidth([14, 30, 28]) - signWidth([14, 28, 28])).toBe(2);
+    });
+
+    it('fits the largest estimate a Large war can send before the barker', async () => {
+      const { signWidth } = await import('./war-yard');
+      const widestLine = '-2499980'.length * 4;
+      expect(signWidth([14, widestLine - 4, widestLine])).toBeLessThanOrEqual(SPAN);
+    });
+  });
 });

@@ -13,7 +13,9 @@
     overflow: hidden;
     background: var(--m-ink);
     border: var(--u) solid var(--m-ink);
-    box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-panel2);
+    box-shadow:
+      0 0 0 var(--u) var(--m-panel2),
+      0 0 0 calc(var(--u) * 2) var(--m-ink);
   }
 
   app-war-scene canvas.scene {
