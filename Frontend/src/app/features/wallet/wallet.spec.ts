@@ -92,4 +92,39 @@ describe('Wallet', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('280');
   });
+
+  it('shows the desk right after the heading before the wallet arrives', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector(':scope > h2')?.nextElementSibling?.localName).toBe('app-wallet-desk');
+    expect(el.textContent).toContain('Setting up');
+    http.expectOne(WALLET_URL).flush({ availableFunds: 300, lockedFunds: 0, lifetimeTurnover: 0 });
+  });
+
+  it('renders a single text-free desk with the open box once the wallet arrives', () => {
+    http.expectOne(WALLET_URL).flush({ availableFunds: 300, lockedFunds: 0, lifetimeTurnover: 0 });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const desks = el.querySelectorAll('app-wallet-desk');
+    expect(desks.length).toBe(1);
+    expect(el.querySelector(':scope > h2')?.nextElementSibling).toBe(desks[0]);
+    expect(desks[0].hasAttribute('data-open')).toBe(true);
+    expect(desks[0].hasAttribute('data-cash')).toBe(false);
+    expect(desks[0].textContent).toBe('');
+    expect(el.textContent).toContain('300');
+    expect(el.textContent).toContain('Locked funds');
+  });
+
+  it('keeps the desk after the heading when the wallet gives up', () => {
+    http.expectOne(WALLET_URL).flush(null, { status: 404, statusText: 'Not Found' });
+    const el = fixture.nativeElement as HTMLElement;
+    for (let i = 0; i < 25 && el.querySelector('.error') === null; i++) {
+      vi.advanceTimersByTime(1500);
+      for (const req of http.match(WALLET_URL)) {
+        req.flush(null, { status: 404, statusText: 'Not Found' });
+      }
+      fixture.detectChanges();
+    }
+    expect(el.querySelector('.error')).not.toBeNull();
+    expect(el.querySelector(':scope > h2')?.nextElementSibling?.localName).toBe('app-wallet-desk');
+  });
 });

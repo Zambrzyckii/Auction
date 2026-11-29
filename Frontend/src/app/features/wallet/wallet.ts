@@ -7,6 +7,7 @@ import { Wallet as WalletDto } from '../../core/api/models';
 import { Session } from '../../core/auth/session';
 import { startPolling } from '../../core/polling/poll';
 import { refreshOn } from '../../core/push/refresh-on';
+import { WalletDesk } from '../../pixel/wallet/wallet-desk';
 
 const POLL_MS = 5000;
 const PROVISIONING_RETRY_MS = 1500;
@@ -14,7 +15,7 @@ const PROVISIONING_WINDOW_MS = 30_000;
 
 @Component({
   selector: 'app-wallet',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, WalletDesk],
   templateUrl: './wallet.html',
 })
 export class Wallet {
