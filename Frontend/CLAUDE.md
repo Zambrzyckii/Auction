@@ -356,7 +356,8 @@ rules bind every change it makes.
   inputs. The room is always shown and the press scene boots after the first render. The workshop
   button `button.door` only toggles picking, `open()` is that flag, and it carries `aria-pressed`
   with the pull text `Load the press` or `Done loading`. While picking, `app-workshop` sticks to the
-  top and the shelf gets `.picking`. A spent card stays hidden until a poll drops it, and the
+  top and the shelf gets `.picking`. The door keeps one size in both modes (big sign and hint
+  always), and `.door-pull` has a `min-width` of the longer label so the wrapped layout never differs. A spent card stays hidden until a poll drops it, and the
   crafted card stays hidden until the press reveals it. The reveal comes at once when no scene ran
   or the scene is off screen, when the press loop pauses off screen, and in any case 4000 ms after
   the craft succeeds. A pick after the craft clears the result, so the crafted card shows at once. The card's pick banner
