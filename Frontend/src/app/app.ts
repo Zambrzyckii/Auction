@@ -30,6 +30,6 @@ export class App {
 
   protected logout(): void {
     this.session.logout();
-    this.router.navigateByUrl('/auctions');
+    this.router.navigateByUrl('/welcome');
   }
 }
