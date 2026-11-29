@@ -82,6 +82,10 @@ export class Hub {
     void this.router.navigateByUrl(BUILDING_PATHS[id]);
   }
 
+  openProfile(): void {
+    void this.router.navigateByUrl('/profile');
+  }
+
   logout(): void {
     this.session.logout();
     void this.router.navigateByUrl('/welcome');

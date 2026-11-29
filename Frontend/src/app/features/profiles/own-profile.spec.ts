@@ -88,6 +88,16 @@ describe('OwnProfile', () => {
     expect(card?.querySelector('.pc-lv > b')?.getAttribute('data-text')).toBe('2');
   });
 
+  it('links to the wallet after the XP bar', () => {
+    http.expectOne(ME_URL).flush(ownProfile({}));
+    fixture.detectChanges();
+    const link = el().querySelector('app-profile-xp')?.nextElementSibling;
+    expect(link?.tagName).toBe('A');
+    expect(link?.classList.contains('wallet-link')).toBe(true);
+    expect(link?.getAttribute('href')).toBe('/wallet');
+    expect(link?.textContent).toBe('Wallet');
+  });
+
   it('seals the player card while the profile is private', () => {
     http.expectOne(ME_URL).flush(ownProfile({ isPrivate: true }));
     fixture.detectChanges();
@@ -227,13 +237,14 @@ describe('OwnProfile', () => {
     return Array.from(el().children).map((child) => child.tagName.toLowerCase());
   }
 
-  it('lays the page out as heading, card, back and the three sections', () => {
+  it('lays the page out as heading, card, wallet link, back and the three sections', () => {
     http.expectOne(ME_URL).flush(ownProfile({}));
     fixture.detectChanges();
     expect(childTags()).toEqual([
       'h2',
       'app-player-card',
       'app-profile-xp',
+      'a',
       'table',
       'app-avatar-section',
       'app-friends-section',
@@ -253,6 +264,7 @@ describe('OwnProfile', () => {
       'h2',
       'app-player-card',
       'app-profile-xp',
+      'a',
       'table',
       'p',
       'app-avatar-section',

@@ -4,7 +4,7 @@
 import type { FontKey } from './pix';
 import { R, INK, Sprite, mix, measure, text } from './pix';
 import type { Building, BuildingId } from './city';
-import { compose, CORE, CORE_X } from './city';
+import { boardHit, compose, CORE, CORE_X } from './city';
 import type { PersonSpec, CarKind } from './actors';
 import * as A from './actors';
 import { deviceScale, streetFit, widthScale } from './street-fit';
@@ -21,6 +21,8 @@ interface SceneOptions {
   scaleWidth?: () => number;
   onHover?: (building: Building | null, event?: PointerEvent) => void;
   onPick?: (building: Building) => void;
+  onBoardPick?: () => void;
+  onBoardHover?: (event: PointerEvent) => void;
   mode?: Mode;
   scale?: number;
   fit?: boolean;
@@ -930,16 +932,20 @@ class Scene {
           ay < this.city.GROUND &&
           b.s.get(Math.floor(ax - b.x + 1), Math.floor(ay - b.y + 1)),
       );
+    const overBoard = (e: MouseEvent) =>
+      !!this.opts.onBoardPick && boardHit(this.city.billboard, ...toArt(e));
     this.cv.addEventListener(
       'pointermove',
       (e) => {
-        const b = pick(...toArt(e)) || null;
+        const board = overBoard(e);
+        const b = board ? null : pick(...toArt(e)) || null;
         if (b !== this.hover) {
           this.hover = b;
-          this.cv.style.cursor = b ? 'pointer' : 'default';
           this.draw();
         }
-        this.opts.onHover && this.opts.onHover(b, e);
+        this.cv.style.cursor = b || board ? 'pointer' : 'default';
+        if (board) this.opts.onBoardHover && this.opts.onBoardHover(e);
+        else this.opts.onHover && this.opts.onHover(b, e);
       },
       { signal },
     );
@@ -955,6 +961,10 @@ class Scene {
     this.cv.addEventListener(
       'click',
       (e) => {
+        if (overBoard(e)) {
+          this.opts.onBoardPick && this.opts.onBoardPick();
+          return;
+        }
         const b = pick(...toArt(e));
         if (b && this.opts.onPick) this.opts.onPick(b);
       },

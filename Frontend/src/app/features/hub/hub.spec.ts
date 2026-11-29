@@ -241,6 +241,15 @@ describe('Hub', () => {
     expect(navigate).toHaveBeenCalledWith('/auctions');
   });
 
+  it('opens the profile when the billboard is picked', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const scene = fixture.debugElement.query((d) => d.componentInstance instanceof StreetScene);
+
+    (scene.componentInstance as StreetScene).boardPicked.emit();
+
+    expect(navigate).toHaveBeenCalledWith('/profile');
+  });
+
   it('logs out to welcome', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 

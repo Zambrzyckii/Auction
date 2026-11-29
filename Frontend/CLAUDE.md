@@ -96,8 +96,13 @@ rules bind every change it makes.
   effects (coin and bill counts, spotlight threshold, level-up reward) lives in the constants and
   formulas of `meter-rules.ts`, while `scene.ts` owns the drawing and its timings. `StreetScene`
   takes a `label` input for the aria-label of its canvas, which defaults to the welcome text
-  (`STREET_LABEL`, `street-scene.ts:20`), and `hub-page.html` passes its own. `/` redirects a
-  logged-in player to `/hub` and everyone else to `/welcome` (`redirectTo` function in
+  (`STREET_LABEL`, `street-scene.ts:20`), and `hub-page.html` passes its own. The billboard is
+  inert on `/welcome` and a link only where `StreetScene` gets a `boardTip` input, which turns on
+  the scene options `onBoardPick` and `onBoardHover` (`scene.ts`, `bindPointer`). `boardHit`
+  (`city.ts`) tests the board before the buildings, so the check cashing roof under it never gets
+  the click. `hub-page.html` passes `boardTip="Your profile"` and re-emits `boardPicked`, `Hub`
+  navigates to `/profile` in `openProfile`, and the hidden `nav.sr` has a `Profile` link. `/`
+  redirects a logged-in player to `/hub` and everyone else to `/welcome` (`redirectTo` function in
   `app.routes.ts`), and `/hub` sits behind `authGuard`. Login and register land on `/hub` too,
   through the `sanitizeReturnUrl` fallback in `features/auth/login.ts` and the register navigation
   (owner decision of 2026-11-22). Every logout lands on `/welcome`, the top bar's in `app.ts:33`,
@@ -301,7 +306,9 @@ rules bind every change it makes.
     `username`, `level`, `memberSince`, `userId` and `avatarUrl` and `[sealed]="profile.isPrivate"`
     (`own-profile.html:3-12`). It projects `<app-profile-avatar>` into the card, so `img.avatar`
     stays inside it, and `<app-profile-xp [level]="profile.level" />` follows the card
-    (`own-profile.html:13`). The table, the notice and the three sections keep their markup.
+    (`own-profile.html:13`). `a.wallet-link` to `/wallet` follows the XP bar, `_profiles.scss`
+    styles it as the strip's taxi button and seats it beside the heading from 760 px. The table,
+    the notice and the three sections keep their markup.
   - `player-profile.html` has the same card block with `[sealed]="profile.level === null"` and no XP
     bar (`player-profile.html:4-13`). Its friend `li` has `data-mono` (the first letter of the
     username), `data-tone` from `friend.userId | monogramTone` and `data-long` when the username is

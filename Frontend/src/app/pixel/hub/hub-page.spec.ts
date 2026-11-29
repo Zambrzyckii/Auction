@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { StreetScene } from '../street/street-scene';
 import { HubPage } from './hub-page';
 
 describe('HubPage', () => {
@@ -30,6 +31,19 @@ describe('HubPage', () => {
     const label = root().querySelector('canvas[role="img"]')?.getAttribute('aria-label');
     expect(label).toMatch(/^A street at dusk\. A billboard shows your name/);
     expect(label).not.toContain('$300');
+  });
+
+  it('lets the billboard open the profile and offers a Profile link', () => {
+    const scene = fixture.debugElement.query((d) => d.componentInstance instanceof StreetScene);
+    const emitted = vi.fn();
+    fixture.componentInstance.boardPicked.subscribe(emitted);
+
+    (scene.componentInstance as StreetScene).boardPicked.emit();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
+    expect((scene.componentInstance as StreetScene).boardTip()).toBe('Your profile');
+    const link = root().querySelector('nav.sr a[href="/profile"]');
+    expect(link?.textContent).toBe('Profile');
   });
 
   it('reads the hud values to screen readers once they are known', () => {
