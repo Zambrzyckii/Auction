@@ -12,10 +12,10 @@ Backend jest kompletny dla głównego przepływu: dziewięć modułów (Identity
 
 ```bash
 ./Infrastructure/secrets/gen-secrets.sh   # raz: generuje lokalne pliki sekretów
-docker compose up -d        # gateway nginx na http://localhost:8080 przed API, PostgreSQL za PgBouncerem, Redis, RabbitMQ, OpenBao, SeaweedFS i telemetria, migracje aplikowane na starcie
+docker compose up -d        # gateway nginx na http://localhost:8080 serwujący klienta Angulara przed API, PostgreSQL za PgBouncerem, Redis, RabbitMQ, OpenBao, SeaweedFS i telemetria, migracje aplikowane na starcie
 ```
 
-Potem `POST /api/users/register`, `POST /api/users/login` i reszta wywołań ze zwróconym tokenem; endpointy są wymienione w [docs/pl/backend/README.md](docs/pl/backend/README.md). Ręczna ścieżka pod IDE (lokalny PostgreSQL, user secrets, migracje per moduł, `dotnet run`) jest opisana w [docs/pl/backend/README.md#uruchomienie](docs/pl/backend/README.md#uruchomienie).
+Potem otwórz http://localhost:8080 i graj, albo steruj API ręcznie przez `POST /api/users/register`, `POST /api/users/login` i zwrócony token. Endpointy są wymienione w [docs/pl/backend/README.md](docs/pl/backend/README.md). Ręczna ścieżka pod IDE (lokalny PostgreSQL, user secrets, migracje per moduł, `dotnet run`) jest opisana w [docs/pl/backend/README.md#uruchomienie](docs/pl/backend/README.md#uruchomienie).
 
 <details>
 <summary>Testy</summary>

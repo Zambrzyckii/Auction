@@ -12,7 +12,7 @@ flowchart LR
     end
 
     Pg[("Testcontainers postgres:16-alpine<br/>one container per test fixture")]:::db
-    Ghcr["ghcr.io/zambrzyckii/auction<br/>tags latest and the commit sha"]:::shared
+    Ghcr["ghcr.io/zambrzyckii/auction + auction-gateway<br/>tags latest and the commit sha"]:::shared
 
     Push --> Build --> Unit
     Build --> Integ --> Pg

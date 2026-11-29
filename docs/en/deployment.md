@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../pl/deployment.md](../pl/deployment.md)
 
-Every push to `main` that passes CI is deployed to the production host without a manual step. CI builds one image per commit, the host pulls exactly that image and starts the stack with a production override that keeps every port on the loopback interface. The stack does not face the internet yet, because the gateway has no TLS ([infrastructure.md](infrastructure.md#what-is-missing)).
+Every push to `main` that passes CI is deployed to the production host without a manual step. CI builds two images per commit, the api and the gateway with the Angular bundle, the host pulls exactly those images and starts the stack with a production override that keeps every port on the loopback interface. The stack does not face the internet yet, because the gateway has no TLS ([infrastructure.md](infrastructure.md#what-is-missing)).
 
 ## Status
 
@@ -11,10 +11,10 @@ Continuous deployment landed on 2026-11-21. The production host runs the stack a
 ## Pipeline
 
 1. Every job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on the push to `main`.
-2. `image` pushes `ghcr.io/zambrzyckii/auction` tagged `latest` and with the commit sha.
+2. `image` pushes `ghcr.io/zambrzyckii/auction` and `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, each tagged `latest` and with the commit sha.
 3. `deploy` waits for every test job and for `image`, then runs in the GitHub environment `production`, which accepts deployments from `main` only. One deployment runs at a time (concurrency group `deploy-production`) and the job gives up after 15 minutes.
 4. The job loads the deploy key into `ssh-agent`, so the key never lands on the runner's disk, writes the host keys from a secret into `known_hosts` and sends `auctions <sha>` over SSH.
-5. The host checks out the commit, pulls the image with the same sha and starts the stack. If anything fails, it starts the previous commit again.
+5. The host checks out the commit, pulls the images with the same sha and starts the stack. If anything fails, it starts the previous commit again.
 
 ## The deploy command
 
@@ -45,6 +45,7 @@ When the rollback fails as well, the script stops at that command and exits with
 [`compose.production.yaml`](../../compose.production.yaml) adapts [`compose.yaml`](../../compose.yaml) to the host and is validated in the `compose-config` job with `IMAGE_TAG=ci`.
 
 - `api` runs the GHCR image tagged `IMAGE_TAG` instead of building `Backend/`, and exports no telemetry (`Observability__Enabled` is `false`).
+- `gateway` likewise runs its GHCR image tagged `IMAGE_TAG` instead of building `Frontend/`, so the host needs no Node toolchain.
 - `postgres` publishes no port and `gateway` publishes `127.0.0.1:8080` only. Docker writes its own firewall rules, so a port published on all interfaces would be public even with the host firewall closed.
 - `otel-collector`, `prometheus`, `tempo` and `grafana` move behind the `observability` profile and start only with `--profile observability`.
 - `pgbackup` probes its health every 15 s instead of the image's 5 minutes, so `up --wait` does not stall on its first probe.
@@ -71,7 +72,7 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 
 - There is no TLS and no public entry point. The gateway is reached through an SSH tunnel such as `ssh -L 8080:127.0.0.1:8080 <host>`.
 - After a host reboot the dev-mode vault comes back empty and the api restarts in a loop until `vault-init` runs again (issue #24, [STATE.md](STATE.md#known-gaps)).
-- The rollback starts the previous commit with the image tagged by its sha, so it relies on every deployed commit coming from `main`, where CI pushes that image.
+- The rollback starts the previous commit with the images tagged by its sha, so it relies on every deployed commit coming from `main`, where CI pushes those images.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
 
 ## Related documents

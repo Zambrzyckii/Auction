@@ -18,6 +18,9 @@ npx ng test --watch=false   # Vitest unit tests (jsdom), single run
 
 API calls need the backend stack: `./Infrastructure/secrets/gen-secrets.sh` once, then
 `docker compose up -d --build` from the repository root (gateway on `http://localhost:8080`).
+The `gateway` service builds `Frontend/Dockerfile`, nginx with the production bundle and an
+`index.html` fallback, so `http://localhost:8080` serves the whole game and CI ships the same
+image to production (`docs/en/deployment.md`).
 
 ## Stack
 

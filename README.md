@@ -12,10 +12,10 @@ The backend is complete for the main flow: nine modules (Identity, Wallets, Auct
 
 ```bash
 ./Infrastructure/secrets/gen-secrets.sh   # once: generates the local secret files
-docker compose up -d        # the nginx gateway on http://localhost:8080 in front of the API, PostgreSQL behind PgBouncer, Redis, RabbitMQ, OpenBao, SeaweedFS and telemetry, migrations applied at startup
+docker compose up -d        # the nginx gateway on http://localhost:8080 serving the Angular client in front of the API, PostgreSQL behind PgBouncer, Redis, RabbitMQ, OpenBao, SeaweedFS and telemetry, migrations applied at startup
 ```
 
-Then `POST /api/users/register`, `POST /api/users/login` and call the rest with the returned token; the endpoints are listed in [docs/en/backend/README.md](docs/en/backend/README.md). The manual, IDE-friendly path (local PostgreSQL, user secrets, migrations per module, `dotnet run`) is described in [docs/en/backend/README.md#running](docs/en/backend/README.md#running).
+Then open http://localhost:8080 and play, or drive the API by hand with `POST /api/users/register`, `POST /api/users/login` and the returned token. The endpoints are listed in [docs/en/backend/README.md](docs/en/backend/README.md). The manual, IDE-friendly path (local PostgreSQL, user secrets, migrations per module, `dotnet run`) is described in [docs/en/backend/README.md#running](docs/en/backend/README.md#running).
 
 <details>
 <summary>Tests</summary>
