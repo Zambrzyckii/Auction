@@ -248,11 +248,14 @@ rules bind every change it makes.
     and the restored in-progress hand does not hold. In jsdom no room boots, so the scene reports at
     once and the page releases in the same change detection.
   - `_casino.scss` seats the roulette forms beside the table on a wide window. The `main` that
-    holds `app-roulette` is the container `roulette` (`_casino.scss:81-83`), and from a `main` 1550
-    px wide (`@container roulette (min-width: 1550px)`, `:85`) the page grid has two columns, the
+    holds `app-roulette` is the container `roulette` (`_casino.scss:84-86`), and from a `main` 1550
+    px wide (`@container roulette (min-width: 1550px)`, `:88`) the page grid has two columns, the
     forms on the left and the scene on the right across 24 rows, with the scene column at least
     `960px + var(--u) * 2`, so the frame is 960 px wide and `Room.resize` picks scale 2 with nothing
     trimmed. Below that the page stays one column. The rule has no media query, as the global stylesheet may hold none.
+    Blackjack has the same rule under its own container `blackjack` (`_casino.scss:110-134`), with the
+    same 1550 px threshold and columns, so the chip balance, the table section with Hit, Stand and
+    Double, the deal form and the history sit left and the scene sits right.
   - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
     right after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format`
     inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
