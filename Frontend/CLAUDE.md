@@ -145,7 +145,7 @@ rules bind every change it makes.
   `body:not(:has(app-welcome, app-door-page, app-hub))` through the `tools.inside` mixin, except two
   rules that sit on `:root` because the viewport scrollbar reads the root element. They are the
   `color-scheme` rule (`_base.scss:3-5`, for the scrollbar colours) and the wallet's
-  `scrollbar-gutter: stable` (`_wallet.scss:254-256`, for its gutter).
+  `scrollbar-gutter: stable` (`_wallet.scss:260-262`, for its gutter).
   The wrapper adds two type selectors, so the skin beats the old base rules at `styles.scss:5-75`
   by specificity, not by order. A later rule overrides the skin only when it reaches that
   specificity, for example `body main button` against the skin's `button`. The skin hooks only onto
@@ -291,7 +291,11 @@ rules bind every change it makes.
     the class is set, so the layout holds. Deliveries, sales and withdrawals are not staged, so
     nothing is hidden for them.
   - `wallet.html` has `<app-wallet-desk [wallet]="poller.value()" />` right after the `h2`, outside
-    the `@if` (`wallet.html:2`), so the desk is drawn shut while the poll has no value. The host is
+    the `@if` (`wallet.html:2`), so the desk is drawn shut while the poll has no value. Right under
+    it sits `<p class="back"><a routerLink="/profile">Back to the profile</a></p>` (`wallet.html:3`).
+    The other paragraphs overlay the desk, so `_wallet.scss:181-185` puts this one in the `head` grid
+    area at the right edge of the heading row, and the overlay rule skips it (`:not(.error, .back)`).
+    The host is
     `aria-hidden` and has `data-layout` (`wide` or `narrow`, set on each paint), `data-cash`
     (`empty` while `availableFunds` is 0) and `data-open` (an empty value while `lockedFunds` is 0)
     (`wallet-desk.ts:29-34`, `desk-watch.ts:58-64`). Its five canvases have `data-layer`, and the
@@ -303,7 +307,7 @@ rules bind every change it makes.
     (`_wallet.scss:169-179`). The figure of the first row turns grey on `data-cash="empty"` and the
     second on `data-open` (`_wallet.scss:151-154`). The error paragraph hides the desk
     (`_wallet.scss:69-71`) and the `Setting up your wallet…` paragraph sits low over the scene
-    (`_wallet.scss:181-193`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
+    (`_wallet.scss:187-199`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
     the entrance selector at `_alive.scss:31`, so the rows still drop in under `no-preference`, and
     the hover lift of `_alive.scss:19` is switched off at `_wallet.scss:106-113`.
   - `own-profile.html` has `<app-player-card>` at the top of the loaded profile with the inputs
@@ -725,7 +729,7 @@ rules bind every change it makes.
     `desk-view.ts:36`). Under `MIN_ART_WIDTH` (40, `desk-watch.ts:23`) nothing paints. The stage is
     sized to the art times `--wpx` (`desk-view.ts:65-68`) and the canvases are `pixelated`
     (`_wallet.scss:56-67`). The page reserves the scrollbar gutter on the root
-    (`_wallet.scss:254-256`), so a classic scrollbar cannot shrink `main` and flip the scale.
+    (`_wallet.scss:260-262`), so a classic scrollbar cannot shrink `main` and flip the scale.
   - `DeskView.resize` repaints only when the art width, the layout or `--wpx` changed
     (`desk-view.ts:39`) and `setWallet` only when one of the three numbers differs (`sameWallet`,
     `desk-watch.ts:33-40`, `desk-view.ts:44`), so a poll with the same numbers paints nothing.
@@ -735,8 +739,8 @@ rules bind every change it makes.
     first value and the first value after a null are baselines. A moment flips `cashM`, `boxM` or
     `tapeM` between `a` and `b` (`nextFlip`, `desk-watch.ts:54-56`), which the template writes
     to `data-m`. Inside `prefers-reduced-motion: no-preference` the canvas runs `w-cash-a` or
-    `w-cash-b` for 0.5 s (`_wallet.scss:198`), `w-box-*` for 0.42 s (`:202`) and `w-feed-*` for
-    0.46 s (`:206`), and the two keyframe sets of a moment are the same except for the name, so a
+    `w-cash-b` for 0.5 s (`_wallet.scss:204`), `w-box-*` for 0.42 s (`:208`) and `w-feed-*` for
+    0.46 s (`:212`), and the two keyframe sets of a moment are the same except for the name, so a
     flip restarts the animation (`:211-251`). Cash and box drop in, and the tape slides up from
     9 art pixels below.
   - `cashTier` (`cash-tier.ts:3-10`) maps `availableFunds` to `empty` (0 or less), `crumbs` (under

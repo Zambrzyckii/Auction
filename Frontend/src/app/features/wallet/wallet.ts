@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Observable, retry, throwError, timer } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { Wallet as WalletDto } from '../../core/api/models';
@@ -15,7 +16,7 @@ const PROVISIONING_WINDOW_MS = 30_000;
 
 @Component({
   selector: 'app-wallet',
-  imports: [DecimalPipe, WalletDesk],
+  imports: [DecimalPipe, RouterLink, WalletDesk],
   templateUrl: './wallet.html',
 })
 export class Wallet {
