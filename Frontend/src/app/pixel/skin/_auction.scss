@@ -22,20 +22,22 @@
     bottom: calc(var(--u) * -10);
     left: calc(-1 * max(16px, var(--u) * 6));
     right: calc(-1 * max(16px, var(--u) * 6));
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
     pointer-events: none;
   }
 
   app-auction-backdrop > .bd-pane {
-    position: absolute;
+    position: sticky;
     top: 0;
-    bottom: 0;
+    flex: none;
+    height: min(100%, 100vh);
     width: max(0px, (100% - var(--u) * 240) / 2 - var(--u) * 4);
     overflow: hidden;
   }
 
   app-auction-backdrop > .bd-pane[data-side='left'] {
-    left: 0;
     mask-image: linear-gradient(
       to left,
       transparent 0 calc(var(--u) * 2),
@@ -46,7 +48,6 @@
   }
 
   app-auction-backdrop > .bd-pane[data-side='right'] {
-    right: 0;
     mask-image: linear-gradient(
       to right,
       transparent 0 calc(var(--u) * 2),
@@ -54,6 +55,10 @@
       rgb(0 0 0 / 0.65) calc(var(--u) * 8) calc(var(--u) * 14),
       #000 calc(var(--u) * 14)
     );
+  }
+
+  main:has(app-auction-detail > app-auction-backdrop canvas:not([hidden])) {
+    overflow-x: clip;
   }
 
   app-auction-backdrop canvas {
