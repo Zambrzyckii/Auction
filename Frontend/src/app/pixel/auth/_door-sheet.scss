@@ -133,6 +133,7 @@ app-door-page {
   }
 
   .paper label:has(+ .error:not(.form-error)) input,
+  .paper label:has(+ style + .error:not(.form-error)) input,
   .paper .pw:has(+ .error:not(.form-error)) input,
   .paper .pw:has(+ .hint + .error:not(.form-error)) input {
     border-color: var(--m-ink-red);
@@ -160,7 +161,8 @@ app-door-page {
       background-color: var(--m-mark);
     }
 
-    .paper label:has(+ .error:not(.form-error)):has(> input[type='date'])::after {
+    .paper label:has(+ .error:not(.form-error)):has(> input[type='date'])::after,
+    .paper label:has(+ style + .error:not(.form-error)):has(> input[type='date'])::after {
       background-color: var(--m-error-bg);
     }
   }
