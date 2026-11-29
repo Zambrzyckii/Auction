@@ -38,14 +38,16 @@ public class GatewayProxyTests(GatewayFixture gateway) : IClassFixture<GatewayFi
 
     [Theory]
     [InlineData("/")]
-    [InlineData("/swagger")]
-    public async Task UnroutedPath_ShouldBeRejectedByNginx(string path)
+    [InlineData("/hub")]
+    public async Task UnroutedPath_ShouldFallBackToTheFrontendIndex(string path)
     {
         using var client = gateway.CreateClient();
 
         var response = await client.GetAsync(path);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.True(response.Headers.CacheControl?.NoCache);
     }
 
     [Fact]
