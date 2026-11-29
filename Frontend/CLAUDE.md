@@ -85,19 +85,22 @@ rules bind every change it makes.
   two topics every player receives, `AuctionListChanged` and `WarehouseChanged`, count only when
   the player's own `WalletChanged` came in the same six seconds, and `AuctionChanged` (every bid)
   is not a meter topic. A transfer sends no push, so it plays a wire at the bank, unless a casino,
-  loan or pawnshop topic (which needs no pairing) falls in the window. CHIPS, LOAN, WAR ENTRY and
-  the PAWNSHOP payment reach the client as `WalletChanged` alone (`PushRoutes.cs:44`, `:47`, `:50`
-  and `:52`), so they play as a wire unless a matching topic falls in the window. `Hub` passes the
-  result down `HubPage` and `StreetScene` to `Scene.play` or `Scene.playLevelUp`. The scaling of the effects (coin and bill counts, spotlight threshold,
-  level-up reward) lives in the constants and formulas of `meter-rules.ts`, while `scene.ts` owns
-  the drawing and its timings. `StreetScene` takes a `label` input for the aria-label of its
-  canvas, which defaults to the welcome text (`STREET_LABEL`, `street-scene.ts:20`), and
-  `hub-page.html` passes its own. `/` redirects a logged-in player to `/hub` and everyone else to
-  `/welcome` (`redirectTo` function in `app.routes.ts`), and `/hub` sits behind `authGuard`. Login
-  and register land on `/hub` too, through the `sanitizeReturnUrl` fallback in
-  `features/auth/login.ts` and the register navigation (owner decision of 2026-11-22). Every
-  logout lands on `/welcome`, the top bar's in `app.ts:33`, `hub.ts:87` and the strip's in
-  `hub-strip.ts:46`.
+  loan or pawnshop topic (which needs no pairing) falls in the window. A transfer also plays SOLD or
+  YOU WON when the player's own bid lock sent `WalletChanged` (`PushRoutes.cs:43`) within six
+  seconds and any auction start or end anywhere broadcast `AuctionListChanged` (`PushRoutes.cs:29`
+  and `:34`) in the same window, because that pairs the topic. WAR ENTRY, LOAN, CHIPS and the
+  PAWNSHOP payment reach the client as `WalletChanged` alone (`PushRoutes.cs:44`, `:47`, `:50` and
+  `:52`), so they play as a wire unless a matching topic falls in the window. `Hub` passes the
+  result down `HubPage` and `StreetScene` to `Scene.play` or `Scene.playLevelUp`. The scaling of the
+  effects (coin and bill counts, spotlight threshold, level-up reward) lives in the constants and
+  formulas of `meter-rules.ts`, while `scene.ts` owns the drawing and its timings. `StreetScene`
+  takes a `label` input for the aria-label of its canvas, which defaults to the welcome text
+  (`STREET_LABEL`, `street-scene.ts:20`), and `hub-page.html` passes its own. `/` redirects a
+  logged-in player to `/hub` and everyone else to `/welcome` (`redirectTo` function in
+  `app.routes.ts`), and `/hub` sits behind `authGuard`. Login and register land on `/hub` too,
+  through the `sanitizeReturnUrl` fallback in `features/auth/login.ts` and the register navigation
+  (owner decision of 2026-11-22). Every logout lands on `/welcome`, the top bar's in `app.ts:33`,
+  `hub.ts:87` and the strip's in `hub-strip.ts:46`.
 - The pixel fonts, the `--m-*` tokens and the default `--u: 3px` live in
   `src/app/pixel/street/_street-theme.scss`, which `styles.scss` loads once. Components use the
   tokens and declare no `@font-face`.
@@ -202,7 +205,7 @@ rules bind every change it makes.
     also clears at once when the scene leaves the screen or the tab hides. Neither class is ever
     set under reduced motion, while the scene is off screen or the tab is hidden, or when no scene
     booted. A spin that is already there on load plays nothing. The blackjack page restores only
-    the active in-progress hand on load (`blackjack.ts:139`, `casino.activeBlackjackHand`), so a
+    the active in-progress hand on load (`blackjack.ts:143`, `casino.activeBlackjackHand`), so a
     settled hand never replays. That hand plays nothing when the casino poll answers before the
     room boots. When the poll is slower than fonts plus the chunk, `DealStage` sees the hand as a
     fresh deal, deals it from the shoe and hides the text for about 1.75 s. Inside
@@ -218,26 +221,29 @@ rules bind every change it makes.
     `SpinStage` and `DealStage` own the contract. Every new value they see ends in exactly one
     report, at once when nothing is staged (no room yet, a hidden scene, reduced motion, and for
     blackjack a hand with no step or no moving step) and at the end of the staged run otherwise,
-    which is the room's settle or idle, a hidden scene or the watchdog. A newer value replaces the pending one, and nothing is reported after
-    `stop`. The pages hold the result until that report. `Roulette` and `Blackjack` keep a
-    `held` snapshot, set by `hold()` in the success callback of every POST answer (spin, deal,
-    hit, stand and double, `roulette.ts:125`, `blackjack.ts:169`) and cleared by `release()`. While
-    it is set, `shownBalance` (and `shownHand` on blackjack) return the snapshot, so `Chip balance`,
-    the bet or deal form and the hand with its Hit, Stand and Double stay as they were, and the
-    `holding` computed disables Spin, Hit, Stand, Double and Deal. The scenes still get the live
-    `balance()`, `hand()` and `lastSpin()`, because the rooms keep their own rail and board.
-    `onSettled` releases only for the value the page holds (`spin === lastSpin()`, or
-    `hand === hand()` with no `lostHandId`), and a timer releases after `RESULT_HOLD_MS` (10000, in
-    `casino-rules.ts:3`), so a scene that never reports cannot lock the page. A blackjack hand that
-    vanishes from the casino poll (the auto-stand) takes the same hold in the casino effect
-    (`blackjack.ts:142`) and stays held through the null settle until its history entry has been
-    fed and settled. A refused POST makes no hold, and the restored in-progress hand does not hold.
-    In jsdom no room boots, so the scene reports at once and the page releases in the same change
-    detection.
+    which is the room's settle or idle, a hidden scene or the watchdog. A newer value replaces the
+    pending one, and nothing is reported after `stop`. The pages hold the result until that report.
+    `Roulette` and `Blackjack` keep a `held` snapshot, set by `hold()` when the request is sent
+    (spin, deal, hit, stand and double, `roulette.ts:122`, `blackjack.ts:170`), so a casino poll
+    that lands before the POST answers cannot show the new balance. The success callback restarts
+    the `RESULT_HOLD_MS` timer (`roulette.ts:127`, `blackjack.ts:175`), so the cap counts from the
+    answer, and `release()` clears the snapshot. While it is set, `shownBalance` (and `shownHand` on
+    blackjack) return the snapshot, so `Chip balance`, the bet or deal form and the hand with its
+    Hit, Stand and Double stay as they were, and the `holding` computed disables Spin, Hit, Stand,
+    Double and Deal. The scenes still get the live `balance()`, `hand()` and `lastSpin()`, because
+    the rooms keep their own rail and board. `onSettled` releases only for the value the page holds
+    (`spin === lastSpin()`, or `hand === hand()` with no `lostHandId`), and a timer releases after
+    `RESULT_HOLD_MS` (10000, in `casino-rules.ts:3`), so a scene that never reports cannot lock the
+    page. A blackjack hand that vanishes from the casino poll (the auto-stand) takes the same hold
+    in the casino effect (`blackjack.ts:146`), with the balance that the page showed before that
+    poll (`balanceBeforeRun`), and stays held through the null settle until its history entry has
+    been fed and settled. A refused POST releases the hold (`roulette.ts:134`, `blackjack.ts:185`),
+    and the restored in-progress hand does not hold. In jsdom no room boots, so the scene reports at
+    once and the page releases in the same change detection.
   - `_casino.scss` seats the roulette forms beside the table on a wide window. The `main` that
-    holds `app-roulette` is the container `roulette` (`_casino.scss:81-83`), and from a `main` 1550 px
-    wide (`@container roulette (min-width: 1550px)`, `:85`) the page grid has two columns, the forms
-    on the left and the scene on the right across 24 rows, with the scene column at least
+    holds `app-roulette` is the container `roulette` (`_casino.scss:81-83`), and from a `main` 1550
+    px wide (`@container roulette (min-width: 1550px)`, `:85`) the page grid has two columns, the
+    forms on the left and the scene on the right across 24 rows, with the scene column at least
     `960px + var(--u) * 2` so `Room.resize` keeps scale 2 at 1906 px. Below that the page stays one
     column. The rule has no media query, as the global stylesheet may hold none.
   - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
@@ -373,13 +379,13 @@ rules bind every change it makes.
   the rules for `rolling` and `dealing` and for the `settled` report, through an optional second
   constructor callback, and import nothing from Angular. The components
   `app-cage-scene`, `app-roulette-scene` and `app-blackjack-scene` take their data as inputs, the
-  last two also emit `settled`, and carry no stylesheet, because `_casino.scss` dresses them. Their canvas is `aria-hidden`.
-  `Room.resize` picks the largest whole scale, at most 4 and at least 1, that fits both the frame
-  width and half the window height (`HEIGHT_SHARE` in `room-host.ts`). A frame narrower than
-  the 480 px canvas scrolls inside itself and `RoomHost` centres the scene's `focusX`. The rooms
-  read every number from the server. The roulette room stages `pocket`, `totalStake`,
-  `totalPayout` and each bet's `payout`, and the blackjack room stages the totals, outcome and
-  payout of the hand. Neither
+  last two also emit `settled`, and carry no stylesheet, because `_casino.scss` dresses them. Their
+  canvas is `aria-hidden`. `Room.resize` picks the largest whole scale, at most 4 and at least 1,
+  that fits both the frame width and half the window height (`HEIGHT_SHARE` in `room-host.ts`). A
+  frame narrower than the 480 px canvas scrolls inside itself and `RoomHost` centres the scene's
+  `focusX`. The rooms read every number from the server. The roulette room stages `pocket`,
+  `totalStake`, `totalPayout` and each bet's `payout`, and the blackjack room stages the totals,
+  outcome and payout of the hand. Neither
   computes a rule or a payout. The arithmetic on those numbers, in the rooms and the watch helpers,
   is for display only. Examples are the net of a settled spin or hand (`roulette-room.ts:277`,
   `blackjack-room.ts:403`), the rail count while a payout is held (`roulette-room.ts:177`), the
@@ -459,10 +465,10 @@ rules bind every change it makes.
   window tall and both follow the scroll beside the viewport on a long page, like the war scene. A
   short page looks as it did. Because `main:has(table)` gives `main` `overflow-x: auto`, which would
   make `main` the scroll container and disable the stickiness, `_auction.scss:60-62` sets
-  `overflow-x: clip` on the `main` that holds a pane canvas that is not `hidden` and carries a `width`
-  attribute, the war page's solution. The engine sets that attribute only once a pane is sized
-  (`backdrop-engine.ts:143`), so `main` clips only once a pane has drawn. Before the engine boots, in
-  a window too narrow for any pane to draw, and when the engine never boots, `main` keeps
+  `overflow-x: clip` on the `main` that holds a pane canvas that is not `hidden` and carries a
+  `width` attribute, the war page's solution. The engine sets that attribute only once a pane is
+  sized (`backdrop-engine.ts:143`), so `main` clips only once a pane has drawn. Before the engine
+  boots, in a window too narrow for any pane to draw, and when the engine never boots, `main` keeps
   `overflow-x: auto` and the bids table can still scroll.
   - `moodOf` returns one of six moods. A missing auction, a Pending auction, your own Active auction
     and an Active auction where you hold no bid are `idle`. On an Active auction you are `lead`
@@ -481,17 +487,17 @@ rules bind every change it makes.
     computed calls it, so a username that resolves later reaches the board.
   - The engine draws at 30 fps (`fps` in `scenes/board.ts:111`, the throttle at
     `backdrop-engine.ts:246`). A pane is `floor(clientWidth / u)` by `floor(clientHeight / u)` art
-    pixels (so at most one window tall, 305 art pixels at 917 px and `u` 3), with `u` read from `--u` (3 when it is missing), and a pane smaller than `MIN_W` 28 by
-    `MIN_H` 60 hides its canvas (`backdrop-engine.ts:12-13` and `:130-137`). The loop runs only when
-    motion is allowed, the host is on screen, the tab is visible and at least one pane is drawn
-    (`wanted()`, `backdrop-engine.ts:233`). Under reduced motion nothing loops and each repaint
-    draws one still at `since + 5` seconds (`backdrop-engine.ts:228`), on resize and on a mood or
-    info change. `beatKind` (`backdrop-engine.ts:15`) maps a mood change to a beat, `surge` for
-    entering `lead` (0.9 s), `hit` for `lead` to `outbid` (0.5 s), `cheer` for `won` (2 s) and
-    `fade` for `lost` (1 s), and none of them plays on `first` or under reduced motion
-    (`backdrop-engine.ts:160-161`). `bidT` is stamped when the price changes and `extT` when the
-    time left jumps up by more than 5 s (`backdrop-engine.ts:173-174`), and the scene reads both
-    from the env.
+    pixels (so at most one window tall, 305 art pixels at 917 px and `u` 3), with `u` read from
+    `--u` (3 when it is missing), and a pane smaller than `MIN_W` 28 by `MIN_H` 60 hides its canvas
+    (`backdrop-engine.ts:12-13` and `:130-137`). The loop runs only when motion is allowed, the host
+    is on screen, the tab is visible and at least one pane is drawn (`wanted()`,
+    `backdrop-engine.ts:233`). Under reduced motion nothing loops and each repaint draws one still
+    at `since + 5` seconds (`backdrop-engine.ts:228`), on resize and on a mood or info change.
+    `beatKind` (`backdrop-engine.ts:15`) maps a mood change to a beat, `surge` for entering `lead`
+    (0.9 s), `hit` for `lead` to `outbid` (0.5 s), `cheer` for `won` (2 s) and `fade` for `lost` (1
+    s), and none of them plays on `first` or under reduced motion (`backdrop-engine.ts:160-161`).
+    `bidT` is stamped when the price changes and `extT` when the time left jumps up by more than 5 s
+    (`backdrop-engine.ts:173-174`), and the scene reads both from the env.
   - `app-price-bump` sits in `td.current-price`. A new price puts a `.tag` with the signed change
     in `data-text` (`deltaText`, `price-bump.ts:19`) on the cell for `TAG_MS` (2000,
     `price-bump.ts:4`) and sets `data-lead` to `me` or `other`. Unless motion is reduced
@@ -600,11 +606,12 @@ rules bind every change it makes.
     too, and renders nothing while it is null. Otherwise `playerXp(level, lifetimeTurnover)`
     (`hub-rules.ts:28`) gives `share` and `nextAt`, and `app-xp-bar` gets `share`, `turnover` and
     `nextAt` (`profile-xp.ts:21-24`). From level 100 (`MAX_LEVEL`, `hub-rules.ts:26`, a copy of the
-    backend cap) `playerXp` returns a share of 1 and a `nextAt` of 10,000,000. The bar fills `round(share * XP_SEGMENTS)` segments, with
-    `XP_SEGMENTS` 23 (`xp-bar.ts:3`), and prints `turnover / nextAt` through `xpLabel`. It follows
-    the 5 s poll of `HudData`. `own-profile.spec.ts` provides a stub `HudData` with a null wallet
-    signal (`own-profile.spec.ts:46` and `:54`), the one change to an old spec's setup, so the spec
-    makes no wallet request.
+    backend cap) `playerXp` returns a share of 1 and a `nextAt` of 10,000,000. The bar fills
+    `round(share * XP_SEGMENTS)` segments, with `XP_SEGMENTS` 23 (`xp-bar.ts:3`), and prints
+    `turnover / nextAt` through `xpLabel`. It follows the 5 s poll of `HudData`.
+    `own-profile.spec.ts` provides a stub `HudData` with a null wallet signal
+    (`own-profile.spec.ts:46` and `:54`), the one change to an old spec's setup, so the spec makes
+    no wallet request.
   - `_profiles.scss` makes `main:has(> app-own-profile, > app-player-profile)`,
     `app-friends-section`, `app-social-links-section` and `app-player-profile` containers
     (`_profiles.scss:24-29`). The `main` of the player page scrolls sideways itself
@@ -727,16 +734,17 @@ rules bind every change it makes.
   cards, table rows and wallet rows, the hover lift, the stamped notices and the tile hop. The
   `x-stamp` of the notices starts transparent at its own size, with no scale in its first frame,
   because a doubled full-width `p.error` left Chromium a stale sideways overflow after the
-  animation. The tile shine lives in `pixel/items/item-tile.scss`. The entrance `x-drop` fills `backwards`, never
-  `both`, because a held end frame with `opacity: 1` would beat the dimming of unfit cards while
-  picking, as animation values outrank normal declarations. A shelf card drops once. `appDropOnce`
-  marks it `.dropped` on the drop's `animationend` and the entrance selector skips `.dropped`,
-  because a sort press moves the `@for` nodes and a moved node restarts its CSS animation. Every
-  animation and transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`, `_war.scss`,
-  `_warehouses.scss`, `_wallet.scss`, `_auction.scss`, `_hall.scss`, `_player-card.scss` and
-  `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so the hover lift itself
-  stays and only its transition goes. The button and games link transition in `_controls.scss` sits
-  outside it, and a `prefers-reduced-motion: reduce` block there switches it off.
+  animation. The tile shine lives in `pixel/items/item-tile.scss`. The entrance `x-drop` fills
+  `backwards`, never `both`, because a held end frame with `opacity: 1` would beat the dimming of
+  unfit cards while picking, as animation values outrank normal declarations. A shelf card drops
+  once. `appDropOnce` marks it `.dropped` on the drop's `animationend` and the entrance selector
+  skips `.dropped`, because a sort press moves the `@for` nodes and a moved node restarts its CSS
+  animation. Every animation and transition in `_alive.scss`, `_inventory.scss`, `_workshop.scss`,
+  `_war.scss`, `_warehouses.scss`, `_wallet.scss`, `_auction.scss`, `_hall.scss`,
+  `_player-card.scss` and `item-tile.scss` sits inside `prefers-reduced-motion: no-preference`, so
+  the hover lift itself stays and only its transition goes. The button and games link transition in
+  `_controls.scss` sits outside it, and a `prefers-reduced-motion: reduce` block there switches it
+  off.
 - The budgets in `angular.json` stay as they are unless the owner decides otherwise.
 
 ## Session
