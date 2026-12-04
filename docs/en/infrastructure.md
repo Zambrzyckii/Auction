@@ -32,7 +32,7 @@ The telemetry pipeline is described in [`Infrastructure/README.md`](../../Infras
 
 ## Gateway
 
-`Infrastructure/gateway/nginx.conf` is the whole gateway configuration. The `gateway` service is built from `Frontend/Dockerfile`, which is nginx with the Angular bundle baked into `/usr/share/nginx/html`. Compose mounts the file read-only over the image's default configuration, publishes port 8080 and starts nginx only after the api reports healthy. The decision record is [ADR-006](adr/006-nginx-gateway.md).
+The gateway configuration lives in `Infrastructure/gateway/` as one shared core and two server overlays. `nginx.conf` holds the `http` level (the upstream, the rate-limit zones, gzip, the JSON log) and includes `/etc/nginx/server.conf`; `server-common.conf` holds the whole server body, every location, limit and proxy header; `server-dev.conf` wraps that body in a plain port-80 server and is what `compose.yaml` mounts; `server-edge.conf` is the production overlay ([deployment.md](deployment.md#production-override)), the same port-80 server plus `real_ip`, which replaces the peer address with the client address from the `X-Forwarded-For` header the host's edge Caddy sends, so the rate limits and the access log key on players. TLS terminates in that edge Caddy, on the host and outside this repository. `hsts.conf` is a one-line snippet included at the server level and in every location that sets its own `add_header`, because `add_header` in a location drops all inherited headers; browsers ignore HSTS over plain http, so the dev server is unaffected. The `gateway` service is built from `Frontend/Dockerfile`, which is nginx with the Angular bundle baked into `/usr/share/nginx/html`. Compose mounts the files read-only over the image's default configuration, publishes port 8080 and starts nginx only after the api reports healthy. The decision record is [ADR-006](adr/006-nginx-gateway.md).
 
 | Path | What happens |
 |---|---|
@@ -84,7 +84,7 @@ The `pgbackup` service dumps the database on the `@daily` schedule straight to p
 
 ## Target design
 
-- **nginx API gateway** (phase 2): landed on 2026-10-23, see [Gateway](#gateway). TLS is still missing.
+- **nginx API gateway** (phase 2): landed on 2026-10-23, see [Gateway](#gateway). Since 2026-12-04 production sits behind the host's edge Caddy, which terminates TLS ([deployment.md](deployment.md)).
 - **PgBouncer** (phase 3): landed on 2026-10-24, see [Connection pooling](#connection-pooling). Migrations go through the pooler too.
 - **Redis** (phase 4, landed 2026-11-01): the distributed level of the hot-auction-read cache behind a module-owned seam, TTL-only; details in [backend/auctions.md](backend/auctions.md) and [ADR-009](adr/009-hybrid-read-cache-in-auctions.md).
 - **RabbitMQ** (phase 5, landed 2026-11-04): the AMQP transport behind `IIntegrationEventPublisher` plus the consume-only market exchange for the bots. Retries and dead letters stayed in the database rather than in the broker (ADR-011); see [Message broker](#message-broker) and [ADR-013](adr/013-rabbitmq-transport.md).
@@ -102,12 +102,13 @@ The `pgbackup` service dumps the database on the `@daily` schedule straight to p
 | configuration from the environment | every setting is read through `IConfiguration`, so `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Bots__ApiKey` and the `Observability__*` keys can be injected as environment variables; since phase six the fail-fast `Vault` section can add OpenBao as the last configuration source, whose values win over the environment |
 | a reproducible database | the schema is fully described by the nine migration sets, applied with `dotnet ef database update` per context or at startup when `Database:MigrateOnStartup` is `true` (Compose sets it) |
 | object storage for avatars | the `seaweedfs` service in `compose.yaml`: pinned image, no published ports, reached behind the `IAvatarStorage` seam ([backend/profiles.md](backend/profiles.md)) |
-| a CI baseline | the GitHub Actions workflow `.github/workflows/ci.yml` builds and tests on every push, including the host test project `AuctionServer.Api.Tests`, whose gateway tests start nginx and traefik/whoami through Testcontainers, checks `nginx.conf` with `nginx -t` in a `gateway-config` job, validates `compose.yaml` in `compose-config`, builds the application image to GHCR in `image` and since 2026-11-21 ships every green `main` to the production host in `deploy` ([deployment.md](deployment.md)) |
+| a CI baseline | the GitHub Actions workflow `.github/workflows/ci.yml` builds and tests on every push, including the host test project `AuctionServer.Api.Tests`, whose gateway tests start nginx and traefik/whoami through Testcontainers, checks the gateway config, the dev and the edge overlay both, with `nginx -t` in a `gateway-config` job, validates `compose.yaml` in `compose-config`, builds the application image to GHCR in `image` and since 2026-11-21 ships every green `main` to the production host in `deploy` ([deployment.md](deployment.md)) |
 
 ## What is missing
 
-- **There is no TLS yet, so the stack must not face the internet until it lands.** The owner's target is HTTPS only with an own certificate, renewed automatically or served by a redundant pair so the certificate does not become a single point of failure.- nginx forwards `Host` without the port, so the OpenAPI `servers` entry reads `http://localhost/`. The api builds only relative URLs, so nothing else is affected.
-- Deployment stops short of the internet. Since 2026-11-21 `deploy` ships every green `main` to the production host, but the gateway stays on the loopback interface until TLS lands ([deployment.md](deployment.md)).
+- Since 2026-12-04 the game is HTTPS only behind the host's shared edge Caddy, which issues and renews the Let's Encrypt certificate itself. The owner's original sketch, TLS in the gateway's own nginx, gave way to the host reality of one edge in front of several applications; the certificate stays a single instance and the remaining security headers are tracked in issue #52.
+- nginx forwards `Host` without the port, so the OpenAPI `servers` entry reads `http://localhost/`. The api builds only relative URLs, so nothing else is affected.
+- Since 2026-11-21 `deploy` ships every green `main` to the production host, and since 2026-12-04 the host's edge routes the game's `https` traffic to the gateway on the loopback ([deployment.md](deployment.md#preparing-a-host)).
 - Secret zero remains: the generated secret files and the AppRole credentials volume live on the host filesystem, so the trust chain still ends there (named honestly in [ADR-014](adr/014-openbao-secrets.md)).
 
 ## API

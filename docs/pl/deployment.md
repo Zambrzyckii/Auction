@@ -2,11 +2,11 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../en/deployment.md](../en/deployment.md)
 
-Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcznego kroku. CI buduje na commit dwa obrazy, api i gateway z bundlem Angulara, host pobiera dokładnie te obrazy i uruchamia stos z nakładką produkcyjną, która trzyma każdy port na interfejsie loopback. Stos nie jest jeszcze wystawiony do internetu, bo gateway nie ma TLS ([infrastructure.md](infrastructure.md#czego-brakuje)).
+Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcznego kroku. CI buduje na commit dwa obrazy, api i gateway z bundlem Angulara, host pobiera dokładnie te obrazy i uruchamia stos z nakładką produkcyjną, która trzyma każdy publikowany port na interfejsie loopback. Wejściem z internetu jest współdzielona krawędź hosta, Caddy spoza tego repozytorium, który terminuje TLS dla domeny gry i przekazuje ruch do gatewaya na `127.0.0.1:8080` ([Przygotowanie hosta](#przygotowanie-hosta)).
 
 ## Status
 
-Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako projekt Compose `auctions` z wyłączonymi usługami telemetrii i nie ma jeszcze publicznego punktu wejścia.
+Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako projekt Compose `auctions` z wyłączonymi usługami telemetrii. Od 2026-12-04 stos jest wystawiony do internetu przez krawędziowego Caddy'ego hosta, który terminuje TLS i jest właścicielem certyfikatów.
 
 ## Pipeline
 
@@ -46,7 +46,8 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 
 - `api` uruchamia obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Backend/` i nie eksportuje telemetrii (`Observability__Enabled` ma wartość `false`).
 - `gateway` analogicznie uruchamia swój obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Frontend/`, więc host nie potrzebuje toolchaina Node.
-- `postgres` nie publikuje portu, a `gateway` publikuje tylko `127.0.0.1:8080`. Docker zapisuje własne reguły zapory, więc port opublikowany na wszystkich interfejsach byłby publiczny nawet przy zamkniętej zaporze hosta.
+- `postgres` nie publikuje portu, a `gateway` publikuje tylko `127.0.0.1:8080`, dla krawędziowego Caddy'ego. Docker zapisuje własne reguły zapory, więc port opublikowany na wszystkich interfejsach byłby publiczny nawet przy zamkniętej zaporze hosta.
+- `gateway` podmienia też zamontowany plik serwera na [`server-edge.conf`](../../Infrastructure/gateway/server-edge.conf), który ufa nagłówkowi `X-Forwarded-For` od krawędzi (`real_ip`), więc limity nginx i access log kluczują po graczach, a nie po bramie mostka Dockera, przez którą przychodzi każde połączenie z hosta.
 - `otel-collector`, `prometheus`, `tempo` i `grafana` przechodzą za profil `observability` i startują tylko z `--profile observability`.
 - `pgbackup` sprawdza swoje zdrowie co 15 s zamiast co 5 minut z obrazu, więc `up --wait` nie utyka na pierwszej próbie.
 
@@ -62,15 +63,28 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 
 ## Przygotowanie hosta
 
-1. Ubuntu z Docker Engine i wtyczką Compose, SSH tylko na klucz i zapora, która wpuszcza tylko SSH.
+1. Ubuntu z Docker Engine i wtyczką Compose, SSH tylko na klucz i zapora, która wpuszcza SSH, 80 i 443.
 2. Użytkownik `deploy` bez sudo i z zablokowanym hasłem, w grupie `docker`, którego jedyny klucz ma wymuszoną komendę.
 3. Skrypt zainstalowany jako własność roota przez `sudo install -m 0755 -o root -g root Infrastructure/deploy/deploy /usr/local/bin/deploy`.
 4. `/srv/auctions` należący do `deploy`, repozytorium sklonowane do `/srv/auctions/repo` jako `deploy`, jednorazowe `gen-secrets.sh` i `docker login ghcr.io` z tokenem `read:packages`.
-5. Środowisko `production` w repozytorium GitHub, ograniczone do `main`, z trzema sekretami.
+5. Rekord DNS A wskazujący domenę na host i blok site w krawędziowym Caddym hosta (`/srv/edge/Caddyfile`), który trzyma porty 80 i 443 dla każdej aplikacji na tym hoście:
+
+   ```
+   <domena> {
+           reverse_proxy 127.0.0.1:8080
+   }
+
+   www.<domena> {
+           redir https://<domena>{uri} permanent
+   }
+   ```
+
+   Edycję wdraża `docker restart edge-caddy-1` (API administracyjne Caddy'ego jest wyłączone). Caddy sam wydaje i odnawia certyfikat Let's Encrypt, więc domena nigdy nie pojawia się w tym repozytorium.
+6. Środowisko `production` w repozytorium GitHub, ograniczone do `main`, z trzema sekretami.
 
 ## Znane ograniczenia
 
-- Nie ma TLS ani publicznego punktu wejścia. Do gatewaya dochodzi się tunelem SSH, np. `ssh -L 8080:127.0.0.1:8080 <host>`.
+- Krawędziowy Caddy to współdzielona infrastruktura hosta spoza tego repozytorium, więc TLS gry, jej certyfikat i przekierowanie `www` konfiguruje się na hoście, nie tutaj. Odbudowany host wymaga ręcznego przywrócenia bloku w Caddyfile.
 - Po restarcie hosta vault w trybie dev wraca pusty, a api restartuje się w pętli, dopóki `vault-init` nie uruchomi się ponownie (issue #24, [STATE.md](STATE.md#znane-luki)).
 - Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
