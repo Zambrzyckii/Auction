@@ -20,9 +20,9 @@ To rotate an infrastructure password, edit its `.secret` file, run `gen-secrets.
 
 The `vault` service runs OpenBao in dev mode, in-memory, auto-unsealed, root token taken from `vault-root-token.secret`. Every restart wipes it clean.
 
-`vault-init` reseeds it on every `docker compose up -d`. It enables AppRole and the KV v2 engine, writes the `auction-api` policy (read on `secret/data/auction/api` only), creates the AppRole, stores the five application secrets and leaves fresh `role-id` and `secret-id` files in the `vaultcreds` volume.
+`vault-init` seeds it on every `docker compose up -d`, and the `vault-reseeder` service runs the same script in a loop, reseeding within 15 seconds whenever the vault comes back empty, such as after a host reboot. The script enables AppRole and the KV v2 engine, writes the `auction-api` policy (read on `secret/data/auction/api` only), creates the AppRole, stores the five application secrets and leaves fresh `role-id` and `secret-id` files in the `vaultcreds` volume.
 
-The api reads the vault once at startup, so after anything reseeds the vault, restart the api with `docker compose restart api`. While the vault is away the api fails fast with `Vault at 'http://vault:8200' is unreachable or timed out` and its restart policy keeps retrying until the vault returns. After restarting only the vault container, run `docker compose up -d` again so `vault-init` reruns, then restart the api.
+The api reads the vault once at startup, so after anything reseeds the vault, restart the api with `docker compose restart api`. While the vault is away the api fails fast with `Vault at 'http://vault:8200' is unreachable or timed out` and its restart policy keeps retrying until the vault returns. After a vault restart the reseeder refills it on its own; a running api keeps the values it read at startup, so restart the api only when the secret values themselves changed.
 
 ## The unseal drill (persistent mode)
 
@@ -87,7 +87,7 @@ The market bot fleet is the Compose service `bots` behind the `bots` profile, so
 |---|---|---|
 | api logs `Vault at ... unreachable or timed out` | vault down or still sealed | start or unseal the vault, the api retries by itself |
 | api logs `denied reading ... policy does not cover it` | policy and path disagree | compare the policy in `vault-init.sh` with `Vault__SecretPath` |
-| api logs `has no secret at ...` | vault up but never seeded | `docker compose up -d` so `vault-init` reruns |
+| api logs `has no secret at ...` | vault up but never seeded | the reseeder refills it within 15 s; if the entry repeats, check `docker compose logs vault-reseeder` |
 | `vault-init` exits 2 with a 403 on `sys/internal/ui/mounts` | KV engine missing on a fresh persistent vault | already handled in the script (`bao secrets enable`), rerun it |
 | RabbitMQ management UI rejects the login | the password is generated now | user `auction`, password in `rabbitmq-password.secret` |
 | api restarts in a loop with `Vault AppRole login failed with status 403` after a host reboot | the dev-mode vault came back empty and the one-shot `vault-init` did not rerun | `docker compose up -d` reruns `vault-init`, after which the api's own restarts succeed (issue #24) |

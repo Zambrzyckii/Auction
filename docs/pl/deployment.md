@@ -85,7 +85,6 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 ## Znane ograniczenia
 
 - Krawędziowy Caddy to współdzielona infrastruktura hosta spoza tego repozytorium, więc TLS gry, jej certyfikat i przekierowanie `www` konfiguruje się na hoście, nie tutaj. Odbudowany host wymaga ręcznego przywrócenia bloku w Caddyfile.
-- Po restarcie hosta vault w trybie dev wraca pusty, a api restartuje się w pętli, dopóki `vault-init` nie uruchomi się ponownie (issue #24, [STATE.md](STATE.md#znane-luki)).
 - Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
 
