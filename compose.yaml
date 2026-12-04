@@ -238,6 +238,8 @@ services:
       NGINX_ENTRYPOINT_QUIET_LOGS: "1"
     volumes:
       - ./Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./Infrastructure/gateway/server-dev.conf:/etc/nginx/server.conf:ro
+      - ./Infrastructure/gateway/server-common.conf:/etc/nginx/server-common.conf:ro
     networks:
       - edge
     depends_on:
