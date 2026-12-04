@@ -30,7 +30,6 @@
 
 - Nic już nie blokuje klienta przeglądarkowego; pozostałe mniejsze ograniczenia są wymienione w [ARCHITECTURE.md](ARCHITECTURE.md#znane-ograniczenia).
 - Krawędziowy Caddy terminujący TLS to współdzielona infrastruktura hosta spoza tego repozytorium, zob. [deployment.md](deployment.md#przygotowanie-hosta).
-- Reboot hosta zostawia dev-vault pusty, a api w pętli restartów, bo jednorazowy seeder `vault-init` nie uruchamia się ponownie; lekarstwem jest `docker compose up -d` i restart api, śledzone jako issue #24.
 
 ## Następny krok
 

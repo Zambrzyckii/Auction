@@ -163,6 +163,29 @@ services:
       vault:
         condition: service_healthy
 
+  vault-reseeder:
+    image: openbao/openbao:2.7.2
+    user: "0"
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 128m
+    entrypoint: ["/bin/sh", "/vault-init.sh", "loop"]
+    volumes:
+      - ./Infrastructure/vault/vault-init.sh:/vault-init.sh:ro
+      - vaultcreds:/vault/credentials
+    secrets:
+      - vault_root_token
+      - postgres_password
+      - rabbitmq_password
+      - redis_password
+      - jwt_key
+      - bots_api_key
+    networks:
+      - data
+    depends_on:
+      vault:
+        condition: service_healthy
+
   api:
     build: ./Backend
     restart: unless-stopped
