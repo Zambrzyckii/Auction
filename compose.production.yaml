@@ -16,6 +16,13 @@ services:
     environment:
       Observability__Enabled: "false"
 
+  bots:
+    build: !reset null
+    image: ghcr.io/zambrzyckii/auction-bots:${IMAGE_TAG:?IMAGE_TAG is required}
+    profiles: !reset []
+    environment:
+      BOTS_FLEET_SIZE: "100"
+
   pgbackup:
     healthcheck:
       interval: 15s
