@@ -11,7 +11,7 @@ Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako 
 ## Pipeline
 
 1. Każdy job z [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) uruchamia się przy pushu do `main`.
-2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest` i sha commita.
+2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest` i sha commita. Job to trzynożny matrix: noga, której źródeł (kontekstu builda plus pliku workflow) push nie dotknął, przetagowuje obraz poprzedniego commita pod nowe sha zamiast budować.
 3. `deploy` czeka na każdy job testowy i na `image`, a potem działa w środowisku GitHub `production`, które przyjmuje wdrożenia tylko z `main`. Naraz działa jedno wdrożenie (grupa concurrency `deploy-production`), a job poddaje się po 15 minutach.
 4. Job ładuje klucz wdrożeniowy do `ssh-agent`, więc klucz nigdy nie trafia na dysk runnera, zapisuje klucze hosta z sekretu do `known_hosts` i wysyła `auctions <sha>` przez SSH.
 5. Host przełącza się na commit, pobiera obrazy z tym samym sha i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.

@@ -11,7 +11,7 @@ Continuous deployment landed on 2026-11-21. The production host runs the stack a
 ## Pipeline
 
 1. Every job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on the push to `main`.
-2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest` and with the commit sha.
+2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest` and with the commit sha. The job is a three-leg matrix: a leg whose sources (its build context plus the workflow file) the push left untouched retags the previous commit's image under the new sha instead of rebuilding.
 3. `deploy` waits for every test job and for `image`, then runs in the GitHub environment `production`, which accepts deployments from `main` only. One deployment runs at a time (concurrency group `deploy-production`) and the job gives up after 15 minutes.
 4. The job loads the deploy key into `ssh-agent`, so the key never lands on the runner's disk, writes the host keys from a secret into `known_hosts` and sends `auctions <sha>` over SSH.
 5. The host checks out the commit, pulls the images with the same sha and starts the stack. If anything fails, it starts the previous commit again.
