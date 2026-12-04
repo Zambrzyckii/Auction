@@ -102,4 +102,4 @@ Flota botów rynkowych to usługa Compose `bots` za profilem `bots`, więc zwyk�
 | api loguje `has no secret at ...` | vault działa, ale nie zseedowany | reseeder uzupełni go w ciągu 15 s; jeśli wpis się powtarza, sprawdź `docker compose logs vault-reseeder` |
 | `vault-init` kończy się kodem 2 i 403 na `sys/internal/ui/mounts` | brak silnika KV na świeżym trwałym vaulcie | obsłużone w skrypcie (`bao secrets enable`), uruchom ponownie |
 | UI RabbitMQ odrzuca logowanie | hasło jest teraz generowane | użytkownik `auction`, hasło w `rabbitmq-password.secret` |
-| api restartuje się w pętli z `Vault AppRole login failed with status 403` po restarcie hosta | deweloperski vault wrócił pusty, a jednorazowy `vault-init` nie wykonał się ponownie | `docker compose up -d` uruchamia `vault-init` ponownie, po czym własne restarty api się udają (issue #24) |
+| api restartuje się w pętli z `Vault AppRole login failed with status 403` po restarcie hosta | deweloperski vault wrócił pusty, a api trzyma poświadczenia sprzed restartu | poczekaj: reseeder uzupełnia vault w ciągu 15 s i kolejny restart api się udaje; jeśli pętla trwa, sprawdź `docker compose logs vault-reseeder` |
