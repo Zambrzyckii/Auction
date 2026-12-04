@@ -32,7 +32,7 @@ public class GatewayFixture : IAsyncLifetime
                 .Build();
         }
 
-        _gateway = new ContainerBuilder("nginx:1.28.3-alpine")
+        _gateway = new ContainerBuilder(GatewayImage())
             .WithNetwork(_network)
             .WithNetworkAliases(GatewayAlias)
             .WithEnvironment("NGINX_ENTRYPOINT_QUIET_LOGS", "1")
@@ -53,6 +53,17 @@ public class GatewayFixture : IAsyncLifetime
                 request => request.ForPath("/gateway-health").ForPort(80),
                 strategy => strategy.WithMode(WaitStrategyMode.Running).WithTimeout(TimeSpan.FromSeconds(30))))
             .Build();
+    }
+
+    // The tests must run the same nginx the shipped gateway image runs, so the
+    // tag comes from the copied Frontend/Dockerfile instead of a pinned constant.
+    private static string GatewayImage()
+    {
+        var dockerfile = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "gateway", "Dockerfile"));
+        var image = Regex.Match(dockerfile, @"nginx:[0-9.]+-alpine");
+        return image.Success
+            ? image.Value
+            : throw new InvalidOperationException("No nginx image found in the copied Frontend/Dockerfile.");
     }
 
     public HttpClient CreateClient()
