@@ -2,11 +2,11 @@
 
 > English version. Polish 1:1 counterpart: [../pl/deployment.md](../pl/deployment.md)
 
-Every push to `main` that passes CI is deployed to the production host without a manual step. CI builds two images per commit, the api and the gateway with the Angular bundle, the host pulls exactly those images and starts the stack with a production override that keeps every port on the loopback interface. The stack does not face the internet yet, because the gateway has no TLS ([infrastructure.md](infrastructure.md#what-is-missing)).
+Every push to `main` that passes CI is deployed to the production host without a manual step. CI builds two images per commit, the api and the gateway with the Angular bundle, the host pulls exactly those images and starts the stack with a production override that terminates TLS in the gateway: port 80 answers the ACME challenge and redirects to HTTPS, port 443 serves the game under a Let's Encrypt certificate that a certbot sidecar renews automatically.
 
 ## Status
 
-Continuous deployment landed on 2026-11-21. The production host runs the stack as the Compose project `auctions` with the telemetry services switched off, and there is no public entry point yet.
+Continuous deployment landed on 2026-11-21. The production host runs the stack as the Compose project `auctions` with the telemetry services switched off. The TLS entry point landed on 2026-12-04; its first deployment needs the one-time certificate bootstrap described in [Preparing a host](#preparing-a-host).
 
 ## Pipeline
 
@@ -46,7 +46,9 @@ When the rollback fails as well, the script stops at that command and exits with
 
 - `api` runs the GHCR image tagged `IMAGE_TAG` instead of building `Backend/`, and exports no telemetry (`Observability__Enabled` is `false`).
 - `gateway` likewise runs its GHCR image tagged `IMAGE_TAG` instead of building `Frontend/`, so the host needs no Node toolchain.
-- `postgres` publishes no port and `gateway` publishes `127.0.0.1:8080` only. Docker writes its own firewall rules, so a port published on all interfaces would be public even with the host firewall closed.
+- `postgres` publishes no port. Docker writes its own firewall rules, so every published port must be meant to be public.
+- `gateway` publishes ports 80 and 443, swaps the mounted server file for [`server-tls.conf`](../../Infrastructure/gateway/server-tls.conf) and mounts the `letsencrypt` and `certbot-www` volumes. Its command wraps nginx in a loop that reloads it every 6 hours, so a renewed certificate is picked up without a restart.
+- `certbot` joins as a production-only service: every 12 hours it runs `certbot renew` against the ACME webroot the gateway serves on port 80, writing into the shared `letsencrypt` volume.
 - `otel-collector`, `prometheus`, `tempo` and `grafana` move behind the `observability` profile and start only with `--profile observability`.
 - `pgbackup` probes its health every 15 s instead of the image's 5 minutes, so `up --wait` does not stall on its first probe.
 
@@ -62,15 +64,25 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 
 ## Preparing a host
 
-1. Ubuntu with Docker Engine and the Compose plugin, SSH by key only and a firewall that admits only SSH.
+1. Ubuntu with Docker Engine and the Compose plugin, SSH by key only and a firewall that admits SSH, 80 and 443.
 2. A `deploy` user without sudo and with a locked password, in the `docker` group, whose only key carries the forced command.
 3. The script installed owned by root with `sudo install -m 0755 -o root -g root Infrastructure/deploy/deploy /usr/local/bin/deploy`.
 4. `/srv/auctions` owned by `deploy`, the repository cloned into `/srv/auctions/repo` as `deploy`, `gen-secrets.sh` run once and `docker login ghcr.io` with a `read:packages` token.
-5. The environment `production` in the GitHub repository, limited to `main`, with the three secrets.
+5. A DNS A record pointing the domain at the host, and the first certificate issued once, before the first deployment, while port 80 is still free:
+
+   ```bash
+   docker run --rm -p 80:80 \
+     -v auctions_letsencrypt:/etc/letsencrypt \
+     certbot/certbot:v5.10.0 certonly --standalone \
+     --cert-name auction -d <domain> -m <email> --agree-tos --no-eff-email
+   ```
+
+   `--cert-name auction` pins the lineage name the gateway config points at, so the domain never appears in the repository. Without the certificate files the gateway container cannot start.
+6. The environment `production` in the GitHub repository, limited to `main`, with the three secrets.
 
 ## Known limitations
 
-- There is no TLS and no public entry point. The gateway is reached through an SSH tunnel such as `ssh -L 8080:127.0.0.1:8080 <host>`.
+- The first certificate is issued manually and the gateway cannot start without it, so deploying the TLS entry to a fresh host begins with the bootstrap step above.
 - After a host reboot the dev-mode vault comes back empty and the api restarts in a loop until `vault-init` runs again (issue #24, [STATE.md](STATE.md#known-gaps)).
 - The rollback starts the previous commit with the images tagged by its sha, so it relies on every deployed commit coming from `main`, where CI pushes those images.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
