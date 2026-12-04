@@ -21,15 +21,20 @@ runs exactly as before.
 
 ## gateway/
 
-The nginx gateway, the only published entry point (http://localhost:8080). `nginx.conf` is the
-whole configuration, mounted read-only into the gateway image that `Frontend/Dockerfile` builds
-(`nginx:1.31.7-alpine` with the Angular bundle). It serves the bundle with an `index.html` fallback
+The nginx gateway, the only published entry point (http://localhost:8080). The configuration is
+one shared core and two server overlays, mounted read-only into the gateway image that
+`Frontend/Dockerfile` builds (`nginx:1.31.7-alpine` with the Angular bundle): `nginx.conf` holds
+the `http` level, `server-common.conf` the whole server body, `server-dev.conf` wraps it in the
+plain port-80 server that `compose.yaml` mounts, `server-edge.conf` is the production server behind
+the host's edge Caddy (`real_ip` from its `X-Forwarded-For`) and `hsts.conf` is the shared header
+snippet. It serves the bundle with an `index.html` fallback
 for client routes, proxies `/api/` and `/health` to the api, opens `/openapi/` to loopback and
 private networks only, limits each client address on the proxied api locations (anonymous 20 r/s,
 with an `Authorization` header 60 r/s, login and register 1 r/s), caps request bodies at 64 KB
 (4 MB for the avatar upload), compresses JSON and the bundle's JS and CSS, writes one JSON access
 log line per request to stdout and re-resolves the api through Docker's DNS every 5 s. Check a change with
-`docker run --rm -v "$PWD/Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.28.3-alpine nginx -t`.
+the two `nginx -t` runs of the `gateway-config` job in `.github/workflows/ci.yml`, which mount the
+overlays exactly as compose does.
 The full description is in `docs/en/infrastructure.md` and the decision in ADR-006.
 
 ## secrets/
