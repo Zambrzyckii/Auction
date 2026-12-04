@@ -6,7 +6,7 @@
 
 ## Status
 
-Shipped on 2026-11-19. The fleet runs as the Compose service `bots` behind the `bots` profile, the package `auction_bots` under `Bots/src/` has 141 pytest tests (unit, a virtual-time simulator with five guarantee scenarios and one test against a real broker) and the CI job `bots` runs `ruff` and `pytest` on Python 3.14. The live probe `Bots/scripts/live_probe.py` verified the fleet against the Compose stack phase by phase: health and login, a player selling to the fleet, a player buying from the fleet, a warehouse war with the fleet, the request limits and, with `--resilience`, a broker and an api restart.
+Shipped on 2026-11-19. The fleet runs as the Compose service `bots` behind the `bots` profile, the package `auction_bots` under `Bots/src/` has 141 pytest tests (unit, a virtual-time simulator with five guarantee scenarios and one test against a real broker) and the CI job `bots` runs `ruff` and `pytest` on Python 3.14. The live probe `Bots/scripts/live_probe.py` verified the fleet against the Compose stack phase by phase: health and login, a player selling to the fleet, a player buying from the fleet, a warehouse war with the fleet, the request limits and, with `--resilience`, a broker and an api restart. Since 2026-12-04 the production override runs the fleet of 100 from the GHCR image `auction-bots`, without the profile, so the live market is never empty ([deployment.md](deployment.md#production-override)).
 
 ## How the fleet works
 

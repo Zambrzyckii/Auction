@@ -157,6 +157,15 @@ jobs:
             ghcr.io/zambrzyckii/auction-gateway:${{ github.sha }}
           cache-from: type=gha,scope=gateway
           cache-to: type=gha,mode=max,scope=gateway
+      - uses: docker/build-push-action@v7
+        with:
+          context: Bots
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/zambrzyckii/auction-bots:latest
+            ghcr.io/zambrzyckii/auction-bots:${{ github.sha }}
+          cache-from: type=gha,scope=bots
+          cache-to: type=gha,mode=max,scope=bots
 
   deploy:
     runs-on: ubuntu-latest

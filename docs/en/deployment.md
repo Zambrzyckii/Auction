@@ -11,7 +11,7 @@ Continuous deployment landed on 2026-11-21. The production host runs the stack a
 ## Pipeline
 
 1. Every job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on the push to `main`.
-2. `image` pushes `ghcr.io/zambrzyckii/auction` and `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, each tagged `latest` and with the commit sha.
+2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest` and with the commit sha.
 3. `deploy` waits for every test job and for `image`, then runs in the GitHub environment `production`, which accepts deployments from `main` only. One deployment runs at a time (concurrency group `deploy-production`) and the job gives up after 15 minutes.
 4. The job loads the deploy key into `ssh-agent`, so the key never lands on the runner's disk, writes the host keys from a secret into `known_hosts` and sends `auctions <sha>` over SSH.
 5. The host checks out the commit, pulls the images with the same sha and starts the stack. If anything fails, it starts the previous commit again.
@@ -51,6 +51,7 @@ When the rollback fails as well, the script stops at that command and exits with
 - `otel-collector`, `prometheus`, `tempo` and `grafana` move behind the `observability` profile and start only with `--profile observability`.
 - `pgbackup` probes its health every 15 s instead of the image's 5 minutes, so `up --wait` does not stall on its first probe.
 - `restic` joins as a production-only service: once at start and then every 24 hours it copies the `pgbackups` and `seaweeddata` volumes to an off-host restic repository on Backblaze B2, encrypted client side, keeping 7 daily, 4 weekly and 6 monthly snapshots ([operations.md](operations.md#off-host-copies)).
+- `bots` leaves the `bots` profile (`profiles: !reset []`) and runs its GHCR image, so the production market always has the fleet. The size is pinned to 100 in the override instead of the `BOTS_FLEET_SIZE` interpolation, so a stray `.env` on the host cannot resize it.
 
 ## Secrets
 

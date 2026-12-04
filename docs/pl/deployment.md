@@ -11,7 +11,7 @@ Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako 
 ## Pipeline
 
 1. Każdy job z [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) uruchamia się przy pushu do `main`.
-2. `image` publikuje `ghcr.io/zambrzyckii/auction` i `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, każdy z tagami `latest` i sha commita.
+2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest` i sha commita.
 3. `deploy` czeka na każdy job testowy i na `image`, a potem działa w środowisku GitHub `production`, które przyjmuje wdrożenia tylko z `main`. Naraz działa jedno wdrożenie (grupa concurrency `deploy-production`), a job poddaje się po 15 minutach.
 4. Job ładuje klucz wdrożeniowy do `ssh-agent`, więc klucz nigdy nie trafia na dysk runnera, zapisuje klucze hosta z sekretu do `known_hosts` i wysyła `auctions <sha>` przez SSH.
 5. Host przełącza się na commit, pobiera obrazy z tym samym sha i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.
@@ -51,6 +51,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 - `otel-collector`, `prometheus`, `tempo` i `grafana` przechodzą za profil `observability` i startują tylko z `--profile observability`.
 - `pgbackup` sprawdza swoje zdrowie co 15 s zamiast co 5 minut z obrazu, więc `up --wait` nie utyka na pierwszej próbie.
 - `restic` dochodzi jako usługa tylko produkcyjna: raz na starcie, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do repozytorium restic poza hostem, na Backblaze B2, szyfrując po stronie klienta i trzymając 7 kopii dziennych, 4 tygodniowe i 6 miesięcznych ([operations.md](operations.md#kopie-poza-hostem)).
+- `bots` opuszcza profil `bots` (`profiles: !reset []`) i działa ze swojego obrazu GHCR, więc produkcyjny rynek zawsze ma flotę. Rozmiar jest przybity do 100 w nakładce zamiast interpolacji `BOTS_FLEET_SIZE`, żeby zabłąkany `.env` na hoście nie mógł go zmienić.
 
 ## Sekrety
 
