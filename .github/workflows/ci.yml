@@ -135,42 +135,57 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - image: ghcr.io/zambrzyckii/auction
+            context: Backend
+            scope: api
+          - image: ghcr.io/zambrzyckii/auction-gateway
+            context: Frontend
+            scope: gateway
+          - image: ghcr.io/zambrzyckii/auction-bots
+            context: Bots
+            scope: bots
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+        with:
+          fetch-depth: 0
       - uses: docker/login-action@v4
         if: github.event_name == 'push'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: changes
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          unchanged=false
+          if [[ ! $BEFORE =~ ^0+$ ]] \
+            && git cat-file -e "$BEFORE" 2>/dev/null \
+            && git diff --quiet "$BEFORE" "${{ github.sha }}" -- "${{ matrix.context }}" .github/workflows/ci.yml \
+            && docker manifest inspect "${{ matrix.image }}:$BEFORE" >/dev/null 2>&1; then
+            unchanged=true
+          fi
+          echo "unchanged=$unchanged" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.unchanged == 'true'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: docker buildx imagetools create --tag "${{ matrix.image }}:${{ github.sha }}" "${{ matrix.image }}:$BEFORE"
+      - uses: docker/setup-buildx-action@v4
+        if: steps.changes.outputs.unchanged != 'true'
       - uses: docker/build-push-action@v7
+        if: steps.changes.outputs.unchanged != 'true'
         with:
-          context: Backend
+          context: ${{ matrix.context }}
           push: ${{ github.event_name == 'push' }}
           tags: |
-            ghcr.io/zambrzyckii/auction:latest
-            ghcr.io/zambrzyckii/auction:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - uses: docker/build-push-action@v7
-        with:
-          context: Frontend
-          push: ${{ github.event_name == 'push' }}
-          tags: |
-            ghcr.io/zambrzyckii/auction-gateway:latest
-            ghcr.io/zambrzyckii/auction-gateway:${{ github.sha }}
-          cache-from: type=gha,scope=gateway
-          cache-to: type=gha,mode=max,scope=gateway
-      - uses: docker/build-push-action@v7
-        with:
-          context: Bots
-          push: ${{ github.event_name == 'push' }}
-          tags: |
-            ghcr.io/zambrzyckii/auction-bots:latest
-            ghcr.io/zambrzyckii/auction-bots:${{ github.sha }}
-          cache-from: type=gha,scope=bots
-          cache-to: type=gha,mode=max,scope=bots
+            ${{ matrix.image }}:latest
+            ${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.scope }}
 
   deploy:
     runs-on: ubuntu-latest
