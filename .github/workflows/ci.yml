@@ -48,7 +48,19 @@ jobs:
           -v "$PWD/Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro"
           -v "$PWD/Infrastructure/gateway/server-dev.conf:/etc/nginx/server.conf:ro"
           -v "$PWD/Infrastructure/gateway/server-common.conf:/etc/nginx/server-common.conf:ro"
+          -v "$PWD/Infrastructure/gateway/hsts.conf:/etc/nginx/hsts.conf:ro"
           nginx:1.28.3-alpine nginx -t
+      - run: |
+          mkdir -p /tmp/le/live/auction
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj "/CN=localhost" \
+            -keyout /tmp/le/live/auction/privkey.pem -out /tmp/le/live/auction/fullchain.pem
+          docker run --rm -e NGINX_ENTRYPOINT_QUIET_LOGS=1 \
+            -v "$PWD/Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/Infrastructure/gateway/server-tls.conf:/etc/nginx/server.conf:ro" \
+            -v "$PWD/Infrastructure/gateway/server-common.conf:/etc/nginx/server-common.conf:ro" \
+            -v "$PWD/Infrastructure/gateway/hsts.conf:/etc/nginx/hsts.conf:ro" \
+            -v /tmp/le:/etc/letsencrypt:ro \
+            nginx:1.28.3-alpine nginx -t
 
   compose-config:
     runs-on: ubuntu-latest
