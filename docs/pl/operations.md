@@ -49,6 +49,18 @@ Backup na żądanie, na przykład przed ryzykowną migracją:
 docker compose exec pgbackup /backup.sh
 ```
 
+## Kopie poza hostem
+
+Nakładka produkcyjna uruchamia `restic` (`restic/restic:0.20.0`), który raz na starcie kontenera, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do bucketu Backblaze B2, szyfrując po stronie klienta hasłem z `restic-password.secret` i przycinając do 7 kopii dziennych, 4 tygodniowych i 6 miesięcznych. Pliki sekretów celowo nie są backupowane: każdą wartość da się wygenerować od nowa, za cenę wylogowania graczy przez nowy klucz JWT. Wolumen awatarów jest kopiowany, gdy SeaweedFS działa, co dla awatarów jest akceptowalne. Kopię `restic-password.secret` trzymaj poza hostem, bo bez niej repozytorium jest nieczytelne.
+
+Usługa eksportuje poświadczenia S3 tylko we własnej powłoce, więc komenda ad hoc eksportuje je ponownie:
+
+```
+docker compose exec restic sh -c 'export AWS_ACCESS_KEY_ID=$(cat /run/secrets/b2_key_id) AWS_SECRET_ACCESS_KEY=$(cat /run/secrets/b2_application_key); restic snapshots'
+```
+
+Ten sam wrapper wokół `restic restore latest --target /tmp/restore` ściąga najnowszą kopię, a zrzut bazy w jej środku odtwarza się jak w ćwiczeniu poniżej.
+
 ## Ćwiczenie restore
 
 Zweryfikowane od początku do końca 2026-11-04 (4 użytkowników i 40 tabel zgodnych między źródłem a odtworzoną kopią).

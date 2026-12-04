@@ -25,6 +25,7 @@ Started on 2026-10-14 with the Compose file. On 2026-10-23 the Compose stack gre
 | grafana | grafana/grafana:13.2.4 | 127.0.0.1:3000 | reads Prometheus and Tempo, provisioned from files |
 | vault | openbao/openbao:2.7.2 | none (127.0.0.1:8200 with `compose.debug.yaml`) | the secrets service, dev mode by default, raft through `compose.vault-persistent.yaml` |
 | vault-init | openbao/openbao:2.7.2 | none | one-shot seeder, exits after writing the policy, the AppRole, the secrets and the api credentials |
+| restic | restic/restic:0.20.0 | none | off-host copy of the dumps and avatars, only with `compose.production.yaml`, encrypted client side to Backblaze B2 ([operations.md](operations.md#off-host-copies)) |
 | k6 | grafana/k6:2.3.0 | none | load generator behind the `loadtest` profile, run on demand |
 | loki | grafana/loki:3.5.7 | none | log store, only with the `compose.loki.yaml` overlay, which also re-points the collector and provisions the Grafana datasource |
 

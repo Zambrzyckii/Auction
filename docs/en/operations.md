@@ -49,6 +49,18 @@ To take a backup on demand, for example before a risky migration:
 docker compose exec pgbackup /backup.sh
 ```
 
+## Off-host copies
+
+The production override runs `restic` (`restic/restic:0.20.0`), which copies the `pgbackups` and `seaweeddata` volumes to a Backblaze B2 bucket once at container start and then every 24 hours, encrypted client side with the password from `restic-password.secret` and pruned to 7 daily, 4 weekly and 6 monthly snapshots. The secret files are deliberately not backed up: every value is regenerable, at the price of logging players out through a new JWT key. The avatar volume is copied while SeaweedFS runs, which is acceptable for avatars. Keep a copy of `restic-password.secret` away from the host, because without it the repository cannot be read.
+
+The service exports the S3 credentials only in its own shell, so an ad-hoc command exports them again:
+
+```
+docker compose exec restic sh -c 'export AWS_ACCESS_KEY_ID=$(cat /run/secrets/b2_key_id) AWS_SECRET_ACCESS_KEY=$(cat /run/secrets/b2_application_key); restic snapshots'
+```
+
+The same wrapper around `restic restore latest --target /tmp/restore` brings the newest copy back, and the database dump inside it restores like in the drill below.
+
 ## The restore drill
 
 Verified end to end on 2026-11-04 (4 users and 40 tables matched between the source and the restored copy).
