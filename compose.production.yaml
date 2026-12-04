@@ -7,6 +7,8 @@ services:
     image: ghcr.io/zambrzyckii/auction-gateway:${IMAGE_TAG:?IMAGE_TAG is required}
     ports: !override
       - "127.0.0.1:8080:80"
+    volumes:
+      - ./Infrastructure/gateway/server-edge.conf:/etc/nginx/server.conf:ro
 
   api:
     build: !reset null
