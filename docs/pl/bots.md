@@ -6,7 +6,7 @@
 
 ## Status
 
-Dowiezione 2026-11-19. Flota działa jako usługa Compose `bots` za profilem `bots`, pakiet `auction_bots` w `Bots/src/` ma 141 testów pytest (jednostkowe, symulator w czasie wirtualnym z pięcioma scenariuszami gwarancji i jeden test na prawdziwym brokerze), a job CI `bots` uruchamia `ruff` i `pytest` na Pythonie 3.14. Sonda na żywo `Bots/scripts/live_probe.py` zweryfikowała flotę na stacku Compose faza po fazie: zdrowie i logowanie, gracz sprzedający flocie, gracz kupujący od floty, wojna magazynowa z flotą, limity żądań oraz, z `--resilience`, restart brokera i api.
+Dowiezione 2026-11-19. Flota działa jako usługa Compose `bots` za profilem `bots`, pakiet `auction_bots` w `Bots/src/` ma 141 testów pytest (jednostkowe, symulator w czasie wirtualnym z pięcioma scenariuszami gwarancji i jeden test na prawdziwym brokerze), a job CI `bots` uruchamia `ruff` i `pytest` na Pythonie 3.14. Sonda na żywo `Bots/scripts/live_probe.py` zweryfikowała flotę na stacku Compose faza po fazie: zdrowie i logowanie, gracz sprzedający flocie, gracz kupujący od floty, wojna magazynowa z flotą, limity żądań oraz, z `--resilience`, restart brokera i api. Od 2026-12-04 nakładka produkcyjna uruchamia flotę 100 z obrazu GHCR `auction-bots`, bez profilu, więc rynek na żywo nigdy nie jest pusty ([deployment.md](deployment.md#nakładka-produkcyjna)).
 
 ## Jak działa flota
 
