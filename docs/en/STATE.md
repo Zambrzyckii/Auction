@@ -30,7 +30,6 @@
 
 - Nothing blocks a browser client any more; the remaining smaller limitations are listed in [ARCHITECTURE.md](ARCHITECTURE.md#known-limitations).
 - The edge Caddy that terminates TLS is shared host infrastructure outside this repository, see [deployment.md](deployment.md#preparing-a-host).
-- A host reboot leaves the dev-mode vault empty and the api in a restart loop, because the one-shot `vault-init` seeder does not run again; the remedy is `docker compose up -d` followed by an api restart, tracked as issue #24.
 
 ## Next step
 

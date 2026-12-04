@@ -85,7 +85,6 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 ## Known limitations
 
 - The edge Caddy is shared host infrastructure outside this repository, so the game's TLS, its certificate and the `www` redirect are configured on the host, not here. A rebuilt host needs the Caddyfile block restored by hand.
-- After a host reboot the dev-mode vault comes back empty and the api restarts in a loop until `vault-init` runs again (issue #24, [STATE.md](STATE.md#known-gaps)).
 - The rollback starts the previous commit with the images tagged by its sha, so it relies on every deployed commit coming from `main`, where CI pushes those images.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
 
