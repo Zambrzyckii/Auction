@@ -26,6 +26,7 @@ Start 2026-10-14 plikiem Compose. 2026-10-23 stack Compose urósł z trzech usł
 | vault | openbao/openbao:2.7.2 | brak (127.0.0.1:8200 z `compose.debug.yaml`) | usługa sekretów, domyślnie tryb dev, raft przez `compose.vault-persistent.yaml` |
 | vault-init | openbao/openbao:2.7.2 | brak | jednorazowy seeder, kończy się po zapisaniu polityki, AppRole, sekretów i poświadczeń api |
 | vault-reseeder | openbao/openbao:2.7.2 | brak | ten sam skrypt seedujący w pętli, uzupełnia dev-vault w ciągu 15 s, gdy restart go wyczyścił |
+| restic | restic/restic:0.20.0 | brak | kopia zrzutów i awatarów poza hostem, tylko z `compose.production.yaml`, szyfrowana po stronie klienta do Backblaze B2 ([operations.md](operations.md#kopie-poza-hostem)) |
 | k6 | grafana/k6:2.3.0 | brak | generator obciążenia za profilem `loadtest`, uruchamiany na żądanie |
 | loki | grafana/loki:3.5.7 | brak | magazyn logów, tylko z overlayem `compose.loki.yaml`, który przekierowuje też collectora i dokłada datasource Grafany |
 

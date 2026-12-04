@@ -49,6 +49,18 @@ To take a backup on demand, for example before a risky migration:
 docker compose exec pgbackup /backup.sh
 ```
 
+## Off-host copies
+
+The production override runs `restic` (`restic/restic:0.20.0`), which copies the `pgbackups` and `seaweeddata` volumes to a Backblaze B2 bucket once at container start and then every 24 hours, encrypted client side with the password from `restic-password.secret` and pruned to 7 daily, 4 weekly and 6 monthly snapshots. The secret files are deliberately not backed up: every value is regenerable, at the price of logging players out through a new JWT key. The avatar volume is copied while SeaweedFS runs, which is acceptable for avatars. Keep a copy of `restic-password.secret` away from the host, because without it the repository cannot be read.
+
+The service exports the S3 credentials only in its own shell, so an ad-hoc command exports them again:
+
+```
+docker compose exec restic sh -c 'export AWS_ACCESS_KEY_ID=$(cat /run/secrets/b2_key_id) AWS_SECRET_ACCESS_KEY=$(cat /run/secrets/b2_application_key); restic snapshots'
+```
+
+The same wrapper around `restic restore latest --target /tmp/restore` brings the newest copy back, and the database dump inside it restores like in the drill below.
+
 ## The restore drill
 
 Verified end to end on 2026-11-04 (4 users and 40 tables matched between the source and the restored copy).
@@ -90,4 +102,4 @@ The market bot fleet is the Compose service `bots` behind the `bots` profile, so
 | api logs `has no secret at ...` | vault up but never seeded | the reseeder refills it within 15 s; if the entry repeats, check `docker compose logs vault-reseeder` |
 | `vault-init` exits 2 with a 403 on `sys/internal/ui/mounts` | KV engine missing on a fresh persistent vault | already handled in the script (`bao secrets enable`), rerun it |
 | RabbitMQ management UI rejects the login | the password is generated now | user `auction`, password in `rabbitmq-password.secret` |
-| api restarts in a loop with `Vault AppRole login failed with status 403` after a host reboot | the dev-mode vault came back empty and the one-shot `vault-init` did not rerun | `docker compose up -d` reruns `vault-init`, after which the api's own restarts succeed (issue #24) |
+| api restarts in a loop with `Vault AppRole login failed with status 403` after a host reboot | the dev-mode vault came back empty and the api still holds credentials from before the reboot | wait: the reseeder refills the vault within 15 s and the api's next restart succeeds; if the loop goes on, check `docker compose logs vault-reseeder` |

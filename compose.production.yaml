@@ -20,6 +20,40 @@ services:
     healthcheck:
       interval: 15s
 
+  restic:
+    image: restic/restic:0.20.0
+    restart: unless-stopped
+    hostname: restic
+    cpus: 1
+    mem_limit: 256m
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/b2_key_id)"
+        AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/b2_application_key)";
+        restic snapshots >/dev/null 2>&1 || restic init;
+        while :; do
+        restic unlock >/dev/null 2>&1;
+        restic backup --quiet /data
+        && restic forget --quiet --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+        || echo "backup failed, retrying in 24h";
+        sleep 24h & wait $$!;
+        done
+    environment:
+      RESTIC_REPOSITORY_FILE: /run/secrets/restic_repository
+      RESTIC_PASSWORD_FILE: /run/secrets/restic_password
+    secrets:
+      - restic_repository
+      - restic_password
+      - b2_key_id
+      - b2_application_key
+    volumes:
+      - pgbackups:/data/pgbackups:ro
+      - seaweeddata:/data/seaweeddata:ro
+    networks:
+      - data
+
   otel-collector:
     profiles: [observability]
 
@@ -31,3 +65,13 @@ services:
 
   grafana:
     profiles: [observability]
+
+secrets:
+  restic_repository:
+    file: ./Infrastructure/secrets/restic-repository.secret
+  restic_password:
+    file: ./Infrastructure/secrets/restic-password.secret
+  b2_key_id:
+    file: ./Infrastructure/secrets/b2-key-id.secret
+  b2_application_key:
+    file: ./Infrastructure/secrets/b2-application-key.secret

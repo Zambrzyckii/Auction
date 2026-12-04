@@ -50,6 +50,7 @@ When the rollback fails as well, the script stops at that command and exits with
 - `gateway` also swaps the mounted server file for [`server-edge.conf`](../../Infrastructure/gateway/server-edge.conf), which trusts the `X-Forwarded-For` header from the edge (`real_ip`), so the nginx rate limits and the access log key on players instead of on Docker's bridge gateway, through which every connection from the host arrives.
 - `otel-collector`, `prometheus`, `tempo` and `grafana` move behind the `observability` profile and start only with `--profile observability`.
 - `pgbackup` probes its health every 15 s instead of the image's 5 minutes, so `up --wait` does not stall on its first probe.
+- `restic` joins as a production-only service: once at start and then every 24 hours it copies the `pgbackups` and `seaweeddata` volumes to an off-host restic repository on Backblaze B2, encrypted client side, keeping 7 daily, 4 weekly and 6 monthly snapshots ([operations.md](operations.md#off-host-copies)).
 
 ## Secrets
 
@@ -80,7 +81,8 @@ The three secrets live in the GitHub environment `production`, not in the reposi
    ```
 
    `docker restart edge-caddy-1` applies the edit (the Caddy admin API is off). Caddy then issues and renews the Let's Encrypt certificate on its own, so the domain never appears in this repository.
-6. The environment `production` in the GitHub repository, limited to `main`, with the three secrets.
+6. A private Backblaze B2 bucket with an application key scoped to it, for the off-host backups. Overwrite three placeholder files in `Infrastructure/secrets/` with the real values: `restic-repository.secret` with `s3:https://<endpoint>/<bucket>`, `b2-key-id.secret` with the keyID and `b2-application-key.secret` with the applicationKey. Keep a copy of the generated `restic-password.secret` away from the host, because without it the backups cannot be read.
+7. The environment `production` in the GitHub repository, limited to `main`, with the three secrets.
 
 ## Known limitations
 
