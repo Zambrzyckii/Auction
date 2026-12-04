@@ -43,20 +43,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - id: nginx
+        run: |
+          image=$(grep -om1 'nginx:[0-9.]*-alpine' Frontend/Dockerfile)
+          test -n "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       - run: >-
           docker run --rm -e NGINX_ENTRYPOINT_QUIET_LOGS=1
           -v "$PWD/Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro"
           -v "$PWD/Infrastructure/gateway/server-dev.conf:/etc/nginx/server.conf:ro"
           -v "$PWD/Infrastructure/gateway/server-common.conf:/etc/nginx/server-common.conf:ro"
           -v "$PWD/Infrastructure/gateway/hsts.conf:/etc/nginx/hsts.conf:ro"
-          nginx:1.28.3-alpine nginx -t
+          ${{ steps.nginx.outputs.image }} nginx -t
       - run: >-
           docker run --rm -e NGINX_ENTRYPOINT_QUIET_LOGS=1
           -v "$PWD/Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro"
           -v "$PWD/Infrastructure/gateway/server-edge.conf:/etc/nginx/server.conf:ro"
           -v "$PWD/Infrastructure/gateway/server-common.conf:/etc/nginx/server-common.conf:ro"
           -v "$PWD/Infrastructure/gateway/hsts.conf:/etc/nginx/hsts.conf:ro"
-          nginx:1.28.3-alpine nginx -t
+          ${{ steps.nginx.outputs.image }} nginx -t
 
   compose-config:
     runs-on: ubuntu-latest
