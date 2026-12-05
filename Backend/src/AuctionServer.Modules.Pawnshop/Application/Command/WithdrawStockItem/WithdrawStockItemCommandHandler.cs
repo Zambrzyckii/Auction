@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Pawnshop.Application.Interfaces;
 using AuctionServer.Modules.Pawnshop.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -18,14 +17,9 @@ public class WithdrawStockItemCommandHandler(IPawnshopRepository repository) : I
         item.Withdraw(DateTime.UtcNow);
 
         var eventId = Guid.NewGuid();
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(PawnshopItemWithdrawnEvent),
-            Content = JsonSerializer.Serialize(new PawnshopItemWithdrawnEvent(
+        var outboxMessage = OutboxMessage.From(new PawnshopItemWithdrawnEvent(
                 eventId, item.PublicPawnshopId, item.PublicStockItemId, item.UserId, item.Name,
-                item.Rarity.ToString(), item.Price))
-        };
+                item.Rarity.ToString(), item.Price));
         await repository.SaveChangesWithOutboxAsync(outboxMessage, CancellationToken.None);
     }
 }

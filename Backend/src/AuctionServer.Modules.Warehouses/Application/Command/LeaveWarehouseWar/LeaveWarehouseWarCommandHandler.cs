@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Warehouses.Application.Interfaces;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Shared.Integration.Events.Funds;
@@ -16,13 +15,8 @@ public class LeaveWarehouseWarCommandHandler(IWarehouseRepository repository)
 
         // The refund is harmless when no lock was confirmed yet: Wallets treats a missing lock as a valid outcome.
         var eventId = Guid.NewGuid();
-        var refund = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(FundsUnlockRequestedEvent),
-            Content = JsonSerializer.Serialize(new FundsUnlockRequestedEvent(
-                eventId, request.PublicWarehouseId, request.UserId))
-        };
+        var refund = OutboxMessage.From(new FundsUnlockRequestedEvent(
+                eventId, request.PublicWarehouseId, request.UserId));
         await repository.SaveWarWithOutboxAsync(refund, token);
     }
 }

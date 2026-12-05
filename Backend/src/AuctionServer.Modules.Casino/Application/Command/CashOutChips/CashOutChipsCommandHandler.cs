@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Casino.Application.Interfaces;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Shared.Integration.Events.Casino;
@@ -14,12 +13,7 @@ public class CashOutChipsCommandHandler(ICasinoRepository repository) : IRequest
         account.CashOut(request.Amount);
 
         var eventId = Guid.NewGuid();
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(CasinoCashOutEvent),
-            Content = JsonSerializer.Serialize(new CasinoCashOutEvent(eventId, request.UserId, request.Amount))
-        };
+        var outboxMessage = OutboxMessage.From(new CasinoCashOutEvent(eventId, request.UserId, request.Amount));
         await repository.SaveChangesWithOutboxAsync(outboxMessage, token);
     }
 }

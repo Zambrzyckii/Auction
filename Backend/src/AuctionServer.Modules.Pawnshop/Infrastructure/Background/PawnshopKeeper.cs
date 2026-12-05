@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Pawnshop.Application.Options;
 using AuctionServer.Modules.Pawnshop.Domain.Entities;
 using AuctionServer.Modules.Pawnshop.Domain.Enums;
@@ -95,13 +94,8 @@ public sealed class PawnshopKeeper(IServiceProvider serviceProvider, ILogger<Paw
         foreach (var batch in StockItem.SellDue(dueItems, now))
         {
             var eventId = Guid.NewGuid();
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(PawnshopPayoutEvent),
-                Content = JsonSerializer.Serialize(new PawnshopPayoutEvent(
-                    eventId, batch.PublicPawnshopId, batch.UserId, batch.Amount))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new PawnshopPayoutEvent(
+                    eventId, batch.PublicPawnshopId, batch.UserId, batch.Amount)));
         }
 
         await context.SaveChangesAsync(token);
@@ -120,13 +114,8 @@ public sealed class PawnshopKeeper(IServiceProvider serviceProvider, ILogger<Paw
         foreach (var shop in dueShops)
         {
             var (requestId, rarity) = shop.RequestSpawn(now);
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = requestId,
-                Type = nameof(PawnshopStockRequestedEvent),
-                Content = JsonSerializer.Serialize(new PawnshopStockRequestedEvent(
-                    requestId, shop.PublicPawnshopId, [rarity.ToString()]))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new PawnshopStockRequestedEvent(
+                    requestId, shop.PublicPawnshopId, [rarity.ToString()])));
         }
 
         await context.SaveChangesAsync(token);

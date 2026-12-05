@@ -41,13 +41,8 @@ public sealed class FundsLockedEventHandler(IAuctionRepository repository) : INo
             Amount = auction.CurrentPrice
         });
 
-        return new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(BidPlacedEvent),
-            Content = JsonSerializer.Serialize(new BidPlacedEvent(eventId, auction.PublicAuctionId,
-                auction.CurrentWinningUserId!.Value, previousWinnerId, auction.CurrentPrice, previousPrice))
-        };
+        return OutboxMessage.From(new BidPlacedEvent(eventId, auction.PublicAuctionId,
+                auction.CurrentWinningUserId!.Value, previousWinnerId, auction.CurrentPrice, previousPrice));
     }
 
     private static OutboxMessage RejectBidAndRequestUnlock(Auction auction, Guid eventId, Guid bidderUserId)

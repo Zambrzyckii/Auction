@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Banking.Application.Options;
 using AuctionServer.Modules.Banking.Domain.Entities;
 using AuctionServer.Modules.Banking.Domain.Enums;
@@ -115,13 +114,8 @@ public sealed class BankKeeper(IServiceProvider serviceProvider, ILogger<BankKee
         {
             var outstanding = loan.RequestCollection(now);
             var eventId = Guid.NewGuid();
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(LoanRepaymentRequestedEvent),
-                Content = JsonSerializer.Serialize(new LoanRepaymentRequestedEvent(
-                    eventId, loan.PublicLoanId, loan.UserId, outstanding))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new LoanRepaymentRequestedEvent(
+                    eventId, loan.PublicLoanId, loan.UserId, outstanding)));
         }
     }
 }

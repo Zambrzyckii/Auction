@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Banking.Application.Interfaces;
 using AuctionServer.Modules.Banking.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -18,13 +17,8 @@ public class RepayLoanCommandHandler(IBankingRepository repository) : IRequestHa
         var outstanding = loan.RequestCollection(DateTime.UtcNow);
 
         var eventId = Guid.NewGuid();
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(LoanRepaymentRequestedEvent),
-            Content = JsonSerializer.Serialize(new LoanRepaymentRequestedEvent(
-                eventId, loan.PublicLoanId, loan.UserId, outstanding))
-        };
+        var outboxMessage = OutboxMessage.From(new LoanRepaymentRequestedEvent(
+                eventId, loan.PublicLoanId, loan.UserId, outstanding));
         await repository.SaveLoanWithOutboxAsync(outboxMessage, CancellationToken.None);
     }
 }

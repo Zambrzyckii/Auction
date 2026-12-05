@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Pawnshop.Application.Interfaces;
 using AuctionServer.Modules.Pawnshop.Application.Options;
 using AuctionServer.Modules.Pawnshop.Domain.Entities;
@@ -16,14 +15,9 @@ public class OpenPawnshopCommandHandler(IPawnshopRepository repository, Pawnshop
         var shop = Shop.Open(request.UserId, DateTime.UtcNow);
 
         var eventId = Guid.NewGuid();
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(PawnshopPaymentRequestedEvent),
-            Content = JsonSerializer.Serialize(new PawnshopPaymentRequestedEvent(
+        var outboxMessage = OutboxMessage.From(new PawnshopPaymentRequestedEvent(
                 eventId, shop.PublicPawnshopId, shop.PendingPaymentId!.Value, request.UserId,
-                options.PremisesPrice, options.PremisesRequiredTurnover))
-        };
+                options.PremisesPrice, options.PremisesRequiredTurnover));
         await repository.SaveNewShopWithOutboxAsync(shop, outboxMessage, token);
         return shop.PublicPawnshopId;
     }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Wallets.Domain.Entities;
 using AuctionServer.Shared.Infrastructure.Inbox;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -22,13 +21,8 @@ public class WalletDbContext(DbContextOptions<WalletDbContext> options) : DbCont
             foreach (var levelUp in entry.Entity.TakePendingLevelUps())
             {
                 var eventId = Guid.NewGuid();
-                OutboxMessages.Add(new OutboxMessage
-                {
-                    Id = eventId,
-                    Type = nameof(PlayerLevelledUpEvent),
-                    Content = JsonSerializer.Serialize(new PlayerLevelledUpEvent(
-                        eventId, entry.Entity.UserId, levelUp.FromLevel, levelUp.ToLevel, levelUp.Reward))
-                });
+                OutboxMessages.Add(OutboxMessage.From(new PlayerLevelledUpEvent(
+                        eventId, entry.Entity.UserId, levelUp.FromLevel, levelUp.ToLevel, levelUp.Reward)));
             }
         }
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

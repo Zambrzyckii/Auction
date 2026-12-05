@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Auctions.Application.Interfaces.Persistence;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Shared.Integration.Events.Funds;
@@ -15,13 +14,8 @@ public sealed class PlaceBidCommandHandler(IAuctionRepository repository) : IReq
         var eventId = Guid.NewGuid();
         currentAuction.RequestBid(command.BidderId, command.NewPrice, eventId);
 
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(FundsLockRequestedEvent),
-            Content = JsonSerializer.Serialize(new FundsLockRequestedEvent(eventId, currentAuction.PublicAuctionId,
-                command.BidderId, command.NewPrice))
-        };
+        var outboxMessage = OutboxMessage.From(new FundsLockRequestedEvent(eventId, currentAuction.PublicAuctionId,
+                command.BidderId, command.NewPrice));
 
         await repository.SaveChangesWithOutboxAsync(outboxMessage, token);
     }

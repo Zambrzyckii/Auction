@@ -1,3 +1,6 @@
+using System.Text.Json;
+using AuctionServer.Shared.Integration.Events;
+
 namespace AuctionServer.Shared.Infrastructure.Outbox;
 
 public sealed class OutboxMessage
@@ -12,6 +15,13 @@ public sealed class OutboxMessage
     public bool IsDead { get; private set; }
     public DateTime? NextAttemptOn { get; private set; } = null;
     public DateTime? LeasedUntil { get; private set; }
+
+    public static OutboxMessage From(IIntegrationEvent @event) => new()
+    {
+        Id = @event.EventId,
+        Type = @event.GetType().Name,
+        Content = JsonSerializer.Serialize<object>(@event)
+    };
 
     public void MarkAsProcessed() => ProcessedOn = DateTime.UtcNow;
 

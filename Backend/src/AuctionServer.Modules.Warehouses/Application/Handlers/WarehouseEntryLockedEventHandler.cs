@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Warehouses.Application.Interfaces;
 using AuctionServer.Modules.Warehouses.Application.Options;
 using AuctionServer.Modules.Warehouses.Domain.Enums;
@@ -26,13 +25,8 @@ public sealed class WarehouseEntryLockedEventHandler(IWarehouseRepository reposi
             }
 
             var replyId = Guid.NewGuid();
-            return new OutboxMessage
-            {
-                Id = replyId,
-                Type = nameof(FundsUnlockRequestedEvent),
-                Content = JsonSerializer.Serialize(new FundsUnlockRequestedEvent(
-                    replyId, notification.PublicWarehouseId, notification.UserId))
-            };
+            return OutboxMessage.From(new FundsUnlockRequestedEvent(
+                    replyId, notification.PublicWarehouseId, notification.UserId));
         }, cancellationToken);
     }
 }

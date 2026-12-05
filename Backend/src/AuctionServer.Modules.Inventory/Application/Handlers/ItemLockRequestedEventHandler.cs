@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Inventory.Application.Interfaces;
 using AuctionServer.Modules.Inventory.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -21,23 +20,13 @@ public sealed class ItemLockRequestedEventHandler(IItemRepository repository) : 
                 var item = await repository.GetUserItemAsync(notification.SellerUserId, notification.PublicItemId, cancellationToken);
                 item.LockForAuction(notification.PublicAuctionId);
 
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(ItemLockedEvent),
-                    Content = JsonSerializer.Serialize(new ItemLockedEvent(
-                        replyId, notification.PublicAuctionId, item.PublicItemId, item.Name, item.Rarity.ToString(), item.OfficialPrice))
-                };
+                reply = OutboxMessage.From(new ItemLockedEvent(
+                        replyId, notification.PublicAuctionId, item.PublicItemId, item.Name, item.Rarity.ToString(), item.OfficialPrice));
             }
             catch (Exception e) when (e is InventoryException.UserOrItemDoesntExistException or InventoryException.ItemNotAvailableException)
             {
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(ItemLockRejectedEvent),
-                    Content = JsonSerializer.Serialize(new ItemLockRejectedEvent(
-                        replyId, notification.PublicAuctionId, notification.PublicItemId, e.Message))
-                };
+                reply = OutboxMessage.From(new ItemLockRejectedEvent(
+                        replyId, notification.PublicAuctionId, notification.PublicItemId, e.Message));
             }
 
             return (OutboxMessage?)reply;

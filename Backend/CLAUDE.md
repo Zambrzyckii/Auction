@@ -234,7 +234,7 @@ AuctionServer.Modules.Pawnshop     pawnshop: turnover-gated premises, one bot sl
 AuctionServer.Modules.Casino       casino: wallet money exchanged 1:1 for chips through a purchase saga, european roulette and blackjack played synchronously on the chip balance, cash-outs excluded from turnover, CQS with EF Core for both
 AuctionServer.Modules.Profiles     player profiles: username snapshot + turnover-driven level mirrored from Wallets events, avatars in SeaweedFS behind IAvatarStorage, social links, friends, warehouse invites; the first consume-only module (inbox, no outbox, no background services)
 AuctionServer.Shared.Integration   shared contracts: integration events + AppException, the only contact surface between modules
-AuctionServer.Shared.Infrastructure shared messaging implementation: outbox (OutboxMessage, OutboxProcessor<TContext>, OutboxCourier), inbox (ProcessedMessage, InboxOperation.ApplyOnceAsync) and delivery (DeliveryDispatcher, DeliveryProcessor)
+AuctionServer.Shared.Infrastructure shared messaging implementation: outbox (OutboxMessage with the From factory, OutboxProcessor<TContext>, OutboxCourier), inbox (ProcessedMessage, InboxOperation.ApplyOnceAsync) and delivery (DeliveryDispatcher, DeliveryProcessor)
 ```
 
 ### Module wiring pattern
@@ -294,10 +294,13 @@ module's Application layer; retries and dead letters live per recipient on the d
 **Adding an integration event means registering it in `IntegrationEventTypes` and in the host's
 `IntegrationEventRecipients` map** — a type missing from either throws `NotSupportedException`, so the row retries
 and dead-letters instead of being delivered.
-The outbox row `Id` and the event's `EventId` are the same Guid by convention (`AuctionCloser.cs`,
-`PlaceBidCommandHandler.cs`, `CreateAuctionCommandHandler.cs`, `RegisterCommandHandler.cs`). The reply handlers mint
-a fresh Guid for the reply they emit and use it as both the reply row `Id` and the reply's `EventId` (all 14 reply
-sites, for example `var replyId = Guid.NewGuid()` in `ItemLockRequestedEventHandler.cs`), and the reply is correlated
+The outbox row `Id` and the event's `EventId` are the same Guid, enforced since 2026-12-05 by
+`OutboxMessage.From(IIntegrationEvent)` (`Shared.Infrastructure/Outbox/OutboxMessage.cs`), which every producer
+builds its rows with: `Id` comes from the event's `EventId`, `Type` from the runtime type name, `Content` from
+serializing the event (as `object`, so the runtime type is written, not the interface). `IIntegrationEvent`
+(`Shared.Integration/Events/`) extends MediatR `INotification` with the `EventId` getter and every event record
+implements it. The reply handlers mint a fresh Guid for the reply event (all 14 reply sites, for example
+`var replyId = Guid.NewGuid()` in `ItemLockRequestedEventHandler.cs`), and the reply is correlated
 with its request through the dedicated `RequestId` fields, as ADR-012 has described since `82d0e00`.
 
 Active event flows:
@@ -702,5 +705,4 @@ Still aspirational — verify before building on them:
 - **Auctions created before the saga** (any `ItemId`, no locked item) dead-letter in Inventory with a 404 when
   they close; Wallets still settles them correctly. Clean the dev database rather than special-casing them.
 
-Known debt worth keeping in mind: `AuctionActivatedEvent` has no module recipient (since 2026-11-04 it at least reaches the market exchange);
-`SellItemToShopCommandHandler.cs` breaks the "outbox `Id` == `EventId`" convention with two separate Guids.
+Known debt worth keeping in mind: `AuctionActivatedEvent` has no module recipient (since 2026-11-04 it at least reaches the market exchange).

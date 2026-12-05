@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Warehouses.Application.Interfaces;
 using AuctionServer.Modules.Warehouses.Application.Options;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -16,13 +15,8 @@ public class JoinWarehouseWarCommandHandler(IWarehouseRepository repository, War
         var eventId = Guid.NewGuid();
         war.Join(request.UserId, options.MaxPlayers, eventId);
 
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(WarehouseEntryLockRequestedEvent),
-            Content = JsonSerializer.Serialize(new WarehouseEntryLockRequestedEvent(
-                eventId, request.PublicWarehouseId, request.UserId, war.EntryFee))
-        };
+        var outboxMessage = OutboxMessage.From(new WarehouseEntryLockRequestedEvent(
+                eventId, request.PublicWarehouseId, request.UserId, war.EntryFee));
         await repository.SaveWarWithOutboxAsync(outboxMessage, token);
     }
 }
