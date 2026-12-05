@@ -148,6 +148,13 @@ rules bind every change it makes.
   longest original line, which keeps the bubble from `CORE_X + 1` inside the tenement span. The
   spec sums the Tiny5 advances measured in Firefox, so a new character needs its advance added
   to the table in `dialogue.spec.ts`.
+- The street crowd draws from the pools in `pixel/street/crowd.ts`. `WALKER_POOL` holds 15 looks
+  (the `PEOPLE` table of `scene.ts`, minus the picker with the cart and the two talkers) and
+  `CAR_POOL` holds 9 kinds (`CARS` in `actors.ts`). `CROWD` keeps its counts. A walker or car gets
+  a random look from `pickLook` when it is created and again each time it wraps around the world,
+  and the pick skips every look on screen while the pool has a free one. The stroller and the dog
+  are props (`PropKind`, `Walker.prop`), drawn beside the walker with the walk frame, and `propOf`
+  maps the look to its prop. The demo scenes keep their fixed actors.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule

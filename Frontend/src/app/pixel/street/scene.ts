@@ -5,8 +5,9 @@ import type { FontKey } from './pix';
 import { R, INK, Sprite, mix, measure, text } from './pix';
 import type { Building, BuildingId } from './city';
 import { boardHit, boardRect, compose, CORE, CORE_X } from './city';
-import type { PersonSpec, CarKind } from './actors';
+import type { PersonSpec, CarKind, PropKind } from './actors';
 import * as A from './actors';
+import { CAR_POOL, WALKER_POOL, pickLook, propOf } from './crowd';
 import { CHAT, nextExchange } from './dialogue';
 import { deviceScale, streetFit, widthScale } from './street-fit';
 import type { HudState } from './hud';
@@ -42,7 +43,7 @@ interface Actor {
 interface Walker extends Actor {
   k: string;
   y: number;
-  cart?: boolean;
+  prop?: PropKind;
 }
 interface Vehicle extends Actor {
   k: CarKind;
@@ -148,7 +149,7 @@ interface World {
   bg: HTMLCanvasElement;
   fg: HTMLCanvasElement;
   frames: Record<string, Directional>;
-  cart: { r: HTMLCanvasElement; l: HTMLCanvasElement };
+  props: Record<PropKind, Directional>;
   cars: Record<string, Directional>;
   beam: { r: HTMLCanvasElement; l: HTMLCanvasElement };
   pigeon: HTMLCanvasElement[];
@@ -195,7 +196,7 @@ function boardOutlineOf(city: World['city'], col: string) {
   return outlineOf({ s: mask }, col);
 }
 
-const PEOPLE: Record<string, PersonSpec> = {
+export const PEOPLE: Record<string, PersonSpec> = {
   picker: {
     skin: R.skinB,
     hair: 'beanie',
@@ -249,6 +250,59 @@ const PEOPLE: Record<string, PersonSpec> = {
     pose: 'carry',
   },
   clerk: { skin: R.skinC, hair: 'short', top: R.white, bottom: R.black, pose: 'case' },
+  skater: {
+    skin: R.skinB,
+    hair: 'cap',
+    capRamp: R.red,
+    top: R.green,
+    bottom: R.denim,
+    pose: 'board',
+    shoes: R.white,
+  },
+  punk: {
+    skin: R.skinC,
+    hair: 'mohawk',
+    hairRamp: R.gum,
+    top: R.black,
+    bottom: R.plum,
+    pose: 'walk',
+    stripe: R.red[3],
+    shoes: R.red,
+  },
+  deliverer: {
+    skin: R.skinA,
+    hair: 'cap',
+    capRamp: R.hoodie,
+    top: R.hoodie,
+    bottom: R.black,
+    pose: 'parcel',
+  },
+  parent: {
+    skin: R.skinB,
+    hair: 'long',
+    hairRamp: R.hair,
+    top: R.teal,
+    bottom: R.denim,
+    pose: 'push',
+  },
+  dogwalker: {
+    skin: R.skinC,
+    hair: 'beanie',
+    capRamp: R.purple,
+    top: R.moss,
+    bottom: R.grey,
+    pose: 'push',
+  },
+  builder: {
+    skin: R.skinA,
+    hair: 'hardhat',
+    capRamp: R.taxi,
+    top: R.hoodie,
+    bottom: R.coat,
+    pose: 'walk',
+    stripe: R.white[3],
+  },
+  student: { skin: R.skinB, hair: 'short', top: R.denim, bottom: R.olive, pose: 'pack' },
 };
 // How many people and cars the block holds at each meter stop. Index = stop.
 const CROWD = { walkers: [0, 1, 2, 3, 5], cars: [0, 0, 1, 1, 2] };
@@ -283,7 +337,10 @@ function build() {
       l: [0, 1, 2, 3].map((f) => cv(A.person(o, f).flipX())),
     };
   }
-  const cartS = A.cart();
+  const propFrames = (make: (f: number) => Sprite): Directional => ({
+    r: [0, 1, 2, 3].map((f) => cv(make(f))),
+    l: [0, 1, 2, 3].map((f) => cv(make(f).flipX())),
+  });
   const cars: Record<string, Directional> = {};
   for (const k of Object.keys(A.CARS) as CarKind[])
     cars[k] = {
@@ -302,7 +359,11 @@ function build() {
     bg: cv(city.bg),
     fg: cv(city.fg),
     frames,
-    cart: { r: cv(cartS), l: cv(cartS.flipX()) },
+    props: {
+      cart: propFrames(() => A.cart()),
+      stroller: propFrames(A.stroller),
+      dog: propFrames(A.dog),
+    },
     cars,
     beam: { r: cv(beamR), l: cv(beamL) },
     pigeon: [cv(A.pigeon(0)), cv(A.pigeon(1))],
@@ -478,12 +539,13 @@ class Scene {
     const walkers: Omit<Walker, 'dist'>[] = demo
       ? [{ k: 'hoodie', x: CORE_X + 180, y: G + 12, v: 12, d: 1 }]
       : [
-          { k: 'picker', x: 120, y: G + 10, v: 7, d: 1, cart: true },
+          { k: 'picker', x: 120, y: G + 10, v: 7, d: 1, prop: 'cart' },
           { k: 'boombox', x: 420, y: G + 13, v: 14, d: -1 },
           { k: 'suit', x: 300, y: G + 10, v: 16, d: 1 },
           { k: 'hoodie', x: 560, y: G + 13, v: 12, d: -1 },
         ];
     this.walkers = walkers.map((w) => ({ ...w, dist: 0 }));
+    if (!demo) for (const w of this.walkers) this.relook(w);
     const cars: Omit<Vehicle, 'dist' | 'wait'>[] = demo
       ? [{ k: 'taxi', x: CORE_X + 120, lane: 1, v: 18, d: 1 }]
       : [
@@ -493,6 +555,7 @@ class Scene {
           { k: 'sedan', x: 160, lane: 0, v: 30, d: -1 },
         ];
     this.cars = cars.map((c) => ({ ...c, dist: 0, wait: 0 }));
+    if (!demo) for (const c of this.cars) c.k = this.carFor(c);
     this.talk = { i: 0, since: 0 };
     this.puffs = [];
     this.puffClock = 0;
@@ -676,16 +739,29 @@ class Scene {
   setCrowd(stop: number) {
     if (this.opts.demo) return;
     const G = this.city.GROUND;
-    this.syncExtras(this.walkers, EXTRA_WALKERS, CROWD.walkers[stop], (spec) => ({
-      ...spec,
-      y: G + spec.y,
-      dist: 0,
-    }));
+    this.syncExtras(this.walkers, EXTRA_WALKERS, CROWD.walkers[stop], (spec) => {
+      const k = this.lookFor();
+      return { ...spec, k, prop: propOf(k), y: G + spec.y, dist: 0 };
+    });
     this.syncExtras(this.cars, EXTRA_CARS, CROWD.cars[stop], (spec) => ({
       ...spec,
+      k: this.carFor(),
       dist: 0,
       wait: 0,
     }));
+  }
+  lookFor(skip?: Walker) {
+    const inUse = this.walkers.filter((w) => w !== skip).map((w) => w.k);
+    return pickLook(WALKER_POOL, inUse, Math.random());
+  }
+  relook(w: Walker) {
+    if (w.prop === 'cart') return;
+    w.k = this.lookFor(w);
+    w.prop = propOf(w.k);
+  }
+  carFor(skip?: Vehicle) {
+    const inUse = this.cars.filter((c) => c !== skip).map((c) => c.k);
+    return pickLook(CAR_POOL, inUse, Math.random());
   }
   syncExtras<S extends { d: number }, T extends Actor>(
     list: T[],
@@ -1036,8 +1112,10 @@ class Scene {
       w.x += w.v * w.d * dt;
       w.dist += w.v * dt;
       if (w.leaving) continue;
-      if (w.x > W + 30) w.x = -30;
-      if (w.x < -30) w.x = W + 30;
+      if (w.x > W + 30 || w.x < -30) {
+        w.x = w.x > 0 ? -30 : W + 30;
+        if (!this.opts.demo) this.relook(w);
+      }
       if (this.opts.demo && w.x > this.vx + this.vw + 20) w.x = this.vx - 20;
     }
     this.walkers = this.walkers.filter((w) => !(w.leaving && this.offView(w)));
@@ -1050,6 +1128,7 @@ class Scene {
       c.dist += c.v * dt;
       if (this.pastExit(c, W) && !c.leaving) {
         c.x = this.reentryX(c, W);
+        if (!this.opts.demo) c.k = this.carFor(c);
         c.wait = this.opts.demo ? 0.4 : 1 + Math.random() * 3;
       }
     }
@@ -1357,8 +1436,10 @@ class Scene {
         fr = Math.floor(wk.dist / 2.6) % 4,
         set = wk.d > 0 ? f.r : f.l;
       this.blit(set[fr], wk.x - 10, wk.y - 26);
-      if (wk.cart)
-        this.blit(wk.d > 0 ? w.cart.r : w.cart.l, wk.d > 0 ? wk.x + 5 : wk.x - 24, wk.y - 15);
+      if (wk.prop) {
+        const prop = w.props[wk.prop][wk.d > 0 ? 'r' : 'l'][fr];
+        this.blit(prop, wk.d > 0 ? wk.x + 5 : wk.x - 5 - prop.width, wk.y - prop.height + 1);
+      }
     }
     this.blit(w.fg, 0, 0);
     if (!this.opts.demo && talk.side >= 0) {
