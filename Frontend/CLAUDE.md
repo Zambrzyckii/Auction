@@ -166,6 +166,22 @@ rules bind every change it makes.
   cart or stroller never start one, and nothing starts beside the two talkers, off screen or
   under reduced motion, where the loop does not run. `Scene.update` runs only the timers, and the
   poses come from the `idle` and `gesture` frames that `build` makes for every look.
+- The street runs a day cycle and sky events (`pixel/street/daycycle.ts`, drawn by `Scene.drawBackLayer`
+  and `Scene.drawNight`). `compose` bakes two layers, `back` (sky, skyline and the four filler
+  buildings) and `bg` (the six storefronts, the billboard, the sidewalk and the road), so the
+  loop can put the sky tint, the stars and the sky events between them. The cycle is 480 s long
+  and starts at dusk on every load, which is the baked look with no tint. `tintAt` gives a tint over
+  the sky and skyline (`sky`), a lighter one over everything else (`street`, with the billboard
+  rectangle left out) and a `night` amount from 0 to 1. The baked sprites are never re-painted.
+  At night windows light up one by one (`city.lights`, the unlit windows that `win` logs plus
+  dots on the skyline), the moon, the stars and the lamp cones fade in and the car beams
+  brighten. The speech bubbles and the billboard HUD are drawn after all of it, so they stay untinted. One event at a time
+  starts 45 to 120 s after the last (plane with a banner from `BANNERS`, helicopter, blimp, a
+  flock of birds, and a shooting star only while `night` is at least 0.6). Events are drawn
+  before `bg`, so buildings and the billboard hide them and nothing flies over the HUD. Under
+  reduced motion the loop never runs, so the scene stays on the first dusk frame and no event
+  starts. The loop pauses the cycle with the rest of the scene when the canvas is off screen
+  or the tab is hidden.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule

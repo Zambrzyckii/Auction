@@ -21,6 +21,7 @@ import {
   ri,
   rampOf,
 } from './pix';
+import { SUN_AT } from './daycycle';
 import { BANK_PLATE, BANK_SCREEN, BLADE, MARQUEE, PAWN_SIGN } from './signs';
 const GROUND = 138,
   H = 180,
@@ -123,6 +124,16 @@ function reflect(s: Sprite, x: number, y: number, w: number, h: number, ramp: Ra
     if (i + 1 < x + w && i + 1 >= x) s.set(i + 1, y + k, ramp[3]);
   }
 }
+interface Light {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const WIN_LOG = new WeakMap<Sprite, Light[]>();
+const SKY_DIM = ['#352c4e', '#43355a'];
+let skyDots: [number, number][] = [];
+
 function win(s: Sprite, x: number, y: number, w: number, h: number, o: WinOpts = {}) {
   const fr = o.frame || R.paper;
   s.hline(x - 1, y - 2, w + 2, R.concrete[3]);
@@ -144,12 +155,19 @@ function win(s: Sprite, x: number, y: number, w: number, h: number, o: WinOpts =
       s.rect(gx + Math.floor(gw / 2), gy + gh - 5, 3, 5, R.lit[0]);
       s.rect(gx + Math.floor(gw / 2), gy + gh - 7, 3, 2, R.lit[0]);
     }
-  } else if (o.blinds) {
-    for (let j = 0; j < gh; j++) s.hline(gx, gy + j, gw, j % 2 ? R.paper[1] : R.paper[2]);
   } else {
-    s.rect(gx, gy, gw, gh, R.glass[1]);
-    s.hline(gx, gy, gw, R.glass[0]);
-    reflect(s, gx, gy + 1, gw, gh - 1, R.glass);
+    if (!o.tv) {
+      const log = WIN_LOG.get(s) ?? [];
+      log.push({ x: gx, y: gy, w: gw, h: o.ac ? gh - 5 : gh });
+      WIN_LOG.set(s, log);
+    }
+    if (o.blinds) {
+      for (let j = 0; j < gh; j++) s.hline(gx, gy + j, gw, j % 2 ? R.paper[1] : R.paper[2]);
+    } else {
+      s.rect(gx, gy, gw, gh, R.glass[1]);
+      s.hline(gx, gy, gw, R.glass[0]);
+      reflect(s, gx, gy + 1, gw, gh - 1, R.glass);
+    }
   }
   if (o.split !== false) s.hline(x, y + Math.floor(h / 2), w, fr[2]);
   s.hline(x - 1, y + h, w + 2, R.concrete[3]);
@@ -1007,7 +1025,10 @@ function skyline(W: number, s: Sprite) {
         for (let i = x + 2; i < x + w - 2; i += 3) {
           const r = rand();
           if (r < litP) s.set(i, j, winLit);
-          else if (r < 0.32) s.set(i, j, winDim);
+          else if (r < 0.32) {
+            s.set(i, j, winDim);
+            if (j % 8 < 4 || i % 6 < 3) skyDots.push([i, j]);
+          }
         }
       x += w + ri(-2, 3);
     }
@@ -1126,18 +1147,53 @@ function trashCan() {
   return s.outline();
 }
 
+function lightsOf(buildings: Building[], fill: { s: Sprite; h: number }[], back: Sprite) {
+  const behind: Light[] = [],
+    front: Light[] = [];
+  const add = (list: Light[], sp: Sprite, ox: number, oy: number) => {
+    for (const r of WIN_LOG.get(sp) ?? []) list.push({ x: ox + r.x, y: oy + r.y, w: r.w, h: r.h });
+  };
+  const fillX = [CORE_X - 110, CORE_X - 54, CORE_X + CORE, CORE_X + CORE + 58];
+  fill.forEach((f, k) => add(behind, f.s, fillX[k] - 1, GROUND - f.h - 1));
+  for (const b of buildings) if (b.id !== 'pawn') add(front, b.s, b.x - 1, b.y - 1);
+  for (const [x, y] of skyDots)
+    if (SKY_DIM.includes(back.get(x, y) ?? '')) behind.push({ x, y, w: 1, h: 1 });
+  srand(61);
+  for (const list of [behind, front])
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = ri(0, i);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+  return { behind, front };
+}
+
+function sunCoverOf(skyOnly: Sprite, open: (x: number, y: number) => boolean) {
+  const s = new Sprite(44, 44);
+  for (let j = 0; j < 44; j++)
+    for (let i = 0; i < 44; i++) {
+      const x = SUN_AT.x - 22 + i,
+        y = SUN_AT.y - 22 + j;
+      if (Math.hypot(x + 0.5 - SUN_AT.x, y + 0.5 - SUN_AT.y) < 20 && open(x, y))
+        s.set(i, j, skyOnly.get(x - 32, y) ?? '#b85c55');
+    }
+  return s;
+}
+
 function compose(turnover: number) {
   const W = WORLD,
+    back = new Sprite(W, H),
     bg = new Sprite(W, H);
-  bg.stamp(sky(W), 0, 0);
-  skyline(W, bg);
+  const skyOnly = sky(W);
+  back.stamp(skyOnly, 0, 0);
+  skyDots = [];
+  skyline(W, back);
   const fill = [
     filler(91, 56, 78, R.brick),
     filler(92, 54, 66, R.tan),
     filler(93, 58, 84, R.mauve),
     filler(94, 52, 70, R.brick),
   ];
-  const place = (sp: Sprite, x: number, h: number) => bg.stamp(sp, x - 1, GROUND - h - 1);
+  const place = (sp: Sprite, x: number, h: number) => back.stamp(sp, x - 1, GROUND - h - 1);
   place(fill[0].s, CORE_X - 110, 78);
   place(fill[1].s, CORE_X - 54, 66);
   place(fill[2].s, CORE_X + CORE, 84);
@@ -1183,8 +1239,9 @@ function compose(turnover: number) {
         const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
         if (d > 1 || !bg.in(x, y)) continue;
         const t = 1 - d;
+        const layer = bg.get(x, y) ? bg : back;
         if (d < 0.45 || bayer(x, y) < t * 1.6)
-          bg.set(x, y, mix(bg.get(x, y)!, '#ffe2a8', strength * 0.38));
+          layer.set(x, y, mix(layer.get(x, y)!, '#ffe2a8', strength * 0.38));
       }
   };
   const fg = new Sprite(W, H);
@@ -1200,9 +1257,14 @@ function compose(turnover: number) {
     [trashCan(), CORE_X + 266, GROUND],
   ];
   for (const [sp, px, py] of props) fg.stamp(sp, px, py);
+  const openSky = (x: number, y: number) => y < GROUND && back.get(x, y) === skyOnly.get(x, y);
   return {
+    back,
     bg,
     fg,
+    lights: lightsOf(buildings, fill, back),
+    openSky,
+    sunCover: sunCoverOf(skyOnly, openSky),
     buildings,
     billboard: bill,
     manhole: st.manhole,
@@ -1214,7 +1276,7 @@ function compose(turnover: number) {
   };
 }
 
-export type { BuildingId, Building };
+export type { BuildingId, Building, Light };
 export {
   compose,
   GROUND,
