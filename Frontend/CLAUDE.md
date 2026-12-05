@@ -146,8 +146,8 @@ rules bind every change it makes.
   exchanges of two lines per speaker. `scene.ts` picks the next one with `nextExchange`, at random
   and never the one just shown. A line is at most `MAX_LINE_W` (61) art px wide, the width of the
   longest original line, which keeps the bubble from `CORE_X + 1` inside the tenement span. The
-  spec sums the Tiny5 advances measured in Firefox, so a new character needs its advance added
-  to the table in `dialogue.spec.ts`.
+  spec sums the Tiny5 advances measured in Firefox (`ADVANCE` in `dialogue.ts`), so a new
+  character needs its advance added to that table.
 - The street crowd draws from the pools in `pixel/street/crowd.ts`. `WALKER_POOL` holds 15 looks
   (the `PEOPLE` table of `scene.ts`, minus the picker with the cart and the two talkers) and
   `CAR_POOL` holds 9 kinds (`CARS` in `actors.ts`). `CROWD` keeps its counts. A walker or car gets
@@ -155,6 +155,17 @@ rules bind every change it makes.
   and the pick skips every look on screen while the pool has a free one. The stroller and the dog
   are props (`PropKind`, `Walker.prop`), drawn beside the walker with the walk frame, and `propOf`
   maps the look to its prop. The demo scenes keep their fixed actors.
+- Walkers start idle behaviours (`pixel/street/behaviours.ts`, driven by `Scene.stepAct` in
+  `scene.ts`). Each walker draws a start time 15 to 40 s ahead and, once it has passed, asks
+  `pickBehaviour` for one of eight behaviours that fit where it stands. The contextual ones weigh
+  three times the generic ones. A behaviour holds the walker still for 3 to 12 s, one at a time,
+  and then it walks on. The watch, the shoe and the coin fit anywhere. The window needs a
+  storefront (`WINDOW_TEXT`), the wave needs a second free walker, the hail needs a taxi in the
+  near lane that slows and stops at the kerb (`Vehicle.hail`, `taxiFactor`), the shoo needs the
+  pigeons ahead and the sniff is the dog walker at the hydrant (`city.hydrant`). Walkers with a
+  cart or stroller never start one, and nothing starts beside the two talkers, off screen or
+  under reduced motion, where the loop does not run. `Scene.update` runs only the timers, and the
+  poses come from the `idle` and `gesture` frames that `build` makes for every look.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule

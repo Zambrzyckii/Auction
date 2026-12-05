@@ -1206,6 +1206,7 @@ function compose(turnover: number) {
     buildings,
     billboard: bill,
     manhole: st.manhole,
+    hydrant: { x: CORE_X + 132 },
     lamps: lamps.map((l) => ({ x: l + 13, y: GROUND - 57 })),
     W,
     H,

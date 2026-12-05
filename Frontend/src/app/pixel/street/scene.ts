@@ -7,6 +7,19 @@ import type { Building, BuildingId } from './city';
 import { boardHit, boardRect, compose, CORE, CORE_X } from './city';
 import type { PersonSpec, CarKind, PropKind } from './actors';
 import * as A from './actors';
+import type { BehaviourKind, Situation } from './behaviours';
+import {
+  LENGTH,
+  RETRY_GAP,
+  WINDOW_TEXT,
+  crouching,
+  due,
+  nextStart,
+  pickBehaviour,
+  poseOf,
+  taxiFactor,
+  taxiReleased,
+} from './behaviours';
 import { CAR_POOL, WALKER_POOL, pickLook, propOf } from './crowd';
 import { CHAT, nextExchange } from './dialogue';
 import { deviceScale, streetFit, widthScale } from './street-fit';
@@ -40,15 +53,27 @@ interface Actor {
   leaving?: boolean;
   spec?: unknown;
 }
+interface Act {
+  kind: BehaviourKind;
+  t0: number;
+  face: number;
+  partner?: Walker;
+  taxi?: Vehicle;
+  text?: string[];
+  shot?: boolean;
+}
 interface Walker extends Actor {
   k: string;
   y: number;
   prop?: PropKind;
+  act?: Act;
+  nextAt?: number;
 }
 interface Vehicle extends Actor {
   k: CarKind;
   lane: number;
   wait: number;
+  hail?: { stopX: number; stoppedAt: number };
 }
 interface WalkerSpec {
   k: string;
@@ -73,6 +98,7 @@ interface Pigeon {
   y: number;
   f: number;
   next: number;
+  fly?: { t0: number; dx: number };
 }
 interface Part {
   kind: PartKind;
@@ -149,6 +175,7 @@ interface World {
   bg: HTMLCanvasElement;
   fg: HTMLCanvasElement;
   frames: Record<string, Directional>;
+  poses: Record<string, { idle: Directional; gest: Directional }>;
   props: Record<PropKind, Directional>;
   cars: Record<string, Directional>;
   beam: { r: HTMLCanvasElement; l: HTMLCanvasElement };
@@ -331,10 +358,16 @@ function build() {
   if (shared) return shared;
   const city = compose(0);
   const frames: Record<string, Directional> = {};
+  const poses: World['poses'] = {};
+  const dirFrames = (o: PersonSpec, idx: number[]): Directional => ({
+    r: idx.map((f) => cv(A.person(o, f))),
+    l: idx.map((f) => cv(A.person(o, f).flipX())),
+  });
   for (const [k, o] of Object.entries(PEOPLE)) {
-    frames[k] = {
-      r: [0, 1, 2, 3].map((f) => cv(A.person(o, f))),
-      l: [0, 1, 2, 3].map((f) => cv(A.person(o, f).flipX())),
+    frames[k] = dirFrames(o, [0, 1, 2, 3]);
+    poses[k] = {
+      idle: dirFrames({ ...o, pose: 'idle' }, [0]),
+      gest: dirFrames({ ...o, pose: 'gesture' }, [0, 1]),
     };
   }
   const propFrames = (make: (f: number) => Sprite): Directional => ({
@@ -359,6 +392,7 @@ function build() {
     bg: cv(city.bg),
     fg: cv(city.fg),
     frames,
+    poses,
     props: {
       cart: propFrames(() => A.cart()),
       stroller: propFrames(A.stroller),
@@ -403,6 +437,8 @@ function talkPhase(since: number): { side: number; dots?: boolean; show?: boolea
   if (since < second + say) return { side: 1, show: true };
   return { side: -1 };
 }
+const PIGEON_FLIGHT = 1.6,
+  PIGEON_AWAY = 4.5;
 const HUD_COUNT_MS = 900;
 const LEVEL_UP_FILL_MS = 420;
 const GOLD_MS = 1600;
@@ -468,6 +504,16 @@ class Scene {
   puffs!: Puff[];
   puffClock!: number;
   pigeons!: Pigeon[];
+  sit: Situation = {
+    reduced: false,
+    talkers: false,
+    prop: undefined,
+    shop: null,
+    partner: false,
+    taxi: false,
+    pigeons: false,
+    hydrant: false,
+  };
   vw!: number;
   vh!: number;
   vx!: number;
@@ -787,6 +833,122 @@ class Scene {
   }
   offView(a: Actor) {
     return a.x < this.vx - 40 || a.x > this.vx + this.vw + 40;
+  }
+
+  // ----- walker behaviours: one at a time per walker, only where they fit -----
+  stepAct(w: Walker) {
+    w.nextAt ??= nextStart(this.t, Math.random());
+    if (w.act) {
+      if (!this.actAlive(w, w.act)) this.endAct(w);
+      return;
+    }
+    if (!w.leaving) this.tryAct(w);
+  }
+  tryAct(w: Walker) {
+    if (!due(false, this.t, w.nextAt!)) return;
+    const inView = w.x > this.vx + 8 && w.x < this.vx + this.vw - 8;
+    const kind = inView ? pickBehaviour(this.situationOf(w), Math.random()) : null;
+    if (kind) this.startAct(w, kind);
+    else w.nextAt = this.t + RETRY_GAP;
+  }
+  situationOf(w: Walker): Situation {
+    const s = this.sit;
+    s.reduced = this.reduced;
+    s.talkers = this.nearTalkers(w);
+    s.prop = w.prop;
+    s.shop = this.shopAt(w.x);
+    s.partner = this.partnerOf(w) !== null;
+    s.taxi = this.taxiFor(w) !== null;
+    s.pigeons = this.pigeonsAhead(w);
+    s.hydrant = Math.abs(w.x - this.hydrantStop(w)) <= 6;
+    return s;
+  }
+  nearTalkers(w: Walker) {
+    return w.x > CORE_X - 20 && w.x < CORE_X + 85;
+  }
+  shopAt(x: number) {
+    const b = this.city.buildings.find(
+      (o) => o.id in WINDOW_TEXT && x > o.x + 10 && x < o.x + o.w - 10,
+    );
+    return b ? b.id : null;
+  }
+  partnerOf(w: Walker) {
+    const o = this.walkers.find(
+      (p) =>
+        p !== w &&
+        !p.act &&
+        !p.leaving &&
+        !p.prop &&
+        !this.nearTalkers(p) &&
+        Math.abs(p.x - w.x) >= 18 &&
+        Math.abs(p.x - w.x) <= 70 &&
+        p.x > this.vx + 8 &&
+        p.x < this.vx + this.vw - 8,
+    );
+    return o ?? null;
+  }
+  taxiFor(w: Walker) {
+    const half = this.w.cars['taxi'].r[0].width / 2;
+    const c = this.cars.find((car) => {
+      if (car.k !== 'taxi' || car.lane !== 0 || car.wait > 0 || car.hail || car.leaving)
+        return false;
+      const gap = (w.x - (car.x + half)) * car.d;
+      return gap >= 40 && gap <= 150 && car.x > this.vx && car.x < this.vx + this.vw - 40;
+    });
+    return c ?? null;
+  }
+  pigeonsAhead(w: Walker) {
+    if (this.pigeons.length < 2 || this.pigeons[0].fly) return false;
+    const gap = (this.pigeons[1].x - w.x) * w.d;
+    return gap >= 16 && gap <= 55;
+  }
+  hydrantStop(w: Walker) {
+    const hx = this.city.hydrant.x;
+    return w.d > 0 ? hx - 20 : hx + 21;
+  }
+  startAct(w: Walker, kind: BehaviourKind) {
+    const act: Act = { kind, t0: this.t, face: w.d };
+    w.act = act;
+    if (kind === 'window') act.text = WINDOW_TEXT[this.shopAt(w.x)!];
+    if (kind === 'wave') {
+      const o = this.partnerOf(w)!;
+      act.partner = o;
+      act.face = Math.sign(o.x - w.x) || w.d;
+      o.act = { kind, t0: this.t, face: -act.face, partner: w };
+    }
+    if (kind === 'hail') {
+      const c = this.taxiFor(w)!;
+      act.taxi = c;
+      act.face = -c.d;
+      c.hail = { stopX: w.x - this.w.cars['taxi'].r[0].width / 2, stoppedAt: -1 };
+    }
+  }
+  actAlive(w: Walker, act: Act) {
+    const elapsed = this.t - act.t0;
+    if (w.leaving || elapsed >= LENGTH[act.kind]) return false;
+    if (act.kind === 'wave') return act.partner?.act?.partner === w;
+    if (act.kind === 'hail') return !!act.taxi?.hail && act.taxi.k === 'taxi';
+    if (act.kind === 'shoo' && !act.shot && elapsed > 1) {
+      act.shot = true;
+      for (const p of this.pigeons) p.fly = { t0: this.t, dx: Math.sign(p.x - w.x) || 1 };
+    }
+    return true;
+  }
+  endAct(w: Walker) {
+    if (w.act?.taxi) w.act.taxi.hail = undefined;
+    w.act = undefined;
+    w.nextAt = nextStart(this.t, Math.random());
+  }
+  hailFactor(c: Vehicle) {
+    const h = c.hail;
+    if (!h) return 1;
+    const remaining = (h.stopX - c.x) * c.d;
+    if (h.stoppedAt < 0 && remaining <= 0.6) h.stoppedAt = this.t;
+    if (taxiReleased(h.stoppedAt, this.t)) {
+      c.hail = undefined;
+      return 1;
+    }
+    return taxiFactor(remaining, h.stoppedAt, this.t);
   }
 
   // ----- effects for the meter -----
@@ -1109,6 +1271,8 @@ class Scene {
     this.t += rawDt;
     const W = this.city.W;
     for (const w of this.walkers) {
+      if (!this.opts.demo) this.stepAct(w);
+      if (w.act) continue;
       w.x += w.v * w.d * dt;
       w.dist += w.v * dt;
       if (w.leaving) continue;
@@ -1124,9 +1288,11 @@ class Scene {
         c.wait -= dt;
         continue;
       }
-      c.x += c.v * c.d * dt;
-      c.dist += c.v * dt;
+      const k = this.hailFactor(c);
+      c.x += c.v * k * c.d * dt;
+      c.dist += c.v * k * dt;
       if (this.pastExit(c, W) && !c.leaving) {
+        c.hail = undefined;
         c.x = this.reentryX(c, W);
         if (!this.opts.demo) c.k = this.carFor(c);
         c.wait = this.opts.demo ? 0.4 : 1 + Math.random() * 3;
@@ -1150,6 +1316,7 @@ class Scene {
     }
     this.puffs = this.puffs.filter((p) => p.age < p.life);
     for (const p of this.pigeons) {
+      if (p.fly && this.t - p.fly.t0 > PIGEON_AWAY) p.fly = undefined;
       p.next -= rawDt;
       if (p.next < 0) {
         p.f = 1 - p.f;
@@ -1195,6 +1362,92 @@ class Scene {
   // drawing helpers: X and Y are world art coordinates, possibly fractional
   target() {
     return this.mode === 'snap' ? this.bctx : this.ctx;
+  }
+  drawWalker(wk: Walker) {
+    const w = this.w,
+      fr = Math.floor(wk.dist / 2.6) % 4,
+      side = (wk.act ? wk.act.face : wk.d) > 0 ? 'r' : 'l';
+    if (wk.act) this.drawAct(wk, wk.act, side);
+    else this.blit(w.frames[wk.k][side][fr], wk.x - 10, wk.y - 26);
+    if (!wk.prop) return;
+    const prop = w.props[wk.prop][wk.d > 0 ? 'r' : 'l'][fr],
+      bob = wk.act?.kind === 'sniff' ? Math.floor(this.t * 4) % 2 : 0;
+    this.blit(
+      prop,
+      wk.d > 0 ? wk.x + 5 : wk.x - 5 - prop.width,
+      wk.y - prop.height + 1 + (wk.prop === 'dog' ? bob : 0),
+    );
+  }
+  drawAct(wk: Walker, act: Act, side: 'r' | 'l') {
+    const w = this.w,
+      elapsed = this.t - act.t0,
+      pose = poseOf(act.kind),
+      set = w.poses[wk.k],
+      x = wk.x - 10,
+      y = wk.y - 26;
+    let img: HTMLCanvasElement;
+    if (pose === 'walk') img = w.frames[wk.k][side][1];
+    else if (pose === 'idle') img = set.idle[side][0];
+    else if (pose === 'watch') img = set.gest[side][1];
+    else img = set.gest[side][Math.floor(elapsed * 4) % 2];
+    if (crouching(act.kind, elapsed)) {
+      this.blitRows(img, x, y, 17, 11, 17);
+      this.blitRows(img, x, y, 0, 17, 5);
+    } else this.blit(img, x, y);
+    this.drawActFx(wk, act, elapsed, y);
+  }
+  drawActFx(wk: Walker, act: Act, elapsed: number, y: number) {
+    if (act.kind === 'watch' && Math.floor(elapsed * 3) % 2 === 0)
+      this.px(wk.x + (act.face > 0 ? 3 : -4), wk.y - 17, 1, 1, '#fff4c8');
+    if (act.kind === 'window' && act.text && elapsed > 0.5 && elapsed < LENGTH.window - 0.4) {
+      const img = this.bubble(act.text, 12);
+      this.blit(img, wk.x - 13, y - img.height + 1);
+    }
+    if (act.kind === 'coin' && elapsed > 0.1 && elapsed < 2.4) {
+      const fall = Math.min(1, elapsed / 0.7),
+        cx = wk.x + act.face * 6,
+        cy = wk.y - 14 + 13 * fall * fall;
+      this.px(cx, cy, 2, 2, GOLD);
+      this.px(cx, cy, 1, 1, '#fff4c8');
+    }
+  }
+  drawPigeon(p: Pigeon) {
+    if (!p.fly) {
+      this.blit(this.w.pigeon[p.f], p.x, p.y - 9);
+      return;
+    }
+    const e = this.t - p.fly.t0;
+    if (e >= PIGEON_FLIGHT) return;
+    this.blit(this.w.pigeon[Math.floor(e * 9) % 2], p.x + p.fly.dx * e * 34, p.y - 9 - e * 26);
+  }
+  blitRows(img: HTMLCanvasElement, x: number, y: number, sy: number, sh: number, dy: number) {
+    const c = this.target();
+    if (this.mode === 'snap')
+      c.drawImage(
+        img,
+        0,
+        sy,
+        img.width,
+        sh,
+        Math.round(x - this.vx),
+        Math.round(y + dy - this.vy),
+        img.width,
+        sh,
+      );
+    else {
+      const ds = this.ds;
+      c.drawImage(
+        img,
+        0,
+        sy,
+        img.width,
+        sh,
+        Math.round((x - this.vx) * ds),
+        Math.round((y + dy - this.vy) * ds),
+        img.width * ds,
+        sh * ds,
+      );
+    }
   }
   blit(img: HTMLCanvasElement, x: number, y: number, alpha?: number) {
     const c = this.target();
@@ -1420,7 +1673,7 @@ class Scene {
       const neonOk = since > 1.3 || [0, 1, 0, 1, 1][Math.floor((since - 0.9) * 12) % 5] === 1;
       if (since > 0.9 && neonOk) at('pawn', w.pawn.neon);
     } else at('pawn', w.pawn.boarded);
-    for (const p of this.pigeons) this.blit(w.pigeon[p.f], p.x, p.y - 9);
+    for (const p of this.pigeons) this.drawPigeon(p);
     const chat = CHAT[this.talk.i],
       tx = CORE_X + 4,
       ty = c.GROUND + 9,
@@ -1431,16 +1684,7 @@ class Scene {
       this.blit(w.frames['lady'].l[talk.side === 1 && talk.show ? flap : 0], tx + 15, ty - 26);
     }
     const walkers = this.walkers.slice().sort((a, b2) => a.y - b2.y);
-    for (const wk of walkers) {
-      const f = w.frames[wk.k],
-        fr = Math.floor(wk.dist / 2.6) % 4,
-        set = wk.d > 0 ? f.r : f.l;
-      this.blit(set[fr], wk.x - 10, wk.y - 26);
-      if (wk.prop) {
-        const prop = w.props[wk.prop][wk.d > 0 ? 'r' : 'l'][fr];
-        this.blit(prop, wk.d > 0 ? wk.x + 5 : wk.x - 5 - prop.width, wk.y - prop.height + 1);
-      }
-    }
+    for (const wk of walkers) this.drawWalker(wk);
     this.blit(w.fg, 0, 0);
     if (!this.opts.demo && talk.side >= 0) {
       const head = tx + 10 + talk.side * 15;
