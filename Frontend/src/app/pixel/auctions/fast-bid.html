@@ -1,0 +1,30 @@
+<button
+  type="button"
+  class="fast-bid"
+  [attr.aria-disabled]="blocked() ? 'true' : null"
+  [attr.aria-describedby]="noteId"
+  [attr.title]="reason()"
+  [attr.aria-busy]="pending() ? 'true' : null"
+  (pointerdown)="pointerDown($event)"
+  (pointerup)="abort()"
+  (pointercancel)="abort()"
+  (pointerleave)="abort()"
+  (keydown)="keyDown($event)"
+  (keyup)="keyUp($event)"
+  (blur)="abort()"
+  (contextmenu)="$event.preventDefault()"
+>
+  <span class="fb-label">{{ pending() ? 'Locking funds' : label() }}</span>
+  @if (amount() !== null && !blocked()) {
+    <span class="fb-amt">${{ amount() | number }}</span>
+  }
+  <span class="fb-tag">+5%</span>
+  <i class="fb-fill"></i>
+</button>
+<p
+  class="fast-note"
+  role="status"
+  [id]="noteId"
+  [attr.data-tone]="shownTone()"
+  [textContent]="shownNote()"
+></p>

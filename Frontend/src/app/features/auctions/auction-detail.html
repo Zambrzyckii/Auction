@@ -1,3 +1,5 @@
+<app-hall-nav [signedIn]="session.isLoggedIn()" />
+<p class="back"><a routerLink="/auctions">Back to all lots</a></p>
 <h2>Auction</h2>
 @if (poller.value(); as auction) {
   <app-auction-backdrop

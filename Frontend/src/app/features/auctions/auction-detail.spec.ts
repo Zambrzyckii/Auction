@@ -95,6 +95,14 @@ describe('AuctionDetail', () => {
     http.expectOne(BIDS_URL).flush(bids);
   }
 
+  it('renders the hall navigation and a link back to all lots', () => {
+    http.expectOne(URL).flush(auction({}));
+    flushBids([]);
+    fixture.detectChanges();
+    expect(el().querySelector('app-hall-nav')).not.toBeNull();
+    expect(el().querySelector('p.back a')?.getAttribute('href')).toBe('/auctions');
+  });
+
   it('shows an active auction with its countdown', () => {
     http.expectOne(URL).flush(auction({}));
     flushBids([]);

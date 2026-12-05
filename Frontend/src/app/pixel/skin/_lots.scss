@@ -1,0 +1,778 @@
+@use 'tools';
+
+@include tools.inside {
+  app-hall-nav {
+    display: block;
+  }
+
+  .hall-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--u) * 2);
+    border-bottom: var(--u) solid var(--m-panel2);
+  }
+
+  .hall-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 45px;
+    padding: 0 calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--m-text);
+    border-bottom: var(--u) solid transparent;
+    margin-bottom: calc(var(--u) * -1);
+  }
+
+  .hall-nav a:hover {
+    color: var(--m-taxi-hi);
+  }
+
+  .hall-nav a.active {
+    color: var(--m-taxi-hi);
+    border-bottom-color: var(--m-taxi-hi);
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    justify-self: start;
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back a {
+    text-decoration: none;
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back a::before {
+    content: '< ';
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: var(--u);
+    text-underline-offset: calc(var(--u) * 2);
+  }
+
+  app-auction-list > h2 + p {
+    display: none;
+  }
+
+  app-fast-bid {
+    display: grid;
+    gap: calc(var(--u) * 2);
+    min-width: 0;
+  }
+
+  app-fast-bid button.fast-bid {
+    position: relative;
+    display: flex;
+    justify-self: stretch;
+    width: 100%;
+    min-height: 56px;
+    overflow: hidden;
+    padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4);
+    background: linear-gradient(var(--m-taxi-hi) 0 var(--u), var(--m-taxi) var(--u));
+    box-shadow:
+      inset 0 var(--u) 0 #fff3b0,
+      inset 0 calc(var(--u) * -3) 0 var(--m-taxi-lo),
+      inset 0 calc(var(--u) * -4) 0 var(--m-ink);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  app-fast-bid button.fast-bid:hover {
+    transform: translateY(calc(var(--u) * -1));
+    filter: brightness(1.08);
+  }
+
+  app-fast-bid[data-holding] button.fast-bid,
+  app-fast-bid[data-holding] button.fast-bid:hover,
+  app-fast-bid button.fast-bid:active {
+    transform: translateY(var(--u));
+    filter: none;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-taxi-lo),
+      inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+  }
+
+  app-fast-bid button.fast-bid[aria-disabled='true'],
+  app-fast-bid button.fast-bid[aria-disabled='true']:hover,
+  app-fast-bid button.fast-bid[aria-disabled='true']:active {
+    color: var(--m-mute);
+    background: var(--m-panel2);
+    filter: none;
+    transform: none;
+    cursor: not-allowed;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel-hi),
+      inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+  }
+
+  app-fast-bid button.fast-bid[aria-disabled='true'][aria-busy='true'] {
+    color: var(--m-taxi-hi);
+  }
+
+  app-fast-bid .fb-label,
+  app-fast-bid .fb-amt,
+  app-fast-bid .fb-tag {
+    position: relative;
+    z-index: 1;
+  }
+
+  app-fast-bid .fb-amt {
+    font: 32px/16px var(--m-head);
+  }
+
+  app-fast-bid .fb-tag {
+    padding: 0 var(--u);
+    color: var(--m-taxi-hi);
+    background: var(--m-ink);
+  }
+
+  app-fast-bid button.fast-bid[aria-disabled='true'] .fb-tag {
+    display: none;
+  }
+
+  app-fast-bid .fb-fill {
+    position: absolute;
+    inset: 0;
+    background: rgb(23 18 28 / 0.38);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+  }
+
+  app-fast-bid[data-holding] .fb-fill {
+    transform: scaleX(1);
+  }
+
+  app-fast-bid button.fast-bid::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 28%;
+    background: linear-gradient(105deg, transparent 0 30%, var(--m-glint) 30% 60%, transparent 60%);
+    transform: translateX(-160%);
+    pointer-events: none;
+  }
+
+  app-fast-bid button.fast-bid[aria-disabled='true']::after {
+    display: none;
+  }
+
+  app-fast-bid .fast-note {
+    min-height: 16px;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-mute);
+  }
+
+  app-fast-bid .fast-note[data-tone='ok'] {
+    color: var(--m-green);
+  }
+
+  app-fast-bid .fast-note[data-tone='warn'] {
+    color: var(--m-taxi-hi);
+  }
+
+  app-fast-bid .fast-note[data-tone='bad'] {
+    color: var(--m-red-hi);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    app-fast-bid[data-holding] .fb-fill {
+      animation: lots-hold 450ms linear both;
+    }
+
+    app-fast-bid button.fast-bid:hover::after {
+      animation: lots-glint 0.55s steps(8, end);
+    }
+
+    app-fast-bid[data-rel='a'] button.fast-bid {
+      animation: lots-rel-a 0.24s steps(4, end);
+    }
+
+    app-fast-bid[data-rel='b'] button.fast-bid {
+      animation: lots-rel-b 0.24s steps(4, end);
+    }
+
+    @keyframes lots-hold {
+      0% {
+        transform: scaleX(0);
+      }
+
+      100% {
+        transform: scaleX(1);
+      }
+    }
+
+    @keyframes lots-glint {
+      100% {
+        transform: translateX(560%);
+      }
+    }
+
+    @keyframes lots-rel-a {
+      0% {
+        transform: translateY(var(--u));
+      }
+
+      50% {
+        transform: translateY(calc(var(--u) * -2));
+      }
+
+      100% {
+        transform: none;
+      }
+    }
+
+    @keyframes lots-rel-b {
+      0% {
+        transform: translateY(var(--u));
+      }
+
+      50% {
+        transform: translateY(calc(var(--u) * -2));
+      }
+
+      100% {
+        transform: none;
+      }
+    }
+  }
+
+  app-auction-list {
+    --lots-gavel: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2010%2010'%20shape-rendering%3D'crispEdges'%3E%3Crect%20x%3D'4'%20y%3D'0'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'3'%20y%3D'1'%20width%3D'3'%20height%3D'1'%2F%3E%3Crect%20x%3D'2'%20y%3D'2'%20width%3D'5'%20height%3D'1'%2F%3E%3Crect%20x%3D'1'%20y%3D'3'%20width%3D'5'%20height%3D'1'%2F%3E%3Crect%20x%3D'0'%20y%3D'4'%20width%3D'5'%20height%3D'1'%2F%3E%3Crect%20x%3D'1'%20y%3D'5'%20width%3D'3'%20height%3D'1'%2F%3E%3Crect%20x%3D'5'%20y%3D'5'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'2'%20y%3D'6'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'6'%20y%3D'6'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'7'%20y%3D'7'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'8'%20y%3D'8'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'9'%20y%3D'9'%20width%3D'1'%20height%3D'1'%2F%3E%3C%2Fsvg%3E");
+    --lots-plate-h: 176px;
+  }
+
+  app-auction-list table {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: calc(var(--u) * 4);
+  }
+
+  app-auction-list tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  app-auction-list tr:has(> td) {
+    --lots-plate: var(--m-common);
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: calc(var(--u) * 3);
+    padding: 0 0 calc(var(--u) * 4);
+    background: var(--m-panel);
+    border: var(--u) solid var(--m-ink);
+    box-shadow: inset 0 var(--u) 0 var(--m-panel2);
+  }
+
+  app-auction-list tr:has(> td):hover {
+    translate: 0 calc(var(--u) * -1);
+  }
+
+  app-auction-list tr:has(app-item-tile[data-rarity='Rare']) {
+    --lots-plate: var(--m-rare);
+  }
+
+  app-auction-list tr:has(app-item-tile[data-rarity='Epic']) {
+    --lots-plate: var(--m-epic);
+  }
+
+  app-auction-list tr:has(app-item-tile[data-rarity='Legendary']) {
+    --lots-plate: var(--m-legend);
+  }
+
+  app-auction-list tr:has(> td) > td {
+    min-width: 0;
+    margin-inline: calc(var(--u) * 4);
+    padding: 0;
+    border: 0;
+    font: 16px/16px var(--m-pixel);
+  }
+
+  app-auction-list tr:has(> td):hover > td {
+    background: none;
+  }
+
+  app-auction-list tr:has(> td) > td.lot,
+  app-auction-list tr:has(> td):hover > td.lot {
+    order: 1;
+    margin-inline: 0;
+    font: 27px/27px var(--m-head);
+    background:
+      linear-gradient(var(--m-ink), var(--m-ink)) 0 var(--lots-plate-h) / 100% var(--u) no-repeat,
+      linear-gradient(var(--lots-plate), var(--lots-plate)) 0 0 / 100% var(--lots-plate-h) no-repeat;
+  }
+
+  app-auction-list td.lot .lot-row {
+    display: grid;
+    justify-items: start;
+    padding-inline: calc(var(--u) * 4);
+  }
+
+  app-auction-list td.lot .lot-row > app-item-tile {
+    justify-self: center;
+    margin: calc((var(--lots-plate-h) - 96px - var(--u) * 2) / 2) calc(var(--u) * -4);
+  }
+
+  app-auction-list td:has(> .rarity) {
+    order: 2;
+    display: grid;
+    justify-items: start;
+    gap: calc(var(--u) * 3);
+  }
+
+  app-auction-list td:has(> .rarity)::after {
+    content: 'Price';
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  app-auction-list tr:has(> td) > td.price {
+    order: 3;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    max-width: calc(100% - var(--u) * 8);
+    box-sizing: border-box;
+    padding: 2px calc(var(--u) * 3);
+    font: 54px/54px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    color: var(--m-taxi-hi);
+    text-shadow: 0 0 8px rgb(246 220 106 / 0.55);
+    background: var(--m-field-lo);
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 var(--u) 0 #000,
+      0 0 0 var(--u) var(--m-panel2);
+    white-space: nowrap;
+    transform-origin: left center;
+  }
+
+  app-auction-list td.price::before {
+    content: '$';
+  }
+
+  app-auction-list tr[data-lead='me'] > td.price {
+    color: var(--m-green);
+    text-shadow: 0 0 8px rgb(140 192 99 / 0.55);
+  }
+
+  app-auction-list td.price app-price-bump > .tag {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--u) * 2);
+    z-index: 4;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  app-auction-list tr:has(> td) > td:has(> app-countdown) {
+    order: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: 27px/27px var(--m-head);
+  }
+
+  app-auction-list td:has(> app-countdown)::before {
+    content: 'Ends in';
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  app-auction-list tr:has(> td) > td.leader {
+    order: 5;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 3);
+    margin-inline: 0;
+    padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    background: var(--m-slat-lo);
+    border-block: var(--u) solid var(--m-ink);
+  }
+
+  app-auction-list tr:has(> td):hover > td.leader {
+    background: var(--m-slat-lo);
+  }
+
+  app-auction-list td.leader::before {
+    content: 'Leader';
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  app-auction-list td.leader > span {
+    overflow-wrap: anywhere;
+  }
+
+  app-auction-list td.leader > span.you {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--u);
+    padding: var(--u) calc(var(--u) * 2);
+    text-transform: uppercase;
+    color: var(--m-ink);
+    background: var(--m-taxi);
+    @include tools.cut-corners;
+  }
+
+  app-auction-list td.leader > span.you::before {
+    content: '';
+    width: 18px;
+    height: 18px;
+    margin: -1px 0;
+    background: var(--m-ink);
+    -webkit-mask: var(--lots-gavel) center / 100% 100% no-repeat;
+    mask: var(--lots-gavel) center / 100% 100% no-repeat;
+  }
+
+  app-auction-list tr[data-own='true'] > td.leader::after,
+  app-auction-list tr[data-outbid='true'] > td.leader::after {
+    margin-left: auto;
+    padding: var(--u) calc(var(--u) * 2);
+    text-transform: uppercase;
+    @include tools.cut-corners;
+  }
+
+  app-auction-list tr[data-own='true'] > td.leader::after {
+    content: 'Your lot';
+    color: var(--m-text);
+    background: var(--m-panel2);
+  }
+
+  app-auction-list tr[data-outbid='true'] > td.leader::after {
+    content: 'Outbid';
+    color: var(--m-paper);
+    background: var(--m-red-lo);
+  }
+
+  app-auction-list tr:has(> td) > td.act {
+    order: 6;
+    display: grid;
+    gap: calc(var(--u) * 2);
+  }
+
+  app-auction-list td.act > a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    color: var(--m-text);
+    text-decoration: none;
+    text-transform: uppercase;
+    background: var(--m-panel2);
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel-hi),
+      inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+    @include tools.cut-corners;
+  }
+
+  app-auction-list td.act > a:hover {
+    color: var(--m-taxi-hi);
+  }
+
+  app-auction-list tr[data-lead='me'] {
+    z-index: 1;
+    background: color-mix(in srgb, var(--m-panel) 86%, var(--m-green));
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel2),
+      0 0 0 var(--u) var(--m-green),
+      0 0 26px 4px rgb(140 192 99 / 0.5);
+  }
+
+  app-auction-list tr:has(> td)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  app-auction-list tr[data-hit]::before {
+    content: 'OUTBID';
+    position: absolute;
+    left: 50%;
+    top: calc(var(--lots-plate-h) / 2);
+    z-index: 3;
+    padding: var(--u) calc(var(--u) * 3);
+    font: 40px/40px var(--m-head);
+    white-space: nowrap;
+    color: var(--m-red-hi);
+    background: color-mix(in srgb, var(--m-ink) 86%, transparent);
+    border: var(--u) solid currentColor;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-8deg);
+  }
+
+  app-auction-list tr[data-hit]::after {
+    background: var(--m-red-hi);
+  }
+
+  app-auction-list tr[data-won]::after {
+    background: var(--m-green);
+    box-shadow: 0 0 70px 14px rgb(140 192 99 / 0.9);
+  }
+
+  app-auction-list tr[data-won] > td.price::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 4;
+    width: calc(var(--u) * 2);
+    height: calc(var(--u) * 2);
+    background: var(--m-taxi-hi);
+    box-shadow:
+      calc(var(--u) * -20) calc(var(--u) * -10) 0 var(--m-taxi-hi),
+      calc(var(--u) * 20) calc(var(--u) * -11) 0 var(--m-taxi-hi),
+      calc(var(--u) * -13) calc(var(--u) * 8) 0 var(--m-taxi-hi),
+      calc(var(--u) * 15) calc(var(--u) * 9) 0 var(--m-taxi-hi),
+      0 calc(var(--u) * -15) 0 var(--m-taxi-hi),
+      calc(var(--u) * -27) 0 0 var(--m-taxi-hi),
+      calc(var(--u) * 27) var(--u) 0 var(--m-taxi-hi),
+      0 calc(var(--u) * 13) 0 var(--m-taxi-hi);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    app-auction-list tr:has(> td) {
+      transition: translate 0.14s var(--m-ease);
+    }
+
+    app-auction-list tr:has(> td)[data-hit='a'][data-hit] {
+      z-index: 2;
+      animation:
+        x-drop 0.28s var(--m-ease) backwards,
+        lots-shake-a 0.6s steps(12, end);
+    }
+
+    app-auction-list tr:has(> td)[data-hit='b'][data-hit] {
+      z-index: 2;
+      animation:
+        x-drop 0.28s var(--m-ease) backwards,
+        lots-shake-b 0.6s steps(12, end);
+    }
+
+    app-auction-list tr[data-hit='a']::after {
+      animation: lots-flash-a 0.6s ease-out;
+    }
+
+    app-auction-list tr[data-hit='b']::after {
+      animation: lots-flash-b 0.6s ease-out;
+    }
+
+    app-auction-list tr[data-hit='a']::before {
+      animation: lots-slam-a 1.3s steps(13, end) both;
+    }
+
+    app-auction-list tr[data-hit='b']::before {
+      animation: lots-slam-b 1.3s steps(13, end) both;
+    }
+
+    app-auction-list tr[data-won='a']::after {
+      animation: lots-flash-a 0.9s ease-out;
+    }
+
+    app-auction-list tr[data-won='b']::after {
+      animation: lots-flash-b 0.9s ease-out;
+    }
+
+    app-auction-list tr[data-won='a'] > td.price::after {
+      animation: lots-coins-a 0.7s steps(7, end) both;
+    }
+
+    app-auction-list tr[data-won='b'] > td.price::after {
+      animation: lots-coins-b 0.7s steps(7, end) both;
+    }
+
+    app-auction-list td.price:has(> app-price-bump[data-bump='a']) {
+      animation: lots-pop-a 0.45s ease-out;
+    }
+
+    app-auction-list td.price:has(> app-price-bump[data-bump='b']) {
+      animation: lots-pop-b 0.45s ease-out;
+    }
+
+    @keyframes lots-shake-a {
+      0%,
+      100% {
+        transform: none;
+      }
+
+      15% {
+        transform: translateX(-9px);
+      }
+
+      30% {
+        transform: translateX(9px);
+      }
+
+      45% {
+        transform: translateX(-6px);
+      }
+
+      60% {
+        transform: translateX(6px);
+      }
+
+      75% {
+        transform: translateX(-3px);
+      }
+
+      90% {
+        transform: translateX(3px);
+      }
+    }
+
+    @keyframes lots-shake-b {
+      0%,
+      100% {
+        transform: none;
+      }
+
+      15% {
+        transform: translateX(-9px);
+      }
+
+      30% {
+        transform: translateX(9px);
+      }
+
+      45% {
+        transform: translateX(-6px);
+      }
+
+      60% {
+        transform: translateX(6px);
+      }
+
+      75% {
+        transform: translateX(-3px);
+      }
+
+      90% {
+        transform: translateX(3px);
+      }
+    }
+
+    @keyframes lots-flash-a {
+      0% {
+        opacity: 0.6;
+      }
+
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @keyframes lots-flash-b {
+      0% {
+        opacity: 0.6;
+      }
+
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @keyframes lots-slam-a {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(2.8);
+      }
+
+      16%,
+      75% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+      }
+
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+      }
+    }
+
+    @keyframes lots-slam-b {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(2.8);
+      }
+
+      16%,
+      75% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+      }
+
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+      }
+    }
+
+    @keyframes lots-coins-a {
+      0% {
+        opacity: 1;
+        transform: scale(0.2);
+      }
+
+      100% {
+        opacity: 0;
+        transform: scale(1.6);
+      }
+    }
+
+    @keyframes lots-coins-b {
+      0% {
+        opacity: 1;
+        transform: scale(0.2);
+      }
+
+      100% {
+        opacity: 0;
+        transform: scale(1.6);
+      }
+    }
+
+    @keyframes lots-pop-a {
+      0% {
+        transform: scale(1.12);
+      }
+
+      100% {
+        transform: none;
+      }
+    }
+
+    @keyframes lots-pop-b {
+      0% {
+        transform: scale(1.12);
+      }
+
+      100% {
+        transform: none;
+      }
+    }
+  }
+}

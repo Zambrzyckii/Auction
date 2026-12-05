@@ -1,3 +1,5 @@
+<app-hall-nav [signedIn]="true" />
+<p class="back"><a routerLink="/auctions">Back to all lots</a></p>
 <h2>List an item</h2>
 @if (items(); as available) {
   @if (available.length === 0) {

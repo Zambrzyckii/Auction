@@ -1,0 +1,25 @@
+<nav class="hall-nav" aria-label="Auction hall">
+  <a
+    routerLink="/auctions"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+    >Lots</a
+  >
+  @if (signedIn()) {
+    <a
+      routerLink="/auctions/mine"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: true }"
+      >My auctions</a
+    >
+  }
+  <a
+    routerLink="/auctions/new"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+    >List an item</a
+  >
+</nav>
