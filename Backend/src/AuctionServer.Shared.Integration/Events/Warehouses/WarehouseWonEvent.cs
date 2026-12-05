@@ -1,4 +1,3 @@
-using MediatR;
 
 namespace AuctionServer.Shared.Integration.Events.Warehouses;
 
@@ -7,4 +6,4 @@ public record WarehouseWonEvent(
     Guid PublicWarehouseId,
     Guid WinnerUserId,
     decimal FinalPrice,
-    IReadOnlyList<WarehouseStockItem> Stock) : INotification;
+    IReadOnlyList<WarehouseStockItem> Stock) : IIntegrationEvent;
