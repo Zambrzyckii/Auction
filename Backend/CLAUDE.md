@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Scope
 
 This file covers the .NET backend in `Backend/`. The Angular client lives in `Frontend/`
-(`Frontend/CLAUDE.md`); `Bots/` is planned work with no code and may not exist in the tree yet.
+(`Frontend/CLAUDE.md`); `Bots/` holds the Python market bot fleet since 2026-11-18
+(`Bots/CLAUDE.md`, `docs/en/bots.md`).
 `Infrastructure/` holds the nginx gateway, the telemetry
 configuration and the k6 scenarios (`docs/en/infrastructure.md`).
 
@@ -133,7 +134,7 @@ context overrides `MigrationsHistoryTable`, they also share a single `__EFMigrat
 
 ### Configuration
 
-`appsettings.json` has **no** `ConnectionStrings` section. `AuctionServer.Api/Program.cs:51` reads
+`appsettings.json` has **no** `ConnectionStrings` section. `AuctionServer.Api/Program.cs:60` reads
 `DefaultConnection` and fails fast with `InvalidOperationException` when it is missing (until 2026-10-23 the
 null went through with `!` and every database call failed later). The connection string comes from User Secrets
 (`UserSecretsId` `577a6cdc-…` in `AuctionServer.Api.csproj`), from the
@@ -152,11 +153,11 @@ dotnet user-secrets set "Bots:ApiKey" "<random-string>" --project src/AuctionSer
 
 `Jwt:Key` is equally mandatory and equally absent from `appsettings.json` (only `Jwt:Issuer`/`Jwt:Audience` live
 there). Without it the app **starts fine but every request 500s**: `JwtBearerOptions` initialize lazily on the
-first request and `Encoding.UTF8.GetBytes(null)` throws (`Program.cs:64`). Supply it via user secrets or the
+first request and `Encoding.UTF8.GetBytes(null)` throws (`Program.cs:77`). Supply it via user secrets or the
 `Jwt__Key` environment variable. `Wallets:StartingFunds` (not a secret — lives in `appsettings.json`) has a startup fail-fast:
-`Program.cs:52` throws `InvalidOperationException` when it is missing and `AddWalletsModule(connectionString, startingFunds)`
+`Program.cs:61` throws `InvalidOperationException` when it is missing and `AddWalletsModule(connectionString, startingFunds)`
 throws `ArgumentOutOfRangeException` when it is `<= 0`. The whole `Warehouses` section (tiers, estimates, pool and
-timing knobs, bound to `WarehousesOptions`) has the same fail-fast at `Program.cs:54`.
+timing knobs, bound to `WarehousesOptions`) has the same fail-fast at `Program.cs:63`.
 The whole `Banking` section (penalty rate, retry interval, both timeouts and the loan offers, bound to `BankingOptions`)
 has the same fail-fast in `Program.cs`; `AddBankingModule` validates the values (offers non-empty and unique, timeouts
 `>= 10 min`).
@@ -174,16 +175,16 @@ https url — the scheme check matters because `Uri.TryCreate` parses `seaweedfs
 and a bucket name of 3-63 characters). The compose file overrides `Profiles__Storage__ServiceUrl` to
 `http://seaweedfs:8333`; without a reachable SeaweedFS only the avatar endpoints fail (503), the host starts fine.
 `Jwt:Key` still has no startup check, and neither has `Bots:ApiKey` (secret — user-secrets or `Bots__ApiKey`):
-it is read into the `ApiKey` scheme at `Program.cs:68-69`; when missing the app starts and `POST /api/users/bots` answers 401.
+it is read into the `ApiKey` scheme at `Program.cs:81-82`; when missing the app starts and `POST /api/users/bots` answers 401.
 The optional `Gateway` section (`Enabled`, `TrustedNetworks`) is off when absent. Enabled, `GatewayOptions.Load` fails fast
 on an empty list and on any entry that is not a canonical CIDR (`172.16.80.1/24` is rejected with the canonical form in the
-message), and `AddGateway` (`Program.cs:169`) sets `ForwardedHeadersOptions.KnownIPNetworks` to exactly those networks, so
-`app.UseForwardedHeaders()` (`Program.cs:187`, the first middleware) honours `X-Forwarded-For` and `X-Forwarded-Proto`
+message), and `AddGateway` (`Program.cs:215`) sets `ForwardedHeadersOptions.KnownIPNetworks` to exactly those networks, so
+`app.UseForwardedHeaders()` (`Program.cs:236`, the first middleware) honours `X-Forwarded-For` and `X-Forwarded-Proto`
 from them only. The root `compose.yaml` enables it for the `edge` network `172.16.80.0/24`, where the nginx gateway
 (`Infrastructure/gateway/nginx.conf`) is the only published service and the API has no port of its own
 (`compose.debug.yaml` publishes it on `127.0.0.1:8081`). Health is split by tags in `MapHealthEndpoints`
-(`Program.cs:194`), where `/health/live` runs no checks, `/health/ready` runs the checks tagged `ready` (the database
-check registered at `Program.cs:163`) and `/health` runs all of them.
+(`Program.cs:244`), where `/health/live` runs no checks, `/health/ready` runs the checks tagged `ready` (the database
+check registered at `Program.cs:208`) and `/health` runs all of them.
 The optional `Cache` section is off when absent. `CacheOptions.Load` fails fast when `Enabled` is true and a present
 `Cache:Redis` section carries an empty `ConnectionString`; enabled, the host calls `AddHybridCache()` (L1) and, with
 Redis configured, `AddStackExchangeRedisCache` (`AbortOnConnectFail=false`, 500/300 ms timeouts, instance name
@@ -252,7 +253,7 @@ migration loop):
   inline `limit` range guards in `AuctionEndpoints.cs:24` and `WarehouseEndpoints.cs:24` sitting outside the
   FluentValidation pipeline.
 
-MediatR and FluentValidation are registered per module assembly in `Program.cs:81-142` — each module gets its own
+MediatR and FluentValidation are registered per module assembly in `Program.cs:94-155` — each module gets its own
 `AddValidatorsFromAssembly(...)` plus an `AddMediatR(...)` block that also re-adds the shared
 `ValidationBehaviour<,>` open behavior (MediatR 14 deduplicates repeated `AddOpenBehavior` registrations, so this
 is safe). Adding a module means adding both lines — assembly scanning is not automatic. MediatR 14 is commercial
@@ -281,8 +282,8 @@ a successful hand-off, the inner `InstrumentedEventPublisher` measures each hand
 `auctionserver.events` (metadata in the AMQP `MessageId`/`Type` properties, body = the raw event JSON) and awaits the
 publisher confirm, so the outbox row is marked processed only once the broker has it on disk; `RabbitDeliveryConsumer`
 (manual acks, prefetch 20, nack+requeue after a 5 s cooldown) then feeds the same dispatcher, and the four public
-auction events additionally go out on the topic exchange `auctionserver.market` (`MarketEvents` allowlist) for the
-future bots (ADR-013). Whatever the transport, delivery converges on `DeliveryDispatcher.AcceptAsync`
+auction events additionally go out on the topic exchange `auctionserver.market` (`MarketEvents` allowlist), which
+the bot fleet's feed consumer subscribes to (ADR-013, `Bots/src/auction_bots/feed/consumer.py`). Whatever the transport, delivery converges on `DeliveryDispatcher.AcceptAsync`
 (`Shared.Infrastructure/Delivery/`), which writes one `DeliveryMessages` row per recipient taken, order included, from
 the host's explicit `IntegrationEventRecipients` map. The outbox row is marked processed when `PublishAsync` returns,
 which on the in-process transport is that hand-off and on Rabbit the broker confirm. The
@@ -472,7 +473,7 @@ LIMIT @Limit`, `GetActiveAuctionsQueryHandler.cs:11`), `GetAuctionById` (`QueryS
 `AuctionByIdQueryDto`, `MyAuctionQueryDto` with `CreatedOn` as an eleventh field) — the first two identical ten fields today, kept separate on purpose so they can diverge. Dapper binds the
 record constructor **position by position**, checking that the i-th column name matches the i-th parameter, so the
 SELECT list must follow the record's parameter order and each parameter must be spelled like its column; `Status` is an
-`integer` column that Dapper maps to `AuctionStatus` and the host serializes as a string (`Program.cs:166-167`).
+`integer` column that Dapper maps to `AuctionStatus` and the host serializes as a string (`Program.cs:212-213`).
 Writes go through `IAuctionRepository` + EF Core. Wallets does not do this — it reads through EF with `AsNoTracking()`
 (`Infrastructure/Persistence/WalletRepository.cs:24`).
 
@@ -671,7 +672,7 @@ fresh compose stack the same day with 53 checks, all passed, zero dead and zero 
 
 Roles are wired end-to-end: `Role { Admin, User, Bot }` (`Identity/Domain/Entities/Role.cs`, stored as an `integer`
 column, so adding members needs no migration), a `ClaimTypes.Role` claim issued in `Application/Tokens/JwtTokenFactory.cs`, the
-`"Bot"` policy registered in `Program.cs:71-79`, and two bot-only endpoints — `POST /api/wallets/funds`
+`"Bot"` policy registered in `Program.cs:84-92`, and two bot-only endpoints — `POST /api/wallets/funds`
 (`WalletEndpoints.cs:29`) and `POST /api/inventory/items` (`InventoryEndpoints.cs:41-46`, `GrantItemCommand` →
 `Item.Create`). The policy name is a plain string repeated in the host and both modules — keep it `"Bot"`.
 `WalletApiSmokeTests` proves the claim → JWT → `RequireRole` chain (200 for `Bot`, 403 for `User`) and the
@@ -684,7 +685,7 @@ environment variables, so a second parallel instance corrupts the first; never a
 
 Bot provisioning: `POST /api/users/bots` (`IdentityEndpoints.cs:31-36`; `RegisterBotCommand` → `RegisterBotCommandHandler` =
 `/register` + `User.ChangeRole(Role.Bot)`, returns `PublicUserId`) sits behind the `"BotProvisioning"` policy, bound to the
-`ApiKey` scheme only (`Program.cs:60-79`; `Api/Infrastructure/Authentication/ApiKeyAuthenticationHandler.cs` — header
+`ApiKey` scheme only (`Program.cs:73-92`; `Api/Infrastructure/Authentication/ApiKeyAuthenticationHandler.cs` — header
 `X-Api-Key`, secret `Bots:ApiKey`, constant-time compare, `Scheme.Name` as the identity's authentication type). A JWT
 alone never satisfies it and the API-key principal never satisfies `"Bot"`; `BotProvisioningApiTests` proves both.
 Bot JWTs live 24 h, player JWTs 15 min (`JwtTokenFactory.cs`). A player login also stores a refresh token hash in
@@ -700,10 +701,6 @@ Still aspirational — verify before building on them:
 
 - **Auctions created before the saga** (any `ItemId`, no locked item) dead-letter in Inventory with a 404 when
   they close; Wallets still settles them correctly. Clean the dev database rather than special-casing them.
-- **AI bots do not exist** in this repository — no code. The Angular frontend exists in `Frontend/` with the MVP views since 2026-11-10 (see `Frontend/CLAUDE.md`). RabbitMQ exists since 2026-11-04
-  (phase five, ADR-013): `RabbitMQ.Client` 7.2.2 in the Api project only, the `Messaging` transport switch defaults
-  to `InProcess`, so tests and `dotnet run` never need a broker, and the consume-only market exchange
-  `auctionserver.market` is what the future bots will subscribe to.
 
 Known debt worth keeping in mind: `AuctionActivatedEvent` has no module recipient (since 2026-11-04 it at least reaches the market exchange);
 `SellItemToShopCommandHandler.cs` breaks the "outbox `Id` == `EventId`" convention with two separate Guids.
