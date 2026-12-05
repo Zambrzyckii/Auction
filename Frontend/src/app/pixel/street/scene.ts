@@ -7,6 +7,7 @@ import type { Building, BuildingId } from './city';
 import { boardHit, boardRect, compose, CORE, CORE_X } from './city';
 import type { PersonSpec, CarKind } from './actors';
 import * as A from './actors';
+import { CHAT, nextExchange } from './dialogue';
 import { deviceScale, streetFit, widthScale } from './street-fit';
 import type { HudState } from './hud';
 import { hudKey, hudPaper, money } from './hud';
@@ -330,20 +331,6 @@ function build() {
   return shared;
 }
 
-const CHAT = [
-  [
-    ['Unit 7 said 9,000.', 'Got a mattress.'],
-    ['Bid late and the', 'clock adds 30 s.'],
-  ],
-  [
-    ['The window lent', 'me 200 bucks.'],
-    ['Wants 220 back', 'in one minute.'],
-  ],
-  [
-    ['That pawnshop is', 'boarded for good?'],
-    ['Move a million', 'and buy the keys.'],
-  ],
-];
 // One exchange: dots, line A, dots, line B, then a pause so the facade shows again.
 const TALK = { lead: 0.3, say: 3.0, gap: 0.3, cycle: 10 };
 function talkPhase(since: number): { side: number; dots?: boolean; show?: boolean } {
@@ -1093,7 +1080,7 @@ class Scene {
     this.talk.since += rawDt;
     if (this.talk.since > TALK.cycle) {
       this.talk.since = 0;
-      this.talk.i = (this.talk.i + 1) % CHAT.length;
+      this.talk.i = nextExchange(this.talk.i, CHAT.length, Math.random());
     }
     for (const [k, [p, lo, hi]] of Object.entries(FLICKER)) {
       const f = this.flick[k] || (this.flick[k] = { off: 0 });

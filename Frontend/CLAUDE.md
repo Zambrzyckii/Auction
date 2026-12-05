@@ -142,6 +142,12 @@ rules bind every change it makes.
   row and the link takes the next, up to 700 px all three stack. The strip is 197 px high at
   1906x917 (it was 237 px), so the street keeps scale 4 and shows all 180 rows instead of cutting
   10 sky rows, and at 1280x800 it keeps scale 3 with no cut.
+- The two people on the left of the street talk through `CHAT` in `pixel/street/dialogue.ts`, 18
+  exchanges of two lines per speaker. `scene.ts` picks the next one with `nextExchange`, at random
+  and never the one just shown. A line is at most `MAX_LINE_W` (61) art px wide, the width of the
+  longest original line, which keeps the bubble from `CORE_X + 1` inside the tenement span. The
+  spec sums the Tiny5 advances measured in Firefox, so a new character needs its advance added
+  to the table in `dialogue.spec.ts`.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule
