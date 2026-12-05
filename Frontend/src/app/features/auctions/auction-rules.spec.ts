@@ -1,5 +1,5 @@
-import { AuctionBid, MyAuction } from '../../core/api/models';
-import { auctionGroups, endsOnUtc, isBidConfirmed } from './auction-rules';
+import { Auction, AuctionBid, MyAuction } from '../../core/api/models';
+import { auctionGroups, endsOnUtc, fastBidAmount, fastBidBlock, isBidConfirmed } from './auction-rules';
 
 const MY_ID = 'me-user';
 
@@ -95,5 +95,38 @@ describe('auctionGroups', () => {
 
   it('returns two empty groups for an empty list', () => {
     expect(auctionGroups([])).toEqual({ running: [], finished: [] });
+  });
+});
+
+describe('fastBidAmount', () => {
+  it.each([
+    [100, 105],
+    [20, 21],
+    [1, 2],
+    [19.99, 21],
+    [0.5, 1],
+    [1000, 1050],
+  ])('turns %s into %s', (price, expected) => {
+    expect(fastBidAmount(price)).toBe(expected);
+  });
+});
+
+describe('fastBidBlock', () => {
+  const auction: Auction = mine({ sellerUserId: 'seller', currentWinningUserId: 'leader' });
+
+  it('asks a logged out visitor to log in', () => {
+    expect(fastBidBlock(auction, null)).toBe('Log in to bid.');
+  });
+
+  it('refuses the seller', () => {
+    expect(fastBidBlock(auction, 'seller')).toBe('You cannot bid on your own auction.');
+  });
+
+  it('refuses the current leader', () => {
+    expect(fastBidBlock(auction, 'leader')).toBe('You are already the highest bidder.');
+  });
+
+  it('lets anyone else bid', () => {
+    expect(fastBidBlock(auction, 'other')).toBeNull();
   });
 });

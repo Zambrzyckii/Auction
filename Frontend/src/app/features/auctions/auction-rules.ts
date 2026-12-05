@@ -1,4 +1,4 @@
-import { AuctionBid, AuctionStatus, MyAuction } from '../../core/api/models';
+import { Auction, AuctionBid, AuctionStatus, MyAuction } from '../../core/api/models';
 
 export interface AuctionGroups {
   readonly running: readonly MyAuction[];
@@ -37,4 +37,21 @@ export function endsOnUtc(local: string): string | null {
     return null;
   }
   return date.toISOString();
+}
+
+export function fastBidAmount(price: number): number {
+  return Math.max(Math.ceil((Math.round(price * 100) * 105) / 10000), Math.floor(price) + 1);
+}
+
+export function fastBidBlock(auction: Auction, userId: string | null): string | null {
+  if (userId === null) {
+    return 'Log in to bid.';
+  }
+  if (userId === auction.sellerUserId) {
+    return 'You cannot bid on your own auction.';
+  }
+  if (userId === auction.currentWinningUserId) {
+    return 'You are already the highest bidder.';
+  }
+  return null;
 }
