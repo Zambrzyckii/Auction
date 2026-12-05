@@ -8,6 +8,7 @@ import {
   cycleAt,
   isNight,
   litCount,
+  moonAlpha,
   nextSky,
   phaseAt,
   pickSky,
@@ -146,6 +147,13 @@ describe('sky events', () => {
     expect(skyDuration('star', 476)).toBeLessThan(2);
   });
 
+  it('runs a banner plane until its trailing edge has left the view', () => {
+    expect(skyDuration('plane', 476, 70)).toBeCloseTo(
+      skyDuration('plane', 476) + 70 / SKY_RUN.plane.speed,
+    );
+    expect(skyDuration('star', 476, 70)).toBe(skyDuration('star', 476));
+  });
+
   it('keeps the flights above the street roofs', () => {
     for (const run of Object.values(SKY_RUN)) expect(run.y).toBeLessThan(20);
   });
@@ -153,6 +161,17 @@ describe('sky events', () => {
   it('flies banners that fit the bubble width limit', () => {
     expect(BANNERS.length).toBeGreaterThanOrEqual(3);
     for (const line of BANNERS) expect(lineWidth(line), line).toBeLessThanOrEqual(MAX_LINE_W);
+  });
+});
+
+describe('moon', () => {
+  it('stays out until the night is well on, and is solid at full night', () => {
+    expect(moonAlpha(0)).toBe(0);
+    expect(moonAlpha(0.5)).toBe(0);
+    expect(moonAlpha(0.75)).toBeCloseTo(0.5);
+    expect(moonAlpha(1)).toBe(1);
+    expect(moonAlpha(at(27).night)).toBe(0);
+    expect(moonAlpha(at(420).night)).toBe(0);
   });
 });
 

@@ -2,7 +2,7 @@
 // pixel stays square. The turnover meter's effects live here too: popups over buildings, a
 // spotlight, coins and sparks, a short shake and a crowd that grows with the player.
 import type { FontKey } from './pix';
-import { R, INK, Sprite, bayer, mix, measure, text } from './pix';
+import { R, INK, Sprite, mix, measure, text } from './pix';
 import type { Building, BuildingId } from './city';
 import { boardHit, boardRect, compose, CORE, CORE_X } from './city';
 import * as K from './sky-art';
@@ -19,6 +19,7 @@ import {
   pickBehaviour,
   poseOf,
   taxiFactor,
+  hailTime,
   taxiReleased,
 } from './behaviours';
 import type { SkyKind, Star, Tint } from './daycycle';
@@ -28,6 +29,7 @@ import {
   SKY_RUN,
   SUN_AT,
   litCount,
+  moonAlpha,
   nextSky,
   pickSky,
   skyDue,
@@ -199,7 +201,7 @@ interface World {
   back: HTMLCanvasElement;
   moon: HTMLCanvasElement;
   sunCover: HTMLCanvasElement;
-  cone: HTMLCanvasElement;
+  pool: HTMLCanvasElement[];
   stars: Star[];
   air: { plane: Directional; heli: Directional; blimp: Directional; bird: Directional };
   bg: HTMLCanvasElement;
@@ -228,15 +230,17 @@ const LOANS = [400, 2000, 10000],
   PAWN_AT = 1000000;
 let shared: World | null = null;
 
-function lampCone() {
-  const s = new Sprite(40, 74),
-    cx = 20;
-  for (let j = 0; j < 74; j++) {
-    const half = 4 + j * 0.28;
-    for (let i = 0; i < 40; i++) {
-      const edge = Math.abs(i + 0.5 - cx) / half;
-      if (edge <= 1 && bayer(i, j) < (1 - j / 120) * (1 - edge * 0.7)) s.set(i, j, '#ffe2a8');
-    }
+const POOL_HALF = 20;
+const POOL_BANDS = [
+  { rx: 18, h: 25 },
+  { rx: 13, h: 20 },
+  { rx: 8, h: 14 },
+];
+function lightPool(band: { rx: number; h: number }) {
+  const s = new Sprite(POOL_HALF * 2, band.h);
+  for (let j = 0; j < band.h; j++) {
+    const half = Math.round(band.rx * (0.5 + (0.5 * j) / (band.h - 1)));
+    s.rect(POOL_HALF - half, j, half * 2, 1, '#ffd68a');
   }
   return s;
 }
@@ -434,7 +438,7 @@ function build() {
     back: cv(city.back),
     moon: cv(K.moon()),
     sunCover: cv(city.sunCover),
-    cone: cv(lampCone()),
+    pool: POOL_BANDS.map((band) => cv(lightPool(band))),
     stars: starField(80, city.W, 66).filter(([x, y]) => city.openSky(x, y)),
     air: {
       plane: propFrames(K.plane),
@@ -908,16 +912,19 @@ class Scene {
   startSky() {
     const kind = pickSky(tintAt(this.t, this.tint).night, Math.random()),
       dir = Math.random() < 0.5 ? 1 : -1,
+      banner =
+        kind === 'plane'
+          ? cv(K.banner(BANNERS[Math.floor(Math.random() * BANNERS.length)], dir < 0))
+          : undefined,
       act: SkyAct = {
         kind,
         t0: this.t,
         dir,
-        dur: skyDuration(kind, this.vw),
+        banner,
+        dur: skyDuration(kind, this.vw, banner?.width ?? 0),
         y: this.vy + SKY_RUN[kind].y + (kind === 'star' ? Math.random() * 14 : 0),
         x: this.vx + 30 + Math.random() * Math.max(0, this.vw - 120),
       };
-    if (kind === 'plane')
-      act.banner = cv(K.banner(BANNERS[Math.floor(Math.random() * BANNERS.length)], dir > 0));
     this.sky = act;
   }
   tintColor() {
@@ -949,9 +956,14 @@ class Scene {
     this.wash(alpha, vx + right, vy + top, vw - right, bottom - top);
   }
   drawLights(list: { x: number; y: number; w: number; h: number }[], night: number) {
-    const n = litCount(list.length, night);
+    const n = litCount(list.length, night),
+      x0 = this.vx,
+      x1 = this.vx + this.vw,
+      y0 = this.vy,
+      y1 = this.vy + this.vh;
     for (let i = 0; i < n; i++) {
       const l = list[i];
+      if (l.x + l.w < x0 || l.x > x1 || l.y + l.h < y0 || l.y > y1) continue;
       this.px(l.x, l.y, l.w, l.h, l.w > 1 ? R.lit[2] : '#ffcf7a');
       if (l.w > 1) this.px(l.x, l.y, l.w, 1, R.lit[1]);
     }
@@ -1021,7 +1033,8 @@ class Scene {
     this.wash(t.sky, this.vx, this.vy, this.vw, c.GROUND - this.vy);
     this.drawLights(c.lights.behind, t.night);
     if (t.night > 0.02) this.drawStars(t.night);
-    if (t.night > 0.02) this.blit(w.moon, MOON_AT.x, MOON_AT.y - (1 - t.night) * 10, t.night);
+    if (t.night > 0.5)
+      this.blit(w.moon, MOON_AT.x, MOON_AT.y - (1 - t.night) * 10, moonAlpha(t.night));
     if (this.sky) this.drawSkyAct(this.sky);
   }
   drawNight() {
@@ -1030,7 +1043,8 @@ class Scene {
       w = this.w;
     this.washStreet(t.street);
     if (t.night < 0.02) return;
-    for (const lamp of c.lamps) this.blit(w.cone, lamp.x - 19, lamp.y + 3, 0.34 * t.night);
+    for (const lamp of c.lamps)
+      for (const pool of w.pool) this.blit(pool, lamp.x - POOL_HALF, c.GROUND - 10, 0.1 * t.night);
   }
   layer(img: HTMLCanvasElement) {
     if (this.mode === 'snap')
@@ -1107,7 +1121,13 @@ class Scene {
       if (car.k !== 'taxi' || car.lane !== 0 || car.wait > 0 || car.hail || car.leaving)
         return false;
       const gap = (w.x - (car.x + half)) * car.d;
-      return gap >= 40 && gap <= 150 && car.x > this.vx && car.x < this.vx + this.vw - 40;
+      return (
+        gap >= 40 &&
+        gap <= 150 &&
+        hailTime(gap, car.v) <= LENGTH.hail - 1 &&
+        car.x > this.vx &&
+        car.x < this.vx + this.vw - 40
+      );
     });
     return c ?? null;
   }
@@ -1581,7 +1601,8 @@ class Scene {
   drawWalker(wk: Walker) {
     const w = this.w,
       fr = Math.floor(wk.dist / 2.6) % 4,
-      side = (wk.act ? wk.act.face : wk.d) > 0 ? 'r' : 'l';
+      face = wk.act ? wk.act.face : wk.d,
+      side = face > 0 ? 'r' : 'l';
     if (wk.act) this.drawAct(wk, wk.act, side);
     else this.blit(w.frames[wk.k][side][fr], wk.x - 10, wk.y - 26);
     if (!wk.prop) return;

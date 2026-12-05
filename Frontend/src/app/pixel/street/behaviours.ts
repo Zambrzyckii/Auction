@@ -28,7 +28,7 @@ export const LENGTH: Readonly<Record<BehaviourKind, number>> = {
   tie: 3.5,
   wave: 3.5,
   coin: 4,
-  hail: 12,
+  hail: 18,
   shoo: 3.5,
   sniff: 4,
 };
@@ -56,7 +56,6 @@ const ORDER: readonly BehaviourKind[] = [
 ];
 
 export const WINDOW_TEXT: Readonly<Record<string, [string]>> = {
-  room: ['Nice jacket.'],
   bank: ['Cashed one once.'],
   casino: ['One quick hand?'],
 };
@@ -130,6 +129,21 @@ export function taxiFactor(remaining: number, stoppedAt: number, now: number): n
   const held = now - stoppedAt - TAXI_HOLD;
   if (held < 0) return 0;
   return Math.min(1, Math.max(0.1, held / TAXI_RAMP));
+}
+
+export function hailTime(gap: number, speed: number): number {
+  const slow = 0.15 * BRAKE;
+  let total = TAXI_HOLD + TAXI_RAMP;
+  let left = gap;
+  if (left > BRAKE) {
+    total += (left - BRAKE) / speed;
+    left = BRAKE;
+  }
+  if (left > slow) {
+    total += (BRAKE / speed) * Math.log(left / slow);
+    left = slow;
+  }
+  return total + Math.max(0, left - 0.6) / (0.15 * speed);
 }
 
 export const taxiReleased = (stoppedAt: number, now: number): boolean =>

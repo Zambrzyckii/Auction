@@ -9,6 +9,7 @@ import {
   crouching,
   due,
   fits,
+  hailTime,
   nextStart,
   pickBehaviour,
   poseOf,
@@ -38,7 +39,7 @@ describe('walker behaviours', () => {
     expect(KINDS.length).toBeGreaterThanOrEqual(6);
     for (const kind of KINDS) {
       expect(LENGTH[kind], kind).toBeGreaterThanOrEqual(3);
-      expect(LENGTH[kind], kind).toBeLessThanOrEqual(12);
+      expect(LENGTH[kind], kind).toBeLessThanOrEqual(kind === 'hail' ? 20 : 12);
     }
   });
 
@@ -150,6 +151,40 @@ describe('walker behaviours', () => {
       expect(taxiReleased(-1, 99)).toBe(false);
       expect(taxiReleased(10, 10 + TAXI_HOLD)).toBe(false);
       expect(taxiReleased(10, 10 + TAXI_HOLD + TAXI_RAMP + 0.01)).toBe(true);
+    });
+  });
+
+  describe('the hail time budget', () => {
+    const simulate = (gap: number, speed: number) => {
+      const dt = 0.005;
+      let remaining = gap,
+        now = 0,
+        stoppedAt = -1;
+      while (!taxiReleased(stoppedAt, now)) {
+        if (stoppedAt < 0 && remaining <= 0.6) stoppedAt = now;
+        remaining -= speed * taxiFactor(remaining, stoppedAt, now) * dt;
+        now += dt;
+      }
+      return now;
+    };
+
+    it('matches the time the taxi takes to stop, wait and pull away', () => {
+      for (const [gap, speed] of [
+        [150, 32],
+        [100, 28],
+        [40, 32],
+        [60, 40],
+      ])
+        expect(hailTime(gap, speed), `${gap} at ${speed}`).toBeCloseTo(simulate(gap, speed), 0);
+    });
+
+    it('fits the longest hail the scene allows, so the act never ends before the taxi is released', () => {
+      for (const speed of [28, 32, 36, 40]) expect(hailTime(150, speed)).toBeLessThan(LENGTH.hail);
+      expect(hailTime(150, 32)).toBeGreaterThan(8);
+    });
+
+    it('takes longer from further away', () => {
+      expect(hailTime(150, 32)).toBeGreaterThan(hailTime(60, 32));
     });
   });
 

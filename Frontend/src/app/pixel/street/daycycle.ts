@@ -102,10 +102,12 @@ export const SKY_RUN: Readonly<Record<SkyKind, SkyRun>> = {
 
 export const STAR_SECONDS = 1.4;
 
-export function skyDuration(kind: SkyKind, viewWidth: number): number {
+export function skyDuration(kind: SkyKind, viewWidth: number, trail = 0): number {
   if (kind === 'star') return STAR_SECONDS;
-  return (viewWidth + SKY_RUN[kind].length + 20) / SKY_RUN[kind].speed;
+  return (viewWidth + SKY_RUN[kind].length + 20 + trail) / SKY_RUN[kind].speed;
 }
+
+export const moonAlpha = (night: number): number => Math.min(1, Math.max(0, (night - 0.5) * 2));
 
 export type Star = readonly [x: number, y: number, phase: number];
 

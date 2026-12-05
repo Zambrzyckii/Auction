@@ -158,10 +158,11 @@ rules bind every change it makes.
 - Walkers start idle behaviours (`pixel/street/behaviours.ts`, driven by `Scene.stepAct` in
   `scene.ts`). Each walker draws a start time 15 to 40 s ahead and, once it has passed, asks
   `pickBehaviour` for one of eight behaviours that fit where it stands. The contextual ones weigh
-  three times the generic ones. A behaviour holds the walker still for 3 to 12 s, one at a time,
+  three times the generic ones. A behaviour holds the walker still for 3 to 12 s (the hail up to 18 s), one at a time,
   and then it walks on. The watch, the shoe and the coin fit anywhere. The window needs a
   storefront (`WINDOW_TEXT`), the wave needs a second free walker, the hail needs a taxi in the
-  near lane that slows and stops at the kerb (`Vehicle.hail`, `taxiFactor`), the shoo needs the
+  near lane that slows and stops at the kerb (`Vehicle.hail`, `taxiFactor`). The walker picks only a
+  taxi whose `hailTime` (stop, hold and pull away) fits the 18 s, so the hail lasts until the taxi is released, the shoo needs the
   pigeons ahead and the sniff is the dog walker at the hydrant (`city.hydrant`). Walkers with a
   cart or stroller never start one, and nothing starts beside the two talkers, off screen or
   under reduced motion, where the loop does not run. `Scene.update` runs only the timers, and the
@@ -174,7 +175,7 @@ rules bind every change it makes.
   the sky and skyline (`sky`), a lighter one over everything else (`street`, with the billboard
   rectangle left out) and a `night` amount from 0 to 1. The baked sprites are never re-painted.
   At night windows light up one by one (`city.lights`, the unlit windows that `win` logs plus
-  dots on the skyline), the moon, the stars and the lamp cones fade in and the car beams
+  dots on the skyline), the stars and the lamp light pools fade in, the moon shows only from `night` 0.5 (`moonAlpha`) and the car beams
   brighten. The speech bubbles and the billboard HUD are drawn after all of it, so they stay untinted. One event at a time
   starts 45 to 120 s after the last (plane with a banner from `BANNERS`, helicopter, blimp, a
   flock of birds, and a shooting star only while `night` is at least 0.6). Events are drawn
