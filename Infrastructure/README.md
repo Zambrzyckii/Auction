@@ -26,8 +26,8 @@ one shared core and two server overlays, mounted read-only into the gateway imag
 `Frontend/Dockerfile` builds (`nginx:1.31.7-alpine` with the Angular bundle): `nginx.conf` holds
 the `http` level, `server-common.conf` the whole server body, `server-dev.conf` wraps it in the
 plain port-80 server that `compose.yaml` mounts, `server-edge.conf` is the production server behind
-the host's edge Caddy (`real_ip` from its `X-Forwarded-For`) and `hsts.conf` is the shared header
-snippet. It serves the bundle with an `index.html` fallback
+the host's edge Caddy (`real_ip` from its `X-Forwarded-For`) and `security-headers.conf` is the
+shared snippet with HSTS, the Content-Security-Policy and the other security headers. It serves the bundle with an `index.html` fallback
 for client routes, proxies `/api/` and `/health` to the api, opens `/openapi/` to loopback and
 private networks only, limits each client address on the proxied api locations (anonymous 20 r/s,
 with an `Authorization` header 60 r/s, login and register 1 r/s), caps request bodies at 64 KB
