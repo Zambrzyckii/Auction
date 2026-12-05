@@ -10,6 +10,7 @@ export const PAWN_SIGN = {
 };
 export const BANK_SCREEN = { y: 4, h: 23, rim: 1, lineY: 7, pitch: 6 };
 export const BANK_PLATE = { y: 27, h: 11, textY: 30 };
+export const LEASE_PLATE = { x: 7, y: 4, w: 48, h: 17, rim: 1, textY: [3, 9] as const };
 export const SUBWAY_PLATE = { h: 11, rim: 1, padX: 4, textY: 3 };
 
 export interface SignFit {
@@ -139,8 +140,31 @@ export const SIGN_FITS: readonly SignFit[] = [
     x: centred(BANK_W, 48, 2),
     y: BANK_PLATE.textY - BANK_PLATE.y - 1,
   },
+  ...leaseFits(),
   ...subwayFits(),
 ];
+
+function leaseFits(): SignFit[] {
+  const { w, h, rim, textY } = LEASE_PLATE;
+  const fit = (
+    line: string,
+    font: 'tiny' | 'micro',
+    adv: number,
+    inkW: number,
+    row: 0 | 1,
+  ): SignFit => ({
+    sign: 'pawn lease',
+    line,
+    font,
+    inkW,
+    inkH: 5,
+    innerW: w - 2 * rim,
+    innerH: h - 2 * rim,
+    x: w / 2 - Math.floor(adv / 2) - rim,
+    y: textY[row] - rim,
+  });
+  return [fit('FOR LEASE', 'tiny', 42, 41, 0), fit('555-0142', 'micro', 31, 30, 1)];
+}
 
 function subwayFits(): SignFit[] {
   const { h, rim, padX, textY } = SUBWAY_PLATE;

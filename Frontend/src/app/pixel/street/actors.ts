@@ -25,6 +25,10 @@ interface PersonSpec {
   stripe?: string;
 }
 
+const PERSON_Y = 4;
+export const PERSON_H = 31;
+export const PERSON_LIFT = 29;
+
 const STRIDE = [
   [3, -3],
   [0, 0],
@@ -96,9 +100,9 @@ function hair(s: Sprite, o: PersonSpec, hx: number, hy: number) {
 
 // A passer-by facing right. pose: walk | idle | gesture | push | carry | case | bag | cane
 function person(o: PersonSpec, frame = 0) {
-  const s = new Sprite(20, 28),
+  const s = new Sprite(20, PERSON_H),
     X = 3,
-    Y = 1;
+    Y = PERSON_Y;
   const walking = o.pose !== 'idle' && o.pose !== 'gesture';
   const st = walking ? STRIDE[frame % 4] : [1, -1];
   const bob = walking && frame % 2 === 1 ? -1 : 0;

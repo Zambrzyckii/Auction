@@ -1619,7 +1619,7 @@ class Scene {
       face = wk.act ? wk.act.face : wk.d,
       side = face > 0 ? 'r' : 'l';
     if (wk.act) this.drawAct(wk, wk.act, side);
-    else this.blit(w.frames[wk.k][side][fr], wk.x - 10, wk.y - 26);
+    else this.blit(w.frames[wk.k][side][fr], wk.x - 10, wk.y - A.PERSON_LIFT);
     if (!wk.prop) return;
     const prop = w.props[wk.prop][wk.d > 0 ? 'r' : 'l'][fr],
       bob = wk.act?.kind === 'sniff' ? Math.floor(this.t * 4) % 2 : 0;
@@ -1635,17 +1635,17 @@ class Scene {
       pose = poseOf(act.kind),
       set = w.poses[wk.k],
       x = wk.x - 10,
-      y = wk.y - 26;
+      y = wk.y - A.PERSON_LIFT;
     let img: HTMLCanvasElement;
     if (pose === 'walk') img = w.frames[wk.k][side][1];
     else if (pose === 'idle') img = set.idle[side][0];
     else if (pose === 'watch') img = set.gest[side][1];
     else img = set.gest[side][Math.floor(elapsed * 4) % 2];
     if (crouching(act.kind, elapsed)) {
-      this.blitRows(img, x, y, 17, 11, 17);
-      this.blitRows(img, x, y, 0, 17, 5);
+      this.blitRows(img, x, y, 20, 11, 20);
+      this.blitRows(img, x, y, 0, 20, 5);
     } else this.blit(img, x, y);
-    this.drawActFx(wk, act, elapsed, y);
+    this.drawActFx(wk, act, elapsed, wk.y - 26);
   }
   drawActBubbles() {
     for (const wk of this.walkers) {
@@ -1935,8 +1935,16 @@ class Scene {
       talk = talkPhase(this.talk.since);
     if (!this.opts.demo) {
       const flap = Math.floor(t * 3) % 2;
-      this.blit(w.frames['oldman'].r[talk.side === 0 && talk.show ? flap : 0], tx, ty - 26);
-      this.blit(w.frames['lady'].l[talk.side === 1 && talk.show ? flap : 0], tx + 15, ty - 26);
+      this.blit(
+        w.frames['oldman'].r[talk.side === 0 && talk.show ? flap : 0],
+        tx,
+        ty - A.PERSON_LIFT,
+      );
+      this.blit(
+        w.frames['lady'].l[talk.side === 1 && talk.show ? flap : 0],
+        tx + 15,
+        ty - A.PERSON_LIFT,
+      );
     }
     const walkers = this.walkers.slice().sort((a, b2) => a.y - b2.y);
     for (const wk of walkers) this.drawWalker(wk);

@@ -135,6 +135,8 @@ rules bind every change it makes.
   px between its ink and the inner edge of its plate on all four sides. `SIGN_FITS` lists the lines
   with the ink sizes measured in Firefox, and `signs.spec.ts` checks the rule. A new sign line joins
   that table, and a changed font or text needs its ink size measured again.
+  The `FOR LEASE` plate on the boarded pawnshop (`LEASE_PLATE`) is 48 by 17 art px, because the old
+  32 by 13 plate was narrower than its 41 px line, and the graffiti tags moved below it.
 - The pitch strip under the welcome street (`pixel/welcome/welcome-pitch.*`) lays the three calls to
   action out as a grid across the full strip width (5fr, 4fr and 3fr), each 32 `--u` tall. The two
   buttons take the press feel of the auction fast bid button (`pixel/skin/_lots.scss`), `Browse
@@ -155,6 +157,11 @@ rules bind every change it makes.
   and the pick skips every look on screen while the pool has a free one. The stroller and the dog
   are props (`PropKind`, `Walker.prop`), drawn beside the walker with the walk frame, and `propOf`
   maps the look to its prop. The demo scenes keep their fixed actors.
+  A person sprite (`person` in `actors.ts`) is 31 rows tall with the figure starting at row
+  `PERSON_Y` (4), so the mohawk and the beanie keep their top row and outline on the bob frames of
+  a walk. The scene anchors it at `wk.y - PERSON_LIFT` (29), which keeps the feet on the same
+  ground line as the old 28 row sprite, and `actors.spec.ts` checks that no look touches the top
+  row. The crouch of a behaviour splits the sprite at row 20.
 - Walkers start idle behaviours (`pixel/street/behaviours.ts`, driven by `Scene.stepAct` in
   `scene.ts`). Each walker draws a start time 15 to 40 s ahead and, once it has passed, asks
   `pickBehaviour` for one of eight behaviours that fit where it stands. The contextual ones weigh

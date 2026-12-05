@@ -38,6 +38,7 @@ describe('street sign fit', () => {
         'blade',
         'pawn closed',
         'pawn open',
+        'pawn lease',
         'bank rates',
         'bank plate',
         'subway name',

@@ -22,7 +22,7 @@ import {
   rampOf,
 } from './pix';
 import { SUN_AT } from './daycycle';
-import { BANK_PLATE, BANK_SCREEN, BLADE, MARQUEE, PAWN_SIGN } from './signs';
+import { BANK_PLATE, BANK_SCREEN, BLADE, LEASE_PLATE, MARQUEE, PAWN_SIGN } from './signs';
 const GROUND = 138,
   H = 180,
   WORLD = 640,
@@ -574,23 +574,30 @@ function pawnshop(open: boolean): Building {
       for (let k = 0; k < 14; k++) {
         const nx = px + 1,
           ny = py + ri(-1, 1);
-        s.line(px, py, nx, Math.max(sf + 2, Math.min(sf + 24, ny)), col);
+        s.line(px, py, nx, Math.max(sf + 21, Math.min(sf + 24, ny)), col);
         px = nx;
-        py = Math.max(sf + 2, Math.min(sf + 24, ny));
+        py = Math.max(sf + 21, Math.min(sf + 24, ny));
       }
     };
-    tag(X + 3, sf + 20, '#ff5fa2');
-    tag(X + 44, sf + 7, '#4fd8f0');
-    tag(X + 40, sf + 21, R.white[3]);
-    box(s, X + 15, sf + 6, 32, 13, R.paper);
-    text(s, 'FOR LEASE', X + 31 - Math.floor(measure('FOR LEASE') / 2), sf + 8, R.red[2], 'tiny', {
-      alignTop: true,
-    });
+    tag(X + 3, sf + 23, '#ff5fa2');
+    tag(X + 44, sf + 23, '#4fd8f0');
+    tag(X + 22, sf + 22, R.white[3]);
+    const lease = LEASE_PLATE;
+    box(s, X + lease.x, sf + lease.y, lease.w, lease.h, R.paper);
+    text(
+      s,
+      'FOR LEASE',
+      X + 31 - Math.floor(measure('FOR LEASE') / 2),
+      sf + lease.y + lease.textY[0],
+      R.red[2],
+      'tiny',
+      { alignTop: true },
+    );
     text(
       s,
       '555-0142',
       X + 31 - Math.floor(measure('555-0142', 'micro') / 2),
-      sf + 13,
+      sf + lease.y + lease.textY[1],
       R.paper[0],
       'micro',
       { alignTop: true },
