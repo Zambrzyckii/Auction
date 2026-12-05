@@ -263,7 +263,7 @@ services:
       - ./Infrastructure/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./Infrastructure/gateway/server-dev.conf:/etc/nginx/server.conf:ro
       - ./Infrastructure/gateway/server-common.conf:/etc/nginx/server-common.conf:ro
-      - ./Infrastructure/gateway/hsts.conf:/etc/nginx/hsts.conf:ro
+      - ./Infrastructure/gateway/security-headers.conf:/etc/nginx/security-headers.conf:ro
     networks:
       - edge
     depends_on:

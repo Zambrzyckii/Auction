@@ -32,7 +32,7 @@
         <None Include="..\..\..\Infrastructure\gateway\nginx.conf" Link="gateway\nginx.conf" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\..\Infrastructure\gateway\server-dev.conf" Link="gateway\server-dev.conf" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\..\Infrastructure\gateway\server-common.conf" Link="gateway\server-common.conf" CopyToOutputDirectory="PreserveNewest" />
-        <None Include="..\..\..\Infrastructure\gateway\hsts.conf" Link="gateway\hsts.conf" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\..\Infrastructure\gateway\security-headers.conf" Link="gateway\security-headers.conf" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\..\Frontend\Dockerfile" Link="gateway\Dockerfile" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\..\Infrastructure\pgbouncer\pgbouncer.ini" Link="pgbouncer\pgbouncer.ini" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
