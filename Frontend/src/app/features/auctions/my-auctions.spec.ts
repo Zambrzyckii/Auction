@@ -64,6 +64,11 @@ describe('MyAuctions', () => {
       .map((row) => row.textContent ?? '');
   }
 
+  it('renders the hall navigation', () => {
+    http.expectOne(URL).flush([]);
+    expect(el().querySelector('app-hall-nav')).not.toBeNull();
+  });
+
   it('requests the own list without a limit parameter', () => {
     http.expectOne(URL).flush([]);
   });

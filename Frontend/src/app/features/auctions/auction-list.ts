@@ -8,6 +8,7 @@ import { timeLeft } from '../../core/format/time-left';
 import { startPolling } from '../../core/polling/poll';
 import { AUCTION_SETTLE_MS } from '../../core/push/push-topics';
 import { refreshOn } from '../../core/push/refresh-on';
+import { HallNav } from '../../pixel/auctions/hall-nav';
 import { Countdown } from '../../pixel/items/countdown';
 import { ItemTile } from '../../pixel/items/item-tile';
 
@@ -15,7 +16,7 @@ const POLL_MS = 10_000;
 
 @Component({
   selector: 'app-auction-list',
-  imports: [DecimalPipe, RouterLink, ItemTile, Countdown],
+  imports: [DecimalPipe, RouterLink, ItemTile, Countdown, HallNav],
   templateUrl: './auction-list.html',
 })
 export class AuctionList {

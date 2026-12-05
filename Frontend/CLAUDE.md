@@ -160,11 +160,17 @@ rules bind every change it makes.
   tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_profiles.scss`,
-  `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_lots.scss`,
+  `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`, and no hook of its own for the
     auction extras. Its countdowns get `data-left` from `app-countdown` and its Legendary tiles an
-    edge, both styled by `_hall.scss`.
+    edge, both styled by `_hall.scss`. It starts with `<app-hall-nav>`, and its old link paragraph
+    stays in the markup but `_lots.scss` hides it, because the hall nav repeats its links.
+  - `auction-detail.html`, `create-auction.html` and `my-auctions.html` also start with
+    `<app-hall-nav>`. The detail page and the listing form follow it with
+    `<p class="back"><a routerLink="/auctions">Back to all lots</a></p>`, which `_lots.scss` draws
+    with a `<` before it. The list and the detail page pass `session.isLoggedIn()` as `signedIn`, and
+    the listing form and my auctions pass `true`, because both routes sit behind `authGuard`.
   - `my-auctions.html` has `td.lot` and `span.lot-row` in both tables, and no `.rarity`. Both
     tables also have `span.status[data-status]` in the status cell, and the finished table has
     `app-end-stamp` inside `span.lot-row`.
@@ -494,7 +500,10 @@ rules bind every change it makes.
   40 px/s over x 150 to 380 and back, with at least 5 frames per plant and 18 to 27 plants per
   direction.
 - `pixel/auctions/` holds the trading floor backdrop, `app-auction-backdrop`, on the auction detail
-  page, and the small components `app-price-bump`, `app-extension-tag` and `app-end-stamp`. The pure
+  page, and the small components `app-price-bump`, `app-extension-tag`, `app-end-stamp` and
+  `app-hall-nav`. `app-hall-nav` renders the `nav.hall-nav` with `Lots` (active on `/auctions` only),
+  `My auctions` (only while its `signedIn` input is true) and `List an item`, each marked with
+  `routerLinkActive` and `aria-current="page"`. `_lots.scss` dresses it. The pure
   rules are in `mood.ts` (`moodOf`, `infoOf` and `coherent`), which imports nothing at runtime.
   `backdrop-engine.ts` is `BackdropEngine`, the loop, and `scenes/board.ts` exports the `BOARD`
   scene, with `board-layout.ts`, `board-art.ts` and `board-live.ts` behind it. The engine and the

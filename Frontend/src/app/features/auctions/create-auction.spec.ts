@@ -47,6 +47,13 @@ describe('CreateAuction', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders the hall navigation and a link back to all lots', () => {
+    http.expectOne('/api/inventory').flush([]);
+    fixture.detectChanges();
+    expect(el().querySelector('app-hall-nav')).not.toBeNull();
+    expect(el().querySelector('p.back a')?.getAttribute('href')).toBe('/auctions');
+  });
+
   it('offers only the available items', async () => {
     http
       .expectOne('/api/inventory')

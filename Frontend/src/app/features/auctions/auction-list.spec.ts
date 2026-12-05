@@ -60,6 +60,11 @@ describe('AuctionList', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders the hall navigation', () => {
+    http.expectOne('/api/auctions?limit=50').flush([]);
+    expect(el().querySelector('app-hall-nav nav.hall-nav')).not.toBeNull();
+  });
+
   it('always requests the list with an explicit limit', () => {
     http.expectOne('/api/auctions?limit=50').flush([]);
   });

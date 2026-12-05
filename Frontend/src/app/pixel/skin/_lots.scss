@@ -1,0 +1,61 @@
+@use 'tools';
+
+@include tools.inside {
+  app-hall-nav {
+    display: block;
+  }
+
+  .hall-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--u) * 2);
+    border-bottom: var(--u) solid var(--m-panel2);
+  }
+
+  .hall-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 45px;
+    padding: 0 calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--m-text);
+    border-bottom: var(--u) solid transparent;
+    margin-bottom: calc(var(--u) * -1);
+  }
+
+  .hall-nav a:hover {
+    color: var(--m-taxi-hi);
+  }
+
+  .hall-nav a.active {
+    color: var(--m-taxi-hi);
+    border-bottom-color: var(--m-taxi-hi);
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    justify-self: start;
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back a {
+    text-decoration: none;
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back a::before {
+    content: '< ';
+  }
+
+  :is(app-auction-detail, app-create-auction) > p.back a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: var(--u);
+    text-underline-offset: calc(var(--u) * 2);
+  }
+
+  app-auction-list > h2 + p {
+    display: none;
+  }
+}

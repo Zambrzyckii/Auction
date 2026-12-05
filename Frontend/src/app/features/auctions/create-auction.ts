@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   FormField,
   form,
@@ -13,12 +13,13 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { InventoryItem } from '../../core/api/models';
+import { HallNav } from '../../pixel/auctions/hall-nav';
 import { ItemPreview } from '../../pixel/items/item-preview';
 import { endsOnUtc } from './auction-rules';
 
 @Component({
   selector: 'app-create-auction',
-  imports: [FormField, ItemPreview],
+  imports: [FormField, ItemPreview, HallNav, RouterLink],
   templateUrl: './create-auction.html',
 })
 export class CreateAuction {
