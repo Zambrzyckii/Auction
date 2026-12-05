@@ -1,0 +1,141 @@
+export const SIGN_MARGIN = 2;
+
+export const MARQUEE = { w: 82, h: 22, rim: 3, lineY: [5, 11] as const };
+export const BLADE = { w: 12, h: 56, rim: 2, firstY: 8, pitch: 6, word: 'AUCTION' };
+export const PAWN_SIGN = {
+  text: 'PAWN & LOAN',
+  textY: 7,
+  closed: { y: 5, h: 9, padX: 2 },
+  open: { y: 4, h: 11, padX: 3 },
+};
+export const BANK_SCREEN = { y: 4, h: 23, rim: 1, lineY: 7, pitch: 6 };
+export const BANK_PLATE = { y: 27, h: 11, textY: 30 };
+
+export interface SignFit {
+  sign: string;
+  line: string;
+  font: 'tiny' | 'micro';
+  inkW: number;
+  inkH: number;
+  innerW: number;
+  innerH: number;
+  x: number;
+  y: number;
+}
+
+export interface SignMargins {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export function signMargins(f: SignFit): SignMargins {
+  return {
+    left: f.x,
+    right: f.innerW - f.x - f.inkW,
+    top: f.y,
+    bottom: f.innerH - f.y - f.inkH,
+  };
+}
+
+const centred = (plateW: number, adv: number, rim: number) => Math.floor((plateW - adv) / 2) - rim;
+
+const BANK_W = 58;
+
+export const SIGN_FITS: readonly SignFit[] = [
+  {
+    sign: 'marquee',
+    line: 'AUCTION TONITE',
+    font: 'tiny',
+    inkW: 57,
+    inkH: 5,
+    innerW: MARQUEE.w - 2 * MARQUEE.rim,
+    innerH: MARQUEE.h - 2 * MARQUEE.rim,
+    x: centred(MARQUEE.w, 58, MARQUEE.rim),
+    y: MARQUEE.lineY[0] - MARQUEE.rim,
+  },
+  {
+    sign: 'marquee',
+    line: 'LOTS FROM $10',
+    font: 'tiny',
+    inkW: 55,
+    inkH: 6,
+    innerW: MARQUEE.w - 2 * MARQUEE.rim,
+    innerH: MARQUEE.h - 2 * MARQUEE.rim,
+    x: centred(MARQUEE.w, 56, MARQUEE.rim),
+    y: MARQUEE.lineY[1] - MARQUEE.rim,
+  },
+  {
+    sign: 'blade',
+    line: 'A',
+    font: 'tiny',
+    inkW: 4,
+    inkH: 5,
+    innerW: BLADE.w - 2 * BLADE.rim,
+    innerH: BLADE.h - 2 * BLADE.rim,
+    x: Math.floor((BLADE.w - 4) / 2) - BLADE.rim,
+    y: BLADE.firstY - BLADE.rim,
+  },
+  {
+    sign: 'blade',
+    line: 'N',
+    font: 'tiny',
+    inkW: 4,
+    inkH: 5,
+    innerW: BLADE.w - 2 * BLADE.rim,
+    innerH: BLADE.h - 2 * BLADE.rim,
+    x: Math.floor((BLADE.w - 4) / 2) - BLADE.rim,
+    y: BLADE.firstY + (BLADE.word.length - 1) * BLADE.pitch - BLADE.rim,
+  },
+  {
+    sign: 'pawn closed',
+    line: PAWN_SIGN.text,
+    font: 'tiny',
+    inkW: 49,
+    inkH: 5,
+    innerW: 50 + 2 * PAWN_SIGN.closed.padX,
+    innerH: PAWN_SIGN.closed.h,
+    x: PAWN_SIGN.closed.padX,
+    y: PAWN_SIGN.textY - PAWN_SIGN.closed.y,
+  },
+  {
+    sign: 'pawn open',
+    line: PAWN_SIGN.text,
+    font: 'tiny',
+    inkW: 49,
+    inkH: 5,
+    innerW: 50 + 2 * PAWN_SIGN.open.padX - 2,
+    innerH: PAWN_SIGN.open.h - 2,
+    x: PAWN_SIGN.open.padX - 1,
+    y: PAWN_SIGN.textY - PAWN_SIGN.open.y - 1,
+  },
+  ...(
+    [
+      ['QUICK $200', 40, 39],
+      ['STD $1,000', 38, 37],
+      ['LONG $5,000', 44, 43],
+    ] as const
+  ).map(([line, adv, inkW], k): SignFit => ({
+    sign: 'bank rates',
+    line,
+    font: 'tiny',
+    inkW,
+    inkH: 6,
+    innerW: BANK_W - 2 * 3,
+    innerH: BANK_SCREEN.h - BANK_SCREEN.rim,
+    x: centred(BANK_W, adv, 3),
+    y: BANK_SCREEN.lineY + k * BANK_SCREEN.pitch - BANK_SCREEN.y - BANK_SCREEN.rim,
+  })),
+  {
+    sign: 'bank plate',
+    line: 'CHECKS CASHED',
+    font: 'micro',
+    inkW: 47,
+    inkH: 5,
+    innerW: BANK_W - 4,
+    innerH: BANK_PLATE.h - 2,
+    x: centred(BANK_W, 48, 2),
+    y: BANK_PLATE.textY - BANK_PLATE.y - 1,
+  },
+];

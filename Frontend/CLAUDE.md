@@ -128,6 +128,13 @@ rules bind every change it makes.
   wrapper scrolls sideways (`overflow-x: auto`, `street-scene.scss:3`), so with a classic
   scrollbar its bar of about 10 px lies over the bottom of the road instead of adding to the page
   height, and the road loses those 10 px. Overlay scrollbars see no change.
+- The sign text of the auction hall, the pawnshop and the bank is placed from the layout constants in
+  `pixel/street/signs.ts`, which `city.ts` reads. The plates once clipped their text because the
+  lines with a `$` or a comma are 6 rows tall in Tiny5, one more than the capitals the plates were
+  cut for, and the pawnshop plate left 1 row below the text. Every line keeps `SIGN_MARGIN` (2) art
+  px between its ink and the inner edge of its plate on all four sides. `SIGN_FITS` lists the lines
+  with the ink sizes measured in Firefox, and `signs.spec.ts` checks the rule. A new sign line joins
+  that table, and a changed font or text needs its ink size measured again.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule

@@ -21,6 +21,7 @@ import {
   ri,
   rampOf,
 } from './pix';
+import { BANK_PLATE, BANK_SCREEN, BLADE, MARQUEE, PAWN_SIGN } from './signs';
 const GROUND = 138,
   H = 180,
   WORLD = 640,
@@ -359,18 +360,26 @@ function auctionHall(): Building {
     for (let k = 0; k < 3; k++) s.rect(x + 2 + k * 3, y + h - 3, 2, 3, R.lit[0]);
   };
   for (const ax of [X + 10, X + 32, X + 54]) arch(ax, Y + 17, 12, 36);
-  const mq = { x: X + 3, y: Y + 68, w: 82, h: 18 };
+  const mq = { x: X + 3, y: Y + 66, w: MARQUEE.w, h: MARQUEE.h };
   box(s, mq.x, mq.y, mq.w, mq.h, R.red);
   s.rect(mq.x + 3, mq.y + 3, mq.w - 6, mq.h - 6, R.paper[3]);
   s.hline(mq.x + 3, mq.y + mq.h - 4, mq.w - 6, R.paper[2]);
   const l1 = 'AUCTION TONITE',
     l2 = 'LOTS FROM $10';
-  text(s, l1, mq.x + Math.floor((mq.w - measure(l1)) / 2), mq.y + 4, INK, 'tiny', {
+  text(s, l1, mq.x + Math.floor((mq.w - measure(l1)) / 2), mq.y + MARQUEE.lineY[0], INK, 'tiny', {
     alignTop: true,
   });
-  text(s, l2, mq.x + Math.floor((mq.w - measure(l2)) / 2), mq.y + 10, R.red[1], 'tiny', {
-    alignTop: true,
-  });
+  text(
+    s,
+    l2,
+    mq.x + Math.floor((mq.w - measure(l2)) / 2),
+    mq.y + MARQUEE.lineY[1],
+    R.red[1],
+    'tiny',
+    {
+      alignTop: true,
+    },
+  );
   for (let i = mq.x + 1; i < mq.x + mq.w - 1; i += 3) {
     fx.bulbs.push([i, mq.y + 1]);
     fx.bulbs.push([i, mq.y + mq.h - 2]);
@@ -378,16 +387,16 @@ function auctionHall(): Building {
   for (const b of fx.bulbs) s.set(b[0], b[1], R.gold[1]);
   s.hline(mq.x, mq.y + mq.h, mq.w, R.black[1]);
   s.hline(mq.x + 1, mq.y + mq.h + 1, mq.w - 2, R.brick[0]);
-  const bl = { x: X + 72, y: Y + 9, w: 11, h: 56 };
+  const bl = { x: X + 72, y: Y + 9, w: BLADE.w, h: BLADE.h };
   box(s, bl.x, bl.y, bl.w, bl.h, R.red);
   s.rect(bl.x + 2, bl.y + 2, bl.w - 4, bl.h - 4, R.red[0]);
   const letters: [number, number][] = [];
-  'AUCTION'.split('').forEach((ch, k) => {
+  BLADE.word.split('').forEach((ch, k) => {
     const m = neonText(
       s,
       ch,
-      bl.x + Math.floor((bl.w - measure(ch)) / 2),
-      bl.y + 8 + k * 6,
+      bl.x + Math.floor((bl.w - (measure(ch) - 1)) / 2),
+      bl.y + BLADE.firstY + k * BLADE.pitch,
       NEON.gold,
     );
     letters.push(...m.pts);
@@ -430,20 +439,33 @@ function pawnshop(open: boolean): Building {
     fx: any = {};
   brickWall(s, X, Y, W, HH, R.tan, { grime: 10 });
   cornice(s, X, Y, W);
-  const ghost = 'PAWN & LOAN';
+  const ghost = PAWN_SIGN.text;
   const gm = glyphMask(ghost, 'tiny'),
     gx = X + Math.floor((W - gm.w) / 2);
-  const glyph = gm.pts.map(([px, py]) => [gx + px, Y + 7 + py - gm.top]),
+  const glyph = gm.pts.map(([px, py]) => [gx + px, Y + PAWN_SIGN.textY + py - gm.top]),
     onGlyph = new Set(glyph.map(([x, y]) => x + ',' + y));
   if (open) {
-    box(s, gx - 3, Y + 4, gm.w + 6, 10, R.red);
+    box(
+      s,
+      gx - PAWN_SIGN.open.padX,
+      Y + PAWN_SIGN.open.y,
+      gm.w + 2 * PAWN_SIGN.open.padX,
+      PAWN_SIGN.open.h,
+      R.red,
+    );
     for (const [x, y] of glyph) s.set(x, y, R.gold[3]);
   } else {
-    s.rect(gx - 2, Y + 5, gm.w + 4, 8, mix(R.tan[2], R.paper[3], 0.26));
+    s.rect(
+      gx - PAWN_SIGN.closed.padX,
+      Y + PAWN_SIGN.closed.y,
+      gm.w + 2 * PAWN_SIGN.closed.padX,
+      PAWN_SIGN.closed.h,
+      mix(R.tan[2], R.paper[3], 0.26),
+    );
     for (const [x, y] of glyph) s.set(x, y, mix(R.tan[2], R.paper[3], 0.66));
     for (let k = 0; k < 26; k++) {
       const x = gx - 2 + ri(0, gm.w + 3),
-        y = Y + 5 + ri(0, 7);
+        y = Y + PAWN_SIGN.closed.y + ri(0, PAWN_SIGN.closed.h - 1);
       if (!onGlyph.has(x + ',' + y)) s.set(x, y, R.tan[2]);
     }
   }
@@ -571,21 +593,34 @@ function checks(): Building {
     fx: any = { loans: [] };
   brickWall(s, X, Y, W, HH, R.concrete, { grime: 6 });
   cornice(s, X, Y, W, R.steel);
-  s.rect(X + 2, Y + 5, W - 4, 21, R.steel[1]);
-  s.rect(X + 3, Y + 6, W - 6, 19, '#1a1622');
-  for (let j = Y + 6; j < Y + 25; j += 2) s.hline(X + 3, j, W - 6, '#221c2c');
+  s.rect(X + 2, Y + BANK_SCREEN.y, W - 4, BANK_SCREEN.h, R.steel[1]);
+  s.rect(X + 3, Y + BANK_SCREEN.y + 1, W - 6, BANK_SCREEN.h - 1, '#1a1622');
+  for (let j = Y + BANK_SCREEN.y + 1; j < Y + BANK_PLATE.y; j += 2)
+    s.hline(X + 3, j, W - 6, '#221c2c');
   const lines = ['QUICK $200', 'STD $1,000', 'LONG $5,000'];
   lines.forEach((ln, k) => {
-    const m = neonText(s, ln, X + Math.floor((W - measure(ln)) / 2), Y + 8 + k * 6, NEON.green);
+    const m = neonText(
+      s,
+      ln,
+      X + Math.floor((W - measure(ln)) / 2),
+      Y + BANK_SCREEN.lineY + k * BANK_SCREEN.pitch,
+      NEON.green,
+    );
     fx.loans.push(neonOverlay(s, m.pts, NEON.green));
   });
-  s.hline(X + 1, Y + 26, W - 2, R.concrete[3]);
-  s.hline(X + 1, Y + 27, W - 2, R.concrete[0]);
-  box(s, X + 1, Y + 28, W - 2, 9, R.taxi);
+  box(s, X + 1, Y + BANK_PLATE.y, W - 2, BANK_PLATE.h, R.taxi);
   const sign = 'CHECKS CASHED';
-  text(s, sign, X + Math.floor((W - measure(sign, 'micro')) / 2), Y + 30, R.red[1], 'micro', {
-    alignTop: true,
-  });
+  text(
+    s,
+    sign,
+    X + Math.floor((W - measure(sign, 'micro')) / 2),
+    Y + BANK_PLATE.textY,
+    R.red[1],
+    'micro',
+    {
+      alignTop: true,
+    },
+  );
   const sf = Y + 38;
   box(s, X + 2, sf, 31, 12, R.black);
   s.rect(X + 3, sf + 1, 29, 10, '#d8d0a8');
