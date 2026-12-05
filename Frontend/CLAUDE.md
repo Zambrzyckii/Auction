@@ -183,6 +183,40 @@ rules bind every change it makes.
   reduced motion the loop never runs, so the scene stays on the first dusk frame and no event
   starts. The loop pauses the cycle with the rest of the scene when the canvas is off screen
   or the tab is hidden.
+- `/hub` fills the band under the road with a cutaway of a subway station. `hub-page.html` sets the
+  boolean `underground` input of `app-street-scene`, which reaches `Scene` as the `underground`
+  option, and `/welcome` does not set it, so its fit and canvas stay as they were. The band is drawn by
+  the same canvas and loop as the street, so it scrolls sideways with it and needs no second
+  wrapper. `Scene.resize` first runs `streetFit` as before, then `underRows` (`subway.ts`) turns the
+  css height left in the budget into whole art rows at the street's css pixel size, and the canvas,
+  the snap buffer and the pointer maths take `vh + under` rows. The street itself is clipped to its
+  own `vh` rows in `drawWorld`, and the band is drawn after the HUD, bubbles and effects with no tint,
+  so the station looks the same at every hour. `bandLayout` gives the cut and the station rows. The
+  station shows from `MIN_BAND_ROWS` (36) rows, which is `MIN_STATION_ROWS` (32) plus a cut of at
+  least `MIN_CUT` (4), and it stops growing at `STATION_ROWS` (44), so the rows above go to the
+  cut of soil and pipes and the station always sits on the bottom. Below 36 rows only the cut shows, at 0 rows
+  nothing. The pure rules are in `subway.ts` (rows, layout, stairs, the train schedule, tubes,
+  poster, idle moves, paths), the sprites in `subway-art.ts` (`bandArt` bakes the soil, pipes,
+  station and the stair treads for one row count, `trainArt` the car and its door stages) and the
+  runtime in `subway-scene.ts` (`Subway`, which `Scene.update` steps and `Scene.drawWorld` draws). A
+  run starts 40 to 90 s after the last one (`nextStart`), one train at a time because the gap is
+  longer than any run, and is a stop (7 s in, 8 s dwell with the doors open from 1 to 2 s and shut
+  again from 6 to 7 s, 7 s out) or, one run in five, a pass through of 5 s with the doors shut. When the doors open
+  one to three waiting people board and one to three step off and climb a stair. Two to five
+  people wait on the platform with idle turns, shuffles and watch checks, the walker looks come
+  from `WALKER_POOL` and the frames from the scene's own `frames` and `poses`. Under reduced motion
+  `Subway` is built `calm`, so the loop never steps it and it shows the parked train, the
+  first poster and lit tubes. The band pauses with the rest of the scene. It has no click targets,
+  because the pointer test only matches buildings above `GROUND`.
+  The three wall signs (`SIGN_AT` in `subway.ts`, the name plate in the middle, `MIND THE GAP` 118
+  columns left and the rotating poster 107 right) are 11 rows tall (`SUBWAY_PLATE` in `signs.ts`),
+  keep `SIGN_MARGIN` around every line like the street signs, and their lines have rows in
+  `SIGN_FITS`. They sit clear of the stair rails, and waiting spots stay within `SPOT_RANGE` (104)
+  columns of the middle and outside the `SIGN_KEEP` zones (`pickSpot`), so no head covers a sign.
+  The hidden `.sr` paragraph and nav of `hub-page.html` sit absolutely at the end of the section and
+  used to stretch the page by their own 17 px once the band filled the window, so Chromium showed
+  a vertical scroll at 400x900. `.hub` is now `position: relative` with `overflow: clip`, which
+  keeps them inside the section.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule

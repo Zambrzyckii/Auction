@@ -40,6 +40,8 @@ import {
 import { CAR_POOL, WALKER_POOL, pickLook, propOf } from './crowd';
 import { CHAT, nextExchange } from './dialogue';
 import { deviceScale, streetFit, widthScale } from './street-fit';
+import { underRows } from './subway';
+import { Subway } from './subway-scene';
 import type { HudState } from './hud';
 import { hudKey, hudPaper, money } from './hud';
 
@@ -59,6 +61,7 @@ interface SceneOptions {
   scale?: number;
   fit?: boolean;
   heightBudget?: () => number;
+  underground?: boolean;
   view?: { x?: number; y?: number; w?: number; h?: number };
   demo?: boolean;
 }
@@ -596,6 +599,8 @@ class Scene {
   private readonly abort = new AbortController();
   private destroyed = false;
   private frame = 0;
+  private under = 0;
+  private sub: Subway | null = null;
 
   constructor(canvas: HTMLCanvasElement, opts: SceneOptions = {}) {
     this.cv = canvas;
@@ -1374,12 +1379,21 @@ class Scene {
       Math.max(0, Math.min(this.city.W - this.vw, Math.round(CORE_X + CORE / 2 - this.vw / 2)));
     this.s = s;
     this.ds = ds;
+    this.under = underRows(
+      !!o.underground,
+      o.heightBudget ? o.heightBudget() - (this.vh * ds) / dpr : 0,
+      ds / dpr,
+    );
+    if (this.under > 0)
+      this.sub ??= new Subway(this.city.W, this.w.frames, this.w.poses, WALKER_POOL, this.reduced);
+    this.sub?.setRows(this.under);
+    const rows = this.vh + this.under;
     this.cv.width = this.vw * this.ds;
-    this.cv.height = this.vh * this.ds;
+    this.cv.height = rows * this.ds;
     this.cv.style.width = (this.vw * this.ds) / dpr + 'px';
-    this.cv.style.height = (this.vh * this.ds) / dpr + 'px';
+    this.cv.style.height = (rows * this.ds) / dpr + 'px';
     this.buf.width = this.vw;
-    this.buf.height = this.vh;
+    this.buf.height = rows;
     this.dark.width = this.vw;
     this.dark.height = this.vh;
     this.draw();
@@ -1390,7 +1404,7 @@ class Scene {
       const r = this.cv.getBoundingClientRect();
       return [
         this.vx + ((e.clientX - r.left) * this.vw) / r.width,
-        this.vy + ((e.clientY - r.top) * this.vh) / r.height,
+        this.vy + ((e.clientY - r.top) * (this.vh + this.under)) / r.height,
       ];
     };
     const pick = (ax: number, ay: number) =>
@@ -1503,6 +1517,7 @@ class Scene {
   }
   update(dt: number, rawDt: number) {
     this.t += rawDt;
+    this.sub?.step(this.t, rawDt);
     const W = this.city.W;
     for (const w of this.walkers) {
       if (!this.opts.demo) this.stepAct(w);
@@ -1852,6 +1867,14 @@ class Scene {
       snap = this.mode === 'snap';
     ctx.imageSmoothingEnabled = false;
     b.imageSmoothingEnabled = false;
+    const k = snap ? 1 : this.ds,
+      target = this.target();
+    if (this.under > 0) {
+      target.save();
+      target.beginPath();
+      target.rect(0, 0, this.vw * k, this.vh * k);
+      target.clip();
+    }
     this.drawBackLayer();
     this.layer(w.bg);
     this.drawLights(c.lights.front, this.tint.night);
@@ -1963,7 +1986,11 @@ class Scene {
     this.drawSpot();
     this.drawParts();
     this.drawPopups();
-    if (snap) ctx.drawImage(this.buf, 0, 0, this.vw * this.ds, this.vh * this.ds);
+    if (this.under > 0) {
+      target.restore();
+      this.sub?.draw(target, k, this.vx, this.vh, this.vw, this.t);
+    }
+    if (snap) ctx.drawImage(this.buf, 0, 0, this.vw * this.ds, (this.vh + this.under) * this.ds);
   }
 }
 

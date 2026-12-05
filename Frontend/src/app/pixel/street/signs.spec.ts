@@ -29,11 +29,21 @@ describe('street sign fit', () => {
     expect(m).toEqual({ left: 4, right: 6, top: 1, bottom: 3 });
   });
 
-  it('covers the auction hall, the pawnshop and the bank', () => {
+  it('covers the auction hall, the pawnshop, the bank and the subway plates', () => {
     const signs = new Set(SIGN_FITS.map((f) => f.sign));
 
     expect(signs).toEqual(
-      new Set(['marquee', 'blade', 'pawn closed', 'pawn open', 'bank rates', 'bank plate']),
+      new Set([
+        'marquee',
+        'blade',
+        'pawn closed',
+        'pawn open',
+        'bank rates',
+        'bank plate',
+        'subway name',
+        'subway gap',
+        'subway poster',
+      ]),
     );
   });
 });

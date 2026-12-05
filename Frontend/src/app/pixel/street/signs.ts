@@ -10,6 +10,7 @@ export const PAWN_SIGN = {
 };
 export const BANK_SCREEN = { y: 4, h: 23, rim: 1, lineY: 7, pitch: 6 };
 export const BANK_PLATE = { y: 27, h: 11, textY: 30 };
+export const SUBWAY_PLATE = { h: 11, rim: 1, padX: 4, textY: 3 };
 
 export interface SignFit {
   sign: string;
@@ -138,4 +139,42 @@ export const SIGN_FITS: readonly SignFit[] = [
     x: centred(BANK_W, 48, 2),
     y: BANK_PLATE.textY - BANK_PLATE.y - 1,
   },
+  ...subwayFits(),
 ];
+
+function subwayFits(): SignFit[] {
+  const { h, rim, padX, textY } = SUBWAY_PLATE;
+  const fit = (
+    sign: string,
+    line: string,
+    inkW: number,
+    plateW: number,
+    textX: number,
+  ): SignFit => ({
+    sign,
+    line,
+    font: 'tiny',
+    inkW,
+    inkH: 5,
+    innerW: plateW - 2 * rim,
+    innerH: h - 2 * rim,
+    x: textX - rim,
+    y: textY - rim,
+  });
+  const single = (sign: string, line: string, adv: number, inkW: number) =>
+    fit(sign, line, inkW, adv + 2 * padX, padX);
+  const posters = [
+    ['STORAGE WARS SAT', 73, 72],
+    ['CASH FOR JUNK', 58, 57],
+    ['LOANS 24H', 40, 39],
+    ['BID LATE WIN BIG', 62, 61],
+  ] as const;
+  const plateW = Math.max(...posters.map(([, adv]) => adv)) + 2 * padX;
+  return [
+    single('subway name', 'PAWN ST', 32, 31),
+    single('subway gap', 'MIND THE GAP', 51, 50),
+    ...posters.map(([line, adv, inkW]) =>
+      fit('subway poster', line, inkW, plateW, Math.round((plateW - adv) / 2)),
+    ),
+  ];
+}
