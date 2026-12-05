@@ -500,10 +500,20 @@ rules bind every change it makes.
   40 px/s over x 150 to 380 and back, with at least 5 frames per plant and 18 to 27 plants per
   direction.
 - `pixel/auctions/` holds the trading floor backdrop, `app-auction-backdrop`, on the auction detail
-  page, and the small components `app-price-bump`, `app-extension-tag`, `app-end-stamp` and
-  `app-hall-nav`. `app-hall-nav` renders the `nav.hall-nav` with `Lots` (active on `/auctions` only),
+  page, and the small components `app-price-bump`, `app-extension-tag`, `app-end-stamp`,
+  `app-hall-nav` and `app-fast-bid`. `app-hall-nav` renders the `nav.hall-nav` with `Lots` (active on `/auctions` only),
   `My auctions` (only while its `signedIn` input is true) and `List an item`, each marked with
-  `routerLinkActive` and `aria-current="page"`. `_lots.scss` dresses it. The pure
+  `routerLinkActive` and `aria-current="page"`. `_lots.scss` dresses it.
+  `app-fast-bid` is the hold-to-bid button of the lot cards. It takes `amount`, `reason`, `pending`,
+  `label`, and the optional `note` and `tone` of the row, and emits `fire` once a hold reaches
+  `HOLD_MS` (450, `fast-bid.ts`). Pointer down (primary button or touch) or Space or Enter (repeats
+  ignored) starts the hold and sets `data-holding` on the host, and releasing, leaving, blurring or
+  cancelling earlier shows `Keep holding to bid.` for `HINT_MS` (1800). A button with a `reason` or
+  `pending` is disabled and never starts a hold, and the `reason` is its `title` and its note. The
+  hold rule is a safety rule, so it holds under reduced motion too. Only the fill animation is
+  dropped there, and the bar then shows full while holding. The host gets `data-rel` `a` or `b`,
+  flipped on each `fire`, which the skin turns into the release bounce through two identical
+  keyframe sets. The pure
   rules are in `mood.ts` (`moodOf`, `infoOf` and `coherent`), which imports nothing at runtime.
   `backdrop-engine.ts` is `BackdropEngine`, the loop, and `scenes/board.ts` exports the `BOARD`
   scene, with `board-layout.ts`, `board-art.ts` and `board-live.ts` behind it. The engine and the

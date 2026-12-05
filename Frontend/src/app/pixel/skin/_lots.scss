@@ -58,4 +58,187 @@
   app-auction-list > h2 + p {
     display: none;
   }
+
+  app-fast-bid {
+    display: grid;
+    gap: calc(var(--u) * 2);
+    min-width: 0;
+  }
+
+  app-fast-bid button.fast-bid {
+    position: relative;
+    display: flex;
+    justify-self: stretch;
+    width: 100%;
+    min-height: 56px;
+    overflow: hidden;
+    padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 4);
+    background: linear-gradient(var(--m-taxi-hi) 0 var(--u), var(--m-taxi) var(--u));
+    box-shadow:
+      inset 0 var(--u) 0 #fff3b0,
+      inset 0 calc(var(--u) * -3) 0 var(--m-taxi-lo),
+      inset 0 calc(var(--u) * -4) 0 var(--m-ink);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  app-fast-bid button.fast-bid:hover {
+    transform: translateY(calc(var(--u) * -1));
+    filter: brightness(1.08);
+  }
+
+  app-fast-bid[data-holding] button.fast-bid,
+  app-fast-bid[data-holding] button.fast-bid:hover,
+  app-fast-bid button.fast-bid:active {
+    transform: translateY(var(--u));
+    filter: none;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-taxi-lo),
+      inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+  }
+
+  app-fast-bid button.fast-bid:disabled {
+    background: var(--m-panel2);
+    filter: none;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel-hi),
+      inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+  }
+
+  app-fast-bid button.fast-bid[aria-busy='true'] {
+    color: var(--m-taxi-hi);
+  }
+
+  app-fast-bid .fb-label,
+  app-fast-bid .fb-amt,
+  app-fast-bid .fb-tag {
+    position: relative;
+    z-index: 1;
+  }
+
+  app-fast-bid .fb-amt {
+    font: 32px/16px var(--m-head);
+  }
+
+  app-fast-bid .fb-tag {
+    padding: 0 var(--u);
+    color: var(--m-taxi-hi);
+    background: var(--m-ink);
+  }
+
+  app-fast-bid button.fast-bid:disabled .fb-tag {
+    display: none;
+  }
+
+  app-fast-bid .fb-fill {
+    position: absolute;
+    inset: 0;
+    background: rgb(23 18 28 / 0.38);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+  }
+
+  app-fast-bid[data-holding] .fb-fill {
+    transform: scaleX(1);
+  }
+
+  app-fast-bid button.fast-bid::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 28%;
+    background: linear-gradient(105deg, transparent 0 30%, var(--m-glint) 30% 60%, transparent 60%);
+    transform: translateX(-160%);
+    pointer-events: none;
+  }
+
+  app-fast-bid button.fast-bid:disabled::after {
+    display: none;
+  }
+
+  app-fast-bid .fast-note {
+    min-height: 16px;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-mute);
+  }
+
+  app-fast-bid .fast-note[data-tone='ok'] {
+    color: var(--m-green);
+  }
+
+  app-fast-bid .fast-note[data-tone='warn'] {
+    color: var(--m-taxi-hi);
+  }
+
+  app-fast-bid .fast-note[data-tone='bad'] {
+    color: var(--m-red-hi);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    app-fast-bid[data-holding] .fb-fill {
+      animation: lots-hold 450ms linear both;
+    }
+
+    app-fast-bid button.fast-bid:hover::after {
+      animation: lots-glint 0.55s steps(8, end);
+    }
+
+    app-fast-bid[data-rel='a'] button.fast-bid {
+      animation: lots-rel-a 0.24s steps(4, end);
+    }
+
+    app-fast-bid[data-rel='b'] button.fast-bid {
+      animation: lots-rel-b 0.24s steps(4, end);
+    }
+
+    @keyframes lots-hold {
+      0% {
+        transform: scaleX(0);
+      }
+
+      100% {
+        transform: scaleX(1);
+      }
+    }
+
+    @keyframes lots-glint {
+      100% {
+        transform: translateX(560%);
+      }
+    }
+
+    @keyframes lots-rel-a {
+      0% {
+        transform: translateY(var(--u));
+      }
+
+      50% {
+        transform: translateY(calc(var(--u) * -2));
+      }
+
+      100% {
+        transform: none;
+      }
+    }
+
+    @keyframes lots-rel-b {
+      0% {
+        transform: translateY(var(--u));
+      }
+
+      50% {
+        transform: translateY(calc(var(--u) * -2));
+      }
+
+      100% {
+        transform: none;
+      }
+    }
+  }
 }
