@@ -5,6 +5,8 @@ export const HOLD_MS = 450;
 export const HINT_MS = 1800;
 const HOLD_HINT = 'Keep holding to bid.';
 
+let nextNoteId = 0;
+
 function isHoldKey(event: KeyboardEvent): boolean {
   return event.key === ' ' || event.key === 'Enter';
 }
@@ -27,6 +29,7 @@ export class FastBid {
   readonly tone = input<'ok' | 'warn' | 'bad' | null>(null);
   readonly fire = output<void>();
 
+  protected readonly noteId = `fast-note-${nextNoteId++}`;
   protected readonly holding = signal(false);
   protected readonly released = signal<'a' | 'b' | null>(null);
   private readonly hint = signal(false);

@@ -176,7 +176,7 @@ rules bind every change it makes.
     `data-left` bands and the Legendary tiles their edge from `_hall.scss`.
   - The list logic lives in `auction-list.ts` and the pure rules in `auction-rules.ts`
     (`fastBidAmount`, `fastBidBlock`, `settleFastBid`, `fastBidNote`, `outbidBetween`,
-    `outbidActive`, `leaderIds` and the constants `FAST_CONFIRM_MS` 20000, `NOTE_MS` 4000, `HIT_MS`
+    `leaderIds` and the constants `FAST_CONFIRM_MS` 20000, `NOTE_MS` 4000, `HIT_MS`
     1400, `WON_MS` 900 and `OUTBID_MS` 90000). The component refreshes on `AuctionListChanged` and
     on `AuctionChanged` (every bid, once more after `AUCTION_SETTLE_MS`), asks `ProfileDirectory`
     for the names of the leaders in the poll's `tap`, and diffs each poll with the previous one in
@@ -185,9 +185,11 @@ rules bind every change it makes.
     posts `{ amount }` to `/api/auctions/{id}/bid` and settles on the next polls. The `fire` of
     `app-fast-bid` is the only caller. A fast bid is confirmed when the user leads at exactly its
     amount, moved when another user leads at or above it, and not confirmed after
-    `FAST_CONFIRM_MS`, which a timer checks too, so it does not wait for the next poll.
-    `data-outbid` shows for `OUTBID_MS` after a poll takes the lead from the user (the label of
-    the button is then `Bid back`) and a confirmed fast bid clears it. The moments are `a` or `b`
+    `FAST_CONFIRM_MS`, and that timer forces the timeout, so a pending bid never waits for the
+    next poll. A failed POST clears only the pending bid it belongs to (the same `placedAt`).
+    `data-outbid` is set by a poll that takes the lead from the user and cleared by a timer after
+    `OUTBID_MS`, by a poll that shows the user leading the lot again and by a confirmed fast bid.
+    The label of the button is `Bid back` only while the mark is set and the user does not lead. The moments are `a` or `b`
     on purpose, so a second one restarts the animation. `app-price-bump` sits in `td.price` and
     prints `deltaText`, so the tag reads `+5` and not `+$5`.
   - `_lots.scss` turns the list table into the card grid (`repeat(auto-fill, minmax(min(100%,
@@ -199,8 +201,10 @@ rules bind every change it makes.
     leaves). The `font` of the cells sits in the plain `td` rule and not in the `:hover` one,
     because a `:hover` rule outranks `td.lot`. The `tr` pseudo-elements are the flash and glow
     overlay (`::after`, opacity only) and the `OUTBID` stamp (`::before`), and `td.price::after` is
-    the coin burst, so the glow is never an animated `box-shadow`. The `Outbid` and `Your lot`
-    chips on the leader strip are drawn with `content`.
+    the coin burst, so the glow is never an animated `box-shadow`. The `Price`, `Ends in` and `Leader` labels
+    and the `Outbid` and `Your lot` chips on the leader strip are drawn with `content`, and the
+    `$` of the price too, so the price cell is a flex row to keep the whitespace of the template
+    out of the digits.
   - `auction-detail.html`, `create-auction.html` and `my-auctions.html` also start with
     `<app-hall-nav>`. The detail page and the listing form follow it with
     `<p class="back"><a routerLink="/auctions">Back to all lots</a></p>`, which `_lots.scss` draws
@@ -544,7 +548,11 @@ rules bind every change it makes.
   `HOLD_MS` (450, `fast-bid.ts`). Pointer down (primary button or touch) or Space or Enter (repeats
   ignored) starts the hold and sets `data-holding` on the host, and releasing, leaving, blurring or
   cancelling earlier shows `Keep holding to bid.` for `HINT_MS` (1800). A button with a `reason` or
-  `pending` is disabled and never starts a hold, and the `reason` is its `title` and its note. The
+  `pending` gets `aria-disabled="true"` instead of `disabled`, so it keeps keyboard focus after a
+  hold fires, and it never starts a hold. The `reason` is its `title` and its note, and
+  `aria-describedby` points the button at the note (`p.fast-note`, a unique id per instance). The
+  fast bid amount is the price plus 5%, rounded up to a whole dollar and at least one dollar above
+  the price (`fastBidAmount`). The
   hold rule is a safety rule, so it holds under reduced motion too. Only the fill animation is
   dropped there, and the bar then shows full while holding. The host gets `data-rel` `a` or `b`,
   flipped on each `fire`, which the skin turns into the release bounce through two identical

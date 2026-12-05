@@ -1,7 +1,8 @@
 <button
   type="button"
   class="fast-bid"
-  [disabled]="blocked()"
+  [attr.aria-disabled]="blocked() ? 'true' : null"
+  [attr.aria-describedby]="noteId"
   [attr.title]="reason()"
   [attr.aria-busy]="pending() ? 'true' : null"
   (pointerdown)="pointerDown($event)"
@@ -20,4 +21,10 @@
   <span class="fb-tag">+5%</span>
   <i class="fb-fill"></i>
 </button>
-<p class="fast-note" role="status" [attr.data-tone]="shownTone()">{{ shownNote() }}</p>
+<p
+  class="fast-note"
+  role="status"
+  [id]="noteId"
+  [attr.data-tone]="shownTone()"
+  [textContent]="shownNote()"
+></p>

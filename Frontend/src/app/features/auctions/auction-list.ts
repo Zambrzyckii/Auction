@@ -15,7 +15,6 @@ import { refreshOn } from '../../core/push/refresh-on';
 import { FastBid } from '../../pixel/auctions/fast-bid';
 import { HallNav } from '../../pixel/auctions/hall-nav';
 import { PriceBump } from '../../pixel/auctions/price-bump';
-import { acquireClock } from '../../pixel/items/clock';
 import { Countdown } from '../../pixel/items/countdown';
 import { ItemTile } from '../../pixel/items/item-tile';
 import {
@@ -23,6 +22,7 @@ import {
   FastBidOutcome,
   HIT_MS,
   NOTE_MS,
+  OUTBID_MS,
   PendingFastBid,
   RowNote,
   WON_MS,
@@ -30,7 +30,6 @@ import {
   fastBidBlock,
   fastBidNote,
   leaderIds,
-  outbidActive,
   outbidBetween,
   settleFastBid,
 } from './auction-rules';
@@ -49,14 +48,13 @@ export class AuctionList {
   private readonly http = inject(HttpClient);
   private readonly directory = inject(ProfileDirectory);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly clock = acquireClock();
   readonly session = inject(Session);
 
   private readonly pendingFast = signal<ReadonlyMap<string, PendingFastBid>>(new Map());
   private readonly notes = signal<ReadonlyMap<string, RowNote>>(new Map());
   private readonly hits = signal<ReadonlyMap<string, Side>>(new Map());
   private readonly wins = signal<ReadonlyMap<string, Side>>(new Map());
-  private readonly outbidAt = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly outbid = signal<ReadonlyMap<string, true>>(new Map());
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private previous: readonly Auction[] | null = null;
 
@@ -72,7 +70,6 @@ export class AuctionList {
     refreshOn(this.poller, 'AuctionChanged', undefined, AUCTION_SETTLE_MS);
     this.destroyRef.onDestroy(() => {
       this.timers.forEach((timer) => clearTimeout(timer));
-      this.clock.release();
     });
   }
 
@@ -94,14 +91,17 @@ export class AuctionList {
     }
     const amount = fastBidAmount(auction.currentPrice);
     this.remove(this.notes, id);
-    this.pendingFast.update((map) => new Map(map).set(id, { amount, placedAt: Date.now() }));
-    this.later(`confirm:${id}`, FAST_CONFIRM_MS, () => this.settlePending(this.poller.value()));
+    const placedAt = Date.now();
+    this.pendingFast.update((map) => new Map(map).set(id, { amount, placedAt }));
+    this.later(`confirm:${id}`, FAST_CONFIRM_MS, () => this.expirePending(id));
     this.http
       .post(`/api/auctions/${encodeURIComponent(id)}/bid`, { amount })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         error: (err: unknown) => {
-          this.clearPending(id);
+          if (this.pendingFast().get(id)?.placedAt === placedAt) {
+            this.clearPending(id);
+          }
           this.put(this.notes, 'note', id, { text: toApiError(err).message, tone: 'bad' }, NOTE_MS);
         },
       });
@@ -153,7 +153,7 @@ export class AuctionList {
   }
 
   private isOutbid(auction: Auction): boolean {
-    return outbidActive(this.outbidAt().get(auction.publicAuctionId), this.clock.now());
+    return this.outbid().has(auction.publicAuctionId) && !this.isMine(auction);
   }
 
   private onPoll(rows: readonly Auction[]): void {
@@ -166,12 +166,17 @@ export class AuctionList {
         this.markOutbid(id);
       }
     }
+    for (const row of rows) {
+      if (this.outbid().has(row.publicAuctionId) && this.isMine(row)) {
+        this.drop(this.outbid, 'outbid', row.publicAuctionId);
+      }
+    }
     this.settlePending(rows);
   }
 
   private markOutbid(id: string): void {
     this.put(this.hits, 'hit', id, this.flip(this.hits().get(id)), HIT_MS);
-    this.outbidAt.update((map) => new Map(map).set(id, Date.now()));
+    this.put(this.outbid, 'outbid', id, true, OUTBID_MS);
   }
 
   private settlePending(rows: readonly Auction[] | null): void {
@@ -193,8 +198,22 @@ export class AuctionList {
     }
     if (outcome.kind === 'confirmed') {
       this.put(this.wins, 'won', id, this.flip(this.wins().get(id)), WON_MS);
-      this.remove(this.outbidAt, id);
+      this.drop(this.outbid, 'outbid', id);
     }
+  }
+
+  private expirePending(id: string): void {
+    this.settlePending(this.poller.value());
+    const pending = this.pendingFast().get(id);
+    if (pending !== undefined) {
+      this.finishFast(id, pending, { kind: 'timeout' });
+    }
+  }
+
+  private drop<T>(map: RowMap<T>, name: string, id: string): void {
+    this.remove(map, id);
+    clearTimeout(this.timers.get(`${name}:${id}`));
+    this.timers.delete(`${name}:${id}`);
   }
 
   private clearPending(id: string): void {

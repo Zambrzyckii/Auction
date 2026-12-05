@@ -138,10 +138,6 @@ export function outbidBetween(
     .map((a) => a.publicAuctionId);
 }
 
-export function outbidActive(outbidAt: number | undefined, now: number): boolean {
-  return outbidAt !== undefined && now - outbidAt < OUTBID_MS;
-}
-
 export function leaderIds(auctions: readonly Auction[], userId: string | null): string[] {
   const ids = new Set<string>();
   for (const auction of auctions) {

@@ -1,7 +1,6 @@
 import { Auction, AuctionBid, MyAuction } from '../../core/api/models';
 import {
   FAST_CONFIRM_MS,
-  OUTBID_MS,
   auctionGroups,
   endsOnUtc,
   fastBidAmount,
@@ -9,7 +8,6 @@ import {
   fastBidNote,
   isBidConfirmed,
   leaderIds,
-  outbidActive,
   outbidBetween,
   settleFastBid,
 } from './auction-rules';
@@ -214,14 +212,6 @@ describe('outbidBetween', () => {
   it('ignores lots that left the list and a logged out user', () => {
     expect(outbidBetween([lot('a', 'me')], [], 'me')).toEqual([]);
     expect(outbidBetween([lot('a', null)], [lot('a', 'bo')], null)).toEqual([]);
-  });
-});
-
-describe('outbidActive', () => {
-  it('holds for the outbid window only', () => {
-    expect(outbidActive(undefined, 5)).toBe(false);
-    expect(outbidActive(1_000, 1_000 + OUTBID_MS - 1)).toBe(true);
-    expect(outbidActive(1_000, 1_000 + OUTBID_MS)).toBe(false);
   });
 });
 

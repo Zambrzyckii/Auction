@@ -213,7 +213,7 @@ describe('AuctionList', () => {
       expect(request.request.body).toEqual({ amount: fastBidAmount(150) });
       request.flush({});
       fixture.detectChanges();
-      expect(el().querySelector('app-fast-bid button')?.hasAttribute('disabled')).toBe(true);
+      expect(el().querySelector('app-fast-bid button')?.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('shows the placed note and the won moment once a poll confirms the bid', () => {
@@ -263,6 +263,37 @@ describe('AuctionList', () => {
       );
     });
 
+    it('gives up at 20 s from its own timer when no poll lands', () => {
+      logIn();
+      flushList([auction({ currentPrice: 150 })]);
+      fire();
+      http.expectOne('/api/auctions/auction-1/bid').flush({});
+      vi.advanceTimersByTime(10_000);
+      http.expectOne(LIST).flush('down', { status: 500, statusText: 'Server Error' });
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(el().querySelector('.fast-note')?.textContent).toBe(
+        'Bid not confirmed. It may have been rejected.',
+      );
+      expect(el().querySelector('app-fast-bid button')?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('keeps a newer pending bid when an older request fails late', () => {
+      logIn();
+      flushList([auction({ currentPrice: 150 })]);
+      fire();
+      const first = http.expectOne('/api/auctions/auction-1/bid');
+      repoll([auction({ currentPrice: 200, currentWinningUserId: 'bo-id' })]);
+      http.expectOne((r) => r.url === '/api/profiles').flush([]);
+      vi.advanceTimersByTime(1);
+      fire();
+      const second = http.expectOne('/api/auctions/auction-1/bid');
+      first.flush({ error: 'Late.' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(el().querySelector('app-fast-bid button')?.getAttribute('aria-disabled')).toBe('true');
+      second.flush({});
+    });
+
     it('shows the API message when the bid is refused', () => {
       logIn();
       flushList([auction({ currentPrice: 150 })]);
@@ -272,7 +303,7 @@ describe('AuctionList', () => {
         .flush({ error: 'Not enough funds.' }, { status: 400, statusText: 'Bad Request' });
       fixture.detectChanges();
       expect(el().querySelector('.fast-note')?.textContent).toBe('Not enough funds.');
-      expect(el().querySelector('app-fast-bid button')?.hasAttribute('disabled')).toBe(false);
+      expect(el().querySelector('app-fast-bid button')?.getAttribute('aria-disabled')).toBeNull();
     });
 
     it('plays the outbid hit and offers Bid back when a poll takes the lead away', () => {
@@ -292,13 +323,47 @@ describe('AuctionList', () => {
       expect(row().getAttribute('data-outbid')).toBe('true');
     });
 
-    it('treats the first poll as a baseline', () => {
+    it('drops the outbid mark when the user leads the lot again', () => {
       logIn();
-      flushList([auction({ currentWinningUserId: 'bo-id' })]);
+      flushList([auction({ currentWinningUserId: ME })]);
+      repoll([auction({ currentWinningUserId: 'bo-id', currentPrice: 200 })]);
       http.expectOne((r) => r.url === '/api/profiles').flush([]);
-      expect(row().getAttribute('data-hit')).toBeNull();
+      repoll([auction({ currentWinningUserId: ME, currentPrice: 300 })]);
       expect(row().getAttribute('data-outbid')).toBeNull();
       expect(el().querySelector('.fb-label')?.textContent).toBe('Hold to bid');
+    });
+
+    it('expires the outbid mark after 90 s', () => {
+      logIn();
+      const rows = [auction({ currentWinningUserId: 'bo-id', currentPrice: 200 })];
+      flushList([auction({ currentWinningUserId: ME })]);
+      repoll(rows);
+      http.expectOne((r) => r.url === '/api/profiles').flush([]);
+      expect(row().getAttribute('data-outbid')).toBe('true');
+      for (let step = 0; step < 9; step++) {
+        vi.advanceTimersByTime(10_000);
+        http.match(LIST).forEach((request) => request.flush(rows));
+        vi.advanceTimersByTime(0);
+        http.match((r) => r.url === '/api/profiles').forEach((request) => request.flush([]));
+      }
+      fixture.detectChanges();
+      expect(row().getAttribute('data-outbid')).toBeNull();
+    });
+
+    it('treats the first poll as a baseline', () => {
+      logIn();
+      flushList([
+        auction({ publicAuctionId: 'a', currentWinningUserId: 'bo-id' }),
+        auction({ publicAuctionId: 'b', currentWinningUserId: ME }),
+        auction({ publicAuctionId: 'c', currentWinningUserId: null }),
+      ]);
+      http.expectOne((r) => r.url === '/api/profiles').flush([]);
+      fixture.detectChanges();
+      expect(el().querySelectorAll('tr:has(> td)').length).toBe(3);
+      expect(el().querySelectorAll('tr[data-hit], tr[data-outbid], tr[data-won]').length).toBe(0);
+      expect(
+        Array.from(el().querySelectorAll('.fb-label')).map((label) => label.textContent),
+      ).toEqual(['Hold to bid', 'Hold to bid', 'Hold to bid']);
     });
   });
 });

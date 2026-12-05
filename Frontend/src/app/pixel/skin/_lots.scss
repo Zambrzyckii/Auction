@@ -99,16 +99,21 @@
       inset 0 calc(var(--u) * -1) 0 var(--m-ink);
   }
 
-  app-fast-bid button.fast-bid:disabled {
+  app-fast-bid button.fast-bid[aria-disabled='true'],
+  app-fast-bid button.fast-bid[aria-disabled='true']:hover,
+  app-fast-bid button.fast-bid[aria-disabled='true']:active {
+    color: var(--m-mute);
     background: var(--m-panel2);
     filter: none;
+    transform: none;
+    cursor: not-allowed;
     padding-bottom: calc(var(--u) * 3);
     box-shadow:
       inset 0 var(--u) 0 var(--m-panel-hi),
       inset 0 calc(var(--u) * -2) 0 var(--m-ink);
   }
 
-  app-fast-bid button.fast-bid[aria-busy='true'] {
+  app-fast-bid button.fast-bid[aria-disabled='true'][aria-busy='true'] {
     color: var(--m-taxi-hi);
   }
 
@@ -129,7 +134,7 @@
     background: var(--m-ink);
   }
 
-  app-fast-bid button.fast-bid:disabled .fb-tag {
+  app-fast-bid button.fast-bid[aria-disabled='true'] .fb-tag {
     display: none;
   }
 
@@ -158,7 +163,7 @@
     pointer-events: none;
   }
 
-  app-fast-bid button.fast-bid:disabled::after {
+  app-fast-bid button.fast-bid[aria-disabled='true']::after {
     display: none;
   }
 
@@ -272,7 +277,6 @@
     background: var(--m-panel);
     border: var(--u) solid var(--m-ink);
     box-shadow: inset 0 var(--u) 0 var(--m-panel2);
-    transition: translate 0.14s var(--m-ease);
   }
 
   app-auction-list tr:has(> td):hover {
@@ -326,12 +330,22 @@
 
   app-auction-list td:has(> .rarity) {
     order: 2;
-    justify-self: start;
+    display: grid;
+    justify-items: start;
+    gap: calc(var(--u) * 3);
+  }
+
+  app-auction-list td:has(> .rarity)::after {
+    content: 'Price';
+    text-transform: uppercase;
+    color: var(--m-mute);
   }
 
   app-auction-list tr:has(> td) > td.price {
     order: 3;
     position: relative;
+    display: flex;
+    align-items: center;
     justify-self: start;
     max-width: calc(100% - var(--u) * 8);
     box-sizing: border-box;
@@ -541,6 +555,10 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    app-auction-list tr:has(> td) {
+      transition: translate 0.14s var(--m-ease);
+    }
+
     app-auction-list tr:has(> td)[data-hit='a'][data-hit] {
       z-index: 2;
       animation:

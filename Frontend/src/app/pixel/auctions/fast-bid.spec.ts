@@ -105,6 +105,26 @@ describe('FastBid', () => {
     key('keyup', {});
   });
 
+  it('fires once when the key stays down and repeats keep coming', () => {
+    key('keydown', {});
+    for (let elapsed = 0; elapsed < HOLD_MS * 3; elapsed += 50) {
+      wait(50);
+      key('keydown', { repeat: true });
+    }
+    expect(fired).toBe(1);
+    key('keyup', {});
+    expect(note()).toBe('');
+  });
+
+  it('describes the button by its note and stays focusable while blocked', () => {
+    fixture.componentRef.setInput('pending', true);
+    fixture.detectChanges();
+    const noteId = root().querySelector('p.fast-note')?.id;
+    expect(noteId).toBeTruthy();
+    expect(button().getAttribute('aria-describedby')).toBe(noteId);
+    expect(button().disabled).toBe(false);
+  });
+
   it('aborts a keyboard hold released early', () => {
     key('keydown', { key: 'Enter' });
     wait(100);
@@ -120,7 +140,7 @@ describe('FastBid', () => {
     press('pointerdown');
     wait(HOLD_MS);
     expect(fired).toBe(0);
-    expect(button().disabled).toBe(true);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(button().getAttribute('title')).toBe('You are already the highest bidder.');
     expect(note()).toBe('You are already the highest bidder.');
     expect(root().querySelector('.fb-amt')).toBeNull();
@@ -132,7 +152,7 @@ describe('FastBid', () => {
     press('pointerdown');
     wait(HOLD_MS);
     expect(fired).toBe(0);
-    expect(button().disabled).toBe(true);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(button().getAttribute('aria-busy')).toBe('true');
     expect(root().querySelector('.fb-label')?.textContent).toBe('Locking funds');
   });
@@ -154,10 +174,18 @@ describe('FastBid', () => {
     expect(root().querySelector('p.fast-note')?.getAttribute('data-tone')).toBe('ok');
   });
 
-  it('clears its timers on destroy', () => {
+  it('clears the hold timer on destroy', () => {
     press('pointerdown');
+    expect(vi.getTimerCount()).toBe(1);
     fixture.destroy();
-    wait(HOLD_MS);
-    expect(fired).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('clears the note timer on destroy', () => {
+    press('pointerdown');
+    press('pointerup');
+    expect(vi.getTimerCount()).toBe(1);
+    fixture.destroy();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
