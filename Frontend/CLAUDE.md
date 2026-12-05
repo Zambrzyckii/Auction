@@ -135,6 +135,13 @@ rules bind every change it makes.
   px between its ink and the inner edge of its plate on all four sides. `SIGN_FITS` lists the lines
   with the ink sizes measured in Firefox, and `signs.spec.ts` checks the rule. A new sign line joins
   that table, and a changed font or text needs its ink size measured again.
+- The pitch strip under the welcome street (`pixel/welcome/welcome-pitch.*`) lays the three calls to
+  action out as a grid across the full strip width (5fr, 4fr and 3fr), each 32 `--u` tall. The two
+  buttons take the press feel of the auction fast bid button (`pixel/skin/_lots.scss`), `Browse
+  auctions` is a bordered block, and the lead runs the full width. Up to 900 px the buttons share one
+  row and the link takes the next, up to 700 px all three stack. The strip is 197 px high at
+  1906x917 (it was 237 px), so the street keeps scale 4 and shows all 180 rows instead of cutting
+  10 sky rows, and at 1280x800 it keeps scale 3 with no cut.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule
