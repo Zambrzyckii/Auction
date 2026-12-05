@@ -46,8 +46,8 @@ public class GatewayFixture : IAsyncLifetime
                 File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "gateway", "server-common.conf")),
                 "/etc/nginx/server-common.conf")
             .WithResourceMapping(
-                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "gateway", "hsts.conf")),
-                "/etc/nginx/hsts.conf")
+                File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "gateway", "security-headers.conf")),
+                "/etc/nginx/security-headers.conf")
             .WithPortBinding(80, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(
                 request => request.ForPath("/gateway-health").ForPort(80),
