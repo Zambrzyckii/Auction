@@ -1,6 +1,13 @@
 import {
   APPROACH,
+  CAR_LIFT,
+  CAR_MIN_ROWS,
+  CAR_ROWS,
+  CEILING,
   DEPART,
+  DOOR_MOVE,
+  DOOR_START,
+  FLIGHT_MAX,
   GAP_MAX,
   GAP_MIN,
   HOLD,
@@ -9,20 +16,23 @@ import {
   MIN_STATION_ROWS,
   PARKED,
   PASS,
+  PLATFORM,
   POSTERS,
   SIGN_AT,
   SIGN_KEEP,
+  SPOT_GAP,
   SPOT_RANGE,
   STATION_ROWS,
   TUBES,
+  WALK_SPEED,
   WALL_TOP,
   bandLayout,
   bandRows,
+  carRows,
   doorAmount,
   doorXs,
   feetRow,
   flightFeet,
-  flights,
   idleGap,
   idleMove,
   nextStart,
@@ -32,12 +42,17 @@ import {
   pointAt,
   posterAt,
   runLength,
+  shuffleTarget,
+  stairs,
   trainAt,
+  trainTop,
   tubeOn,
+  underSign,
   underRows,
   waitingCount,
 } from './subway';
 import { streetFit } from './street-fit';
+import { SIGN_FITS, SUBWAY_PLATE } from './signs';
 
 describe('band rows', () => {
   it('counts whole art rows of the space left under the street', () => {
@@ -97,16 +112,87 @@ describe('band layout', () => {
   });
 
   it('puts the feet row inside the platform and builds stairs only with a station', () => {
-    expect(flights(bandLayout(20), 640)).toEqual([]);
-    const l = bandLayout(83),
-      [a, b] = flights(l, 640);
-    expect(feetRow(l)).toBe(79);
-    expect(a.y0).toBe(feetRow(l) - 30);
-    expect(flightFeet(a, a.xa)).toBe(a.y0);
-    expect(flightFeet(a, a.xb)).toBe(feetRow(l));
-    expect(flightFeet(b, b.xb)).toBe(feetRow(l));
-    expect(a.xb).toBeGreaterThan(a.xa);
-    expect(b.xb).toBeLessThan(b.xa);
+    expect(stairs(bandLayout(20), 640)).toEqual([]);
+    expect(feetRow(bandLayout(83))).toBe(79);
+  });
+
+  it('fits the train under the ceiling with the platform hiding its foot', () => {
+    for (const rows of [MIN_BAND_ROWS, 37, 60, 83]) {
+      const l = bandLayout(rows);
+      expect(trainTop(l) - l.cut).toBeGreaterThanOrEqual(CEILING);
+      expect(trainTop(l) + carRows(l.station)).toBe(l.rows - CAR_LIFT);
+      expect(trainTop(l) + carRows(l.station)).toBeGreaterThan(l.rows - PLATFORM);
+    }
+    expect(MIN_STATION_ROWS).toBe(CAR_MIN_ROWS + CAR_LIFT + CEILING);
+    expect(carRows(MIN_STATION_ROWS)).toBe(CAR_MIN_ROWS);
+  });
+
+  it('grows the car with the station up to one and a third person heights', () => {
+    const person = 27;
+    expect(carRows(STATION_ROWS)).toBe(CAR_ROWS);
+    expect(CAR_ROWS / person).toBeGreaterThanOrEqual(1.3);
+    expect(CAR_ROWS / person).toBeLessThanOrEqual(1.5);
+    expect(carRows(33)).toBeLessThan(CAR_ROWS);
+    expect(carRows(33)).toBeGreaterThanOrEqual(person);
+  });
+});
+
+describe('stairs', () => {
+  const heights = [MIN_BAND_ROWS, 55, 70, 83, 100, 160, 246];
+
+  it('reaches the street at every band height and lands on the platform', () => {
+    for (const rows of heights) {
+      const l = bandLayout(rows);
+      for (const st of stairs(l, 640)) {
+        expect(st.legs[0].y0, `top ${rows}`).toBe(0);
+        const last = st.legs[st.legs.length - 1];
+        expect(last.y0 + last.rise, `foot ${rows}`).toBe(feetRow(l));
+        expect(st.down[0].y).toBe(0);
+        expect(st.down[st.down.length - 1].y).toBe(feetRow(l));
+        expect(st.up[0]).toEqual(st.down[st.down.length - 1]);
+      }
+    }
+  });
+
+  it('chains the flights through landings and caps every rise', () => {
+    for (const rows of heights)
+      for (const st of stairs(bandLayout(rows), 640))
+        st.legs.forEach((f, i) => {
+          expect(f.rise).toBeLessThanOrEqual(FLIGHT_MAX);
+          expect(f.rise).toBeGreaterThan(0);
+          expect(flightFeet(f, f.xa)).toBe(f.y0);
+          expect(flightFeet(f, f.xb)).toBe(f.y0 + f.rise);
+          if (i === 0) return;
+          const prev = st.legs[i - 1];
+          expect(f.xa).toBe(prev.xb);
+          expect(f.y0).toBe(prev.y0 + prev.rise);
+          expect(Math.sign(f.xb - f.xa)).toBe(-Math.sign(prev.xb - prev.xa));
+        });
+  });
+
+  it('mirrors the two stairs around the middle', () => {
+    const [a, b] = stairs(bandLayout(83), 640);
+    expect(a.down.map((p) => 640 - p.x)).toEqual(b.down.map((p) => p.x));
+    expect(a.down[0].x).toBeLessThan(320);
+  });
+
+  it('keeps every flight clear of the sign plates', () => {
+    const plateHalf = (sign: string) => {
+      const fit = SIGN_FITS.find((f) => f.sign === sign)!;
+      return (fit.innerW + 2 * SUBWAY_PLATE.rim) / 2;
+    };
+    const plates = [
+      { at: SIGN_AT.gap, half: plateHalf('subway gap') },
+      { at: SIGN_AT.poster, half: plateHalf('subway poster') },
+    ];
+    for (const rows of heights)
+      for (const st of stairs(bandLayout(rows), 640))
+        for (const f of st.legs)
+          for (const p of plates) {
+            const lo = Math.min(f.xa, f.xb) - 320,
+              hi = Math.max(f.xa, f.xb) - 320;
+            expect(lo > p.at + p.half + 2 || hi < p.at - p.half - 2, `${rows} ${p.at}`).toBe(true);
+          }
   });
 });
 
@@ -185,7 +271,7 @@ describe('train schedule', () => {
   });
 
   it('puts four doors around the train centre', () => {
-    expect(doorXs(320)).toEqual([262, 306, 334, 378]);
+    expect(doorXs(320)).toEqual([260, 308, 332, 380]);
   });
 });
 
@@ -220,26 +306,18 @@ describe('station life', () => {
     expect(idleGap(1)).toBe(8);
   });
 
-  it('keeps waiting spots apart where the platform allows', () => {
-    const rolls = [0.5, 0.52, 0.9];
+  it('skips a roll that lands on a taken spot and takes the next free one', () => {
+    const offsets = [38, -40];
     let i = 0;
-    const x = pickSpot([250], () => rolls[i++ % rolls.length], 640);
-    expect(Math.abs(x - 250)).toBeGreaterThanOrEqual(20);
+    const x = pickSpot([320 + 36], () => (offsets[i++ % 2] + SPOT_RANGE) / (2 * SPOT_RANGE), 640);
+    expect(x - 320).toBeCloseTo(-40);
   });
 
-  it('keeps every sign zone wider than its plate and clear of the stairs', () => {
-    const half = { gap: (51 + 8) / 2, name: (32 + 8) / 2, poster: (73 + 8) / 2 };
-    for (const k of ['gap', 'name', 'poster'] as const)
-      expect(SIGN_KEEP[k]).toBeGreaterThanOrEqual(half[k] + 6);
-    for (const rows of [37, 60, 83]) {
-      const l = bandLayout(rows),
-        [left, right] = flights(l, 640),
-        bottom = l.cut + WALL_TOP + 10,
-        rail = (f: typeof left, x: number) => f.y0 + Math.abs(x - f.xa) / 2 + 2 - 14;
-      expect(rail(left, 320 + SIGN_AT.gap - half.gap), `gap ${rows}`).toBeGreaterThan(bottom);
-      expect(rail(right, 320 + SIGN_AT.poster + half.poster), `poster ${rows}`).toBeGreaterThan(
-        bottom,
-      );
+  it('keeps every sign zone wider than its plate', () => {
+    const kinds = { gap: 'subway gap', name: 'subway name', poster: 'subway poster' } as const;
+    for (const k of ['gap', 'name', 'poster'] as const) {
+      const fit = SIGN_FITS.find((f) => f.sign === kinds[k])!;
+      expect(SIGN_KEEP[k]).toBeGreaterThanOrEqual((fit.innerW + 2 * SUBWAY_PLATE.rim) / 2 + 6);
     }
   });
 
@@ -249,19 +327,55 @@ describe('station life', () => {
     for (let i = 0; i < 300; i++) {
       const x = pickSpot([], rand, 640) - 320;
       expect(Math.abs(x)).toBeLessThanOrEqual(SPOT_RANGE);
-      for (const k of ['gap', 'name', 'poster'] as const)
-        expect(Math.abs(x - SIGN_AT[k])).toBeGreaterThanOrEqual(SIGN_KEEP[k]);
+      expect(underSign(x + 320, 320)).toBe(false);
     }
   });
 
-  it('seats five people apart when the signs leave room', () => {
-    let seed = 11;
+  it('falls back to the sign-free roll with the most room, not the last one', () => {
+    const offsets = [44, 35];
+    let i = 0;
+    const x = pickSpot([350, 376], () => (offsets[i++ % 2] + SPOT_RANGE) / (2 * SPOT_RANGE), 640);
+    expect(x - 320).toBeCloseTo(44);
+  });
+
+  it('never seats anyone under a sign even when every roll lands on one', () => {
+    const x = pickSpot([], () => 0.5, 640);
+    expect(underSign(x, 320)).toBe(false);
+  });
+
+  it('shuffles only inside the platform range and never under a sign', () => {
+    expect(shuffleTarget(320 + 40, 0.9, 0.5, 640)).toBeCloseTo(320 + 40 + 7);
+    expect(shuffleTarget(320 + 40, 0.1, 0.5, 640)).toBeCloseTo(320 + 40 - 7);
+    expect(shuffleTarget(320 + SPOT_RANGE - 2, 0.9, 1, 640)).toBeNull();
+    expect(shuffleTarget(320 - SPOT_RANGE + 2, 0.1, 1, 640)).toBeNull();
+    expect(shuffleTarget(320 + SIGN_AT.poster - SIGN_KEEP.poster - 3, 0.9, 1, 640)).toBeNull();
+    expect(shuffleTarget(320 + 30, 0.9, 0, 640)).toBe(320 + 34);
+  });
+
+  it('lets every waiter reach a door before the doors start to shut', () => {
+    const doors = doorXs(320),
+      open = DOOR_START + 0.3 * DOOR_MOVE,
+      shut = HOLD - DOOR_START;
+    for (let x = 320 - SPOT_RANGE; x <= 320 + SPOT_RANGE; x += 0.5) {
+      const near = Math.min(...doors.map((d) => Math.abs(d - x))),
+        reach = Math.hypot(near, 4) / WALK_SPEED + open;
+      expect(reach, `x ${x}`).toBeLessThan(shut);
+    }
+  });
+
+  it('seats five people apart most of the time and never on top of each other', () => {
+    let seed = 11,
+      apart = 0;
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const taken: number[] = [];
-    for (let i = 0; i < 5; i++) taken.push(pickSpot(taken, rand, 640));
-    taken.sort((a, b) => a - b);
-    for (let i = 1; i < taken.length; i++)
-      expect(taken[i] - taken[i - 1]).toBeGreaterThanOrEqual(15);
+    for (let n = 0; n < 200; n++) {
+      const taken: number[] = [];
+      for (let i = 0; i < 5; i++) taken.push(pickSpot(taken, rand, 640));
+      taken.sort((a, b) => a - b);
+      const least = Math.min(...taken.slice(1).map((x, i) => x - taken[i]));
+      expect(least).toBeGreaterThan(5);
+      if (least >= SPOT_GAP) apart++;
+    }
+    expect(apart).toBeGreaterThan(150);
   });
 
   it('walks a path by length', () => {

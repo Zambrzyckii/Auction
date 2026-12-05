@@ -9,9 +9,9 @@ import {
   STATION_NAME,
   WALL_TOP,
   flightFeet,
-  flights,
+  stairs,
 } from './subway';
-import type { BandLayout, Flight } from './subway';
+import type { BandLayout, Stair } from './subway';
 import { SUBWAY_PLATE } from './signs';
 
 const PLATE_H = SUBWAY_PLATE.h;
@@ -19,10 +19,10 @@ const PLATE_TEXT_Y = SUBWAY_PLATE.textY;
 const PAD_X = SUBWAY_PLATE.padX;
 
 export const TUBE_W = 14;
-export const DOOR_STAGES = 6;
+export const DOOR_STAGES = 7;
+export const DOOR_Y = 5;
 export const CAR_W = 72;
-export const CAR_H = 12;
-const DOOR_X = [7, 51];
+const DOOR_X = [4, 52];
 
 const cv = (s: Sprite) => s.canvas();
 
@@ -60,19 +60,17 @@ function pipes(s: Sprite, W: number, cut: number) {
   for (let y = cut - 53, k = 0; y > 12; y -= 48, k++) pipe(s, W, y, 3, k % 2 ? R.steel : R.rust);
 }
 
-function cavities(s: Sprite, fl: Flight[], cut: number) {
-  for (const f of fl) {
-    const lo = Math.min(f.xa, f.xb),
-      hi = Math.max(f.xa, f.xb);
-    for (let x = lo; x <= hi; x++) {
-      const feet = Math.floor(flightFeet(f, x));
-      for (let y = Math.max(2, feet - 29); y < Math.min(cut, feet + 2); y++)
-        s.set(x, y, R.black[0]);
+function cavities(s: Sprite, sts: Stair[], cut: number) {
+  for (const st of sts)
+    for (const f of st.legs) {
+      const lo = Math.min(f.xa, f.xb),
+        hi = Math.max(f.xa, f.xb);
+      for (let x = lo; x <= hi; x++) {
+        const feet = Math.floor(flightFeet(f, x));
+        for (let y = Math.max(2, feet - 29); y < Math.min(cut, feet + 2); y++)
+          s.set(x, y, R.black[0]);
+      }
     }
-    for (let x = f.xa - 4; x <= f.xa + 4; x++)
-      for (let y = 2; y < Math.min(cut, f.y0 + 2); y++) s.set(x, y, R.black[0]);
-    if (f.y0 > 8 && cut > 4) s.rect(f.xa - 1, 3, 3, 1, R.lit[3]);
-  }
 }
 
 function plate(s: Sprite, str: string, cx: number, y: number, fill: string, ink: string) {
@@ -128,7 +126,6 @@ function station(s: Sprite, W: number, cut: number, N: number) {
   wall(s, W, cut + CEILING, wallRows);
   for (let x = 20; x < W; x += 96) cylV(s, x, cut + CEILING, 5, wallRows + PIT, R.concrete);
   track(s, W, cut + CEILING + wallRows);
-  platform(s, W, cut + N - PLATFORM);
   plate(s, STATION_NAME, W / 2 + SIGN_AT.name, cut + WALL_TOP, R.denim[1], R.white[3]);
   plate(s, GAP_NAME, W / 2 + SIGN_AT.gap, cut + WALL_TOP, R.rust[1], R.taxi[3]);
 }
@@ -139,78 +136,83 @@ function treadTone(r: number, dx: number): string {
   return r < 3 ? R.concrete[2] : R.concrete[1];
 }
 
-function treads(W: number, rows: number, fl: Flight[]) {
+function treads(W: number, rows: number, sts: Stair[]) {
   const s = new Sprite(W, rows);
-  for (const f of fl) {
-    const lo = Math.min(f.xa, f.xb),
-      hi = Math.max(f.xa, f.xb);
-    for (let x = lo; x <= hi; x++) {
-      const dx = Math.abs(x - f.xa),
-        top = Math.floor(f.y0 + dx / 2) + 2;
-      for (let r = 0; r < 6; r++) {
-        s.set(x, top + r, treadTone(r, dx));
+  for (const st of sts)
+    for (const f of st.legs) {
+      const lo = Math.min(f.xa, f.xb),
+        hi = Math.max(f.xa, f.xb);
+      for (let x = lo; x <= hi; x++) {
+        const dx = Math.abs(x - f.xa),
+          top = Math.floor(f.y0 + dx / 2) + 2;
+        for (let r = 0; r < 6; r++) s.set(x, top + r, treadTone(r, dx));
+        s.set(x, top - 13, R.steel[3]);
+        if (dx % 8 === 0) s.vline(x, top - 12, 12, R.steel[1]);
       }
-      s.set(x, top - 13, R.steel[3]);
-      if (dx % 8 === 0) s.vline(x, top - 12, 12, R.steel[1]);
     }
-  }
   return s.outline();
 }
 
 export function bandArt(l: BandLayout, world: number) {
   srand(41);
   const back = new Sprite(world, l.rows),
-    fl = flights(l, world);
+    front = new Sprite(world, l.rows),
+    sts = stairs(l, world);
   soil(back, world, l.cut);
   pipes(back, world, l.cut);
-  cavities(back, fl, l.cut);
-  if (l.station > 0) station(back, world, l.cut, l.station);
-  return { back: cv(back), stairs: cv(treads(world, l.rows, fl)) };
+  cavities(back, sts, l.cut);
+  if (l.station > 0) {
+    station(back, world, l.cut, l.station);
+    platform(front, world, l.cut + l.station - PLATFORM);
+  }
+  return { back: cv(back), front: cv(front), stairs: cv(treads(world, l.rows, sts)) };
 }
 
-function car() {
-  const s = new Sprite(70, 10);
+function car(rows: number) {
+  const ih = rows - 2,
+    s = new Sprite(70, ih),
+    win = Math.max(2, ih - 25),
+    glass = Math.max(3, win - 2);
   s.hline(0, 0, 70, R.steel[3]);
   s.hline(0, 1, 70, R.steel[2]);
-  s.rect(0, 2, 70, 5, R.steel[2]);
-  s.hline(0, 7, 70, R.taxi[2]);
-  s.hline(0, 8, 70, R.black[2]);
-  s.hline(0, 9, 70, R.black[1]);
-  for (const x of [20, 34]) {
-    s.rect(x, 2, 13, 4, R.lit[2]);
-    s.hline(x, 2, 13, R.lit[3]);
-    s.hline(x, 5, 13, R.lit[1]);
+  s.rect(0, 2, 70, ih - 2, R.steel[2]);
+  s.hline(0, ih - 5, 70, R.taxi[2]);
+  s.hline(0, ih - 4, 70, R.steel[0]);
+  s.rect(0, ih - 3, 70, 3, R.black[1]);
+  for (const x of [20, 36]) {
+    s.rect(x, win, 14, 11, R.lit[2]);
+    s.hline(x, win, 14, R.lit[3]);
+    s.hline(x, win + 10, 14, R.lit[1]);
   }
   for (const x of DOOR_X) {
-    s.rect(x, 2, 12, 6, R.steel[1]);
-    s.vline(x, 2, 6, R.steel[0]);
-    s.vline(x + 11, 2, 6, R.steel[0]);
-    s.vline(x + 5, 2, 6, R.steel[0]);
-    s.rect(x + 2, 3, 3, 3, R.glass[2]);
-    s.rect(x + 7, 3, 3, 3, R.glass[2]);
-    s.rect(x - 2, 8, 16, 2, R.black[0]);
-    s.set(x + 1, 9, R.grey[1]);
-    s.set(x + 10, 9, R.grey[1]);
+    s.rect(x, 3, 14, ih - 6, R.steel[1]);
+    s.vline(x, 3, ih - 6, R.steel[0]);
+    s.vline(x + 13, 3, ih - 6, R.steel[0]);
+    s.vline(x + 6, 3, ih - 6, R.steel[0]);
+    s.rect(x + 2, glass, 3, 14, R.glass[2]);
+    s.rect(x + 9, glass, 3, 14, R.glass[2]);
+    s.hline(x + 1, 3, 12, R.steel[3]);
   }
-  const out = new Sprite(CAR_W, CAR_H);
+  const out = new Sprite(CAR_W, rows);
   out.stamp(s, 1, 1);
   return out.outline();
 }
 
-export function trainArt() {
-  const doors: HTMLCanvasElement[] = [];
+export function trainArt(rows: number) {
+  const doors: HTMLCanvasElement[] = [],
+    dh = rows - 10;
   for (let k = 1; k <= DOOR_STAGES; k++) {
-    const d = new Sprite(k * 2, 6);
-    d.rect(0, 0, k * 2, 6, R.lit[2]);
+    const d = new Sprite(k * 2, dh);
+    d.rect(0, 0, k * 2, dh, R.lit[2]);
     d.hline(0, 0, k * 2, R.lit[3]);
-    d.hline(0, 5, k * 2, R.lit[1]);
+    d.hline(0, dh - 1, k * 2, R.lit[1]);
     doors.push(cv(d));
   }
-  return { car: cv(car()), doors };
+  return { car: cv(car(rows)), doors };
 }
 
 export function doorLocalX(k: number, door: number): number {
-  return 1 + DOOR_X[door] + 6 - k;
+  return 1 + DOOR_X[door] + 7 - k;
 }
 
 export function lightArt() {

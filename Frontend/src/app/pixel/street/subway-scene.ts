@@ -1,23 +1,25 @@
 import { pickLook } from './crowd';
 import {
+  CAR_W,
   DOOR_STAGES,
+  DOOR_Y,
   TUBE_W,
   bandArt,
   doorLocalX,
   lightArt,
   posterArt,
   trainArt,
-  CAR_W,
 } from './subway-art';
 import {
   PARKED,
   SIGN_AT,
   TUBES,
+  WALK_SPEED,
   WALL_TOP,
   bandLayout,
+  carRows,
   doorXs,
   feetRow,
-  flights,
   idleGap,
   idleMove,
   nextStart,
@@ -26,13 +28,15 @@ import {
   pointAt,
   posterAt,
   runLength,
+  shuffleTarget,
+  stairs,
   trainAt,
   trainTop,
   tubeOn,
   tubeX,
   waitingCount,
 } from './subway';
-import type { BandLayout, Pt, Run } from './subway';
+import type { BandLayout, Pt, Run, Stair, TrainState } from './subway';
 
 interface Dir {
   r: HTMLCanvasElement[];
@@ -58,14 +62,15 @@ interface Folk {
   dead: boolean;
 }
 
-const SPEED = 15;
 const BOARD_FADE = 0.5;
+
+const byY = (a: Folk, b: Folk): number => a.y - b.y;
 
 class Subway {
   private rows = 0;
   private layout: BandLayout = bandLayout(0);
   private art: ReturnType<typeof bandArt> | null = null;
-  private readonly train = trainArt();
+  private train: ReturnType<typeof trainArt> | null = null;
   private readonly lights = lightArt();
   private readonly posters = posterArt();
   private run: Run | null;
@@ -74,6 +79,11 @@ class Subway {
   private folk: Folk[] = [];
   private want = 0;
   private nextFolk = 0;
+  private readonly pos: TrainState = { x: 0, doors: 0, stage: 'pass' };
+  private c!: CanvasRenderingContext2D;
+  private k = 1;
+  private vx = 0;
+  private vh = 0;
 
   constructor(
     private readonly world: number,
@@ -91,6 +101,7 @@ class Subway {
     this.rows = rows;
     this.layout = bandLayout(rows);
     this.art = rows > 0 ? bandArt(this.layout, this.world) : null;
+    this.train = this.layout.station > 0 ? trainArt(carRows(this.layout.station)) : null;
     this.folk = [];
     this.want = waitingCount(Math.random());
     if (this.layout.station === 0) return;
@@ -145,16 +156,24 @@ class Subway {
         this.want = waitingCount(Math.random());
       } else this.watchTrain(t);
     }
-    for (const f of this.folk) this.move(f, t, dt);
-    this.folk = this.folk.filter((f) => !f.dead);
+    let left = false;
+    for (const f of this.folk) {
+      this.move(f, t, dt);
+      if (f.dead) left = true;
+    }
+    if (left) this.folk = this.folk.filter((f) => !f.dead);
     if (t >= this.nextFolk) {
       this.nextFolk = t + 2 + Math.random() * 3;
       this.balance(t);
     }
   }
 
+  private trainNow(t: number): TrainState | null {
+    return this.run ? trainAt(this.run, t, this.world, this.pos) : null;
+  }
+
   private watchTrain(t: number): void {
-    const st = this.run && trainAt(this.run, t, this.world);
+    const st = this.trainNow(t);
     if (!st || st.stage !== 'dwell' || st.doors < 0.3 || this.boarded) return;
     this.boarded = true;
     const feet = feetRow(this.layout),
@@ -175,62 +194,48 @@ class Subway {
     const leaving = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < leaving; i++) {
       const door = doors[Math.floor(Math.random() * doors.length)],
-        out = this.exit(door);
-      const f = this.make(door, feet - 4, 'gone', null, t);
-      f.path = [
-        { x: door, y: feet - 4 },
-        { x: door, y: feet },
-        { x: out.xb, y: feet },
-        { x: out.xa, y: out.y0 },
-      ];
+        f = this.make(door, feet - 4, 'gone', null, t);
+      f.path = [{ x: door, y: feet - 4 }, { x: door, y: feet }, ...this.exit(door).up];
       f.rise = true;
       this.folk.push(f);
     }
   }
 
-  private exit(x: number) {
-    return flights(this.layout, this.world).reduce((a, b) =>
-      Math.abs(b.xb - x) < Math.abs(a.xb - x) ? b : a,
+  private exit(x: number): Stair {
+    return stairs(this.layout, this.world).reduce((a, b) =>
+      Math.abs(b.down[b.down.length - 1].x - x) < Math.abs(a.down[a.down.length - 1].x - x) ? b : a,
     );
   }
 
   private balance(t: number): void {
     const feet = feetRow(this.layout),
-      fl = flights(this.layout, this.world),
+      sts = stairs(this.layout, this.world),
       coming = this.folk.filter((f) => f.then === 'wait');
     if (coming.length < this.want) {
-      const from = fl[Math.floor(Math.random() * fl.length)],
+      const from = sts[Math.floor(Math.random() * sts.length)],
         x = pickSpot(
           coming.map((f) => f.x),
           Math.random,
           this.world,
         ),
-        f = this.make(from.xa, from.y0, 'wait', null, t);
-      f.path = [
-        { x: from.xa, y: from.y0 },
-        { x: from.xb, y: feet },
-        { x, y: feet },
-      ];
+        top = from.down[0],
+        f = this.make(top.x, top.y, 'wait', null, t);
+      f.path = [...from.down, { x, y: feet }];
       f.rise = true;
       this.folk.push(f);
       return;
     }
     const idle = coming.filter((f) => !f.path);
     if (coming.length <= this.want || idle.length === 0) return;
-    const f = idle[Math.floor(Math.random() * idle.length)],
-      out = this.exit(f.x);
+    const f = idle[Math.floor(Math.random() * idle.length)];
     f.then = 'gone';
-    f.path = [
-      { x: f.x, y: f.y },
-      { x: out.xb, y: feet },
-      { x: out.xa, y: out.y0 },
-    ];
+    f.path = [{ x: f.x, y: f.y }, ...this.exit(f.x).up];
     f.dist = 0;
   }
 
   private move(f: Folk, t: number, dt: number): void {
     if (f.path) {
-      f.dist += SPEED * dt;
+      f.dist += WALK_SPEED * dt;
       const p = pointAt(f.path, f.dist);
       f.x = p.x;
       f.y = p.y;
@@ -257,13 +262,8 @@ class Subway {
     if (move === 'turn') f.face = f.face > 0 ? -1 : 1;
     else if (move === 'watch') f.watchUntil = t + 2;
     else {
-      const to = Math.max(
-        this.world / 2 - 140,
-        Math.min(
-          this.world / 2 + 140,
-          f.x + (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6),
-        ),
-      );
+      const to = shuffleTarget(f.x, Math.random(), Math.random(), this.world);
+      if (to === null) return;
       f.path = [
         { x: f.x, y: f.y },
         { x: to, y: f.y },
@@ -284,72 +284,78 @@ class Subway {
     if (!art) return;
     const l = this.layout,
       at = this.calm ? 0 : t;
-    const put = (img: HTMLCanvasElement, x: number, y: number, alpha = 1) => {
-      if (alpha < 1) c.globalAlpha = alpha;
-      c.drawImage(
-        img,
-        Math.round((x - vx) * k),
-        Math.round((vh + y) * k),
-        img.width * k,
-        img.height * k,
-      );
-      if (alpha < 1) c.globalAlpha = 1;
-    };
-    const shade = (x: number, y: number, w: number, h: number, col: string, alpha: number) => {
-      c.globalAlpha = alpha;
-      c.fillStyle = col;
-      c.fillRect(Math.round((x - vx) * k), Math.round((vh + y) * k), w * k, h * k);
-      c.globalAlpha = 1;
-    };
+    this.c = c;
+    this.k = k;
+    this.vx = vx;
+    this.vh = vh;
     c.save();
     c.beginPath();
     c.rect(0, vh * k, vw * k, this.rows * k);
     c.clip();
-    put(art.back, 0, 0);
+    this.put(art.back, 0, 0);
     if (l.station > 0) {
       for (let i = 0; i < TUBES; i++) {
         const x = tubeX(i),
           on = this.calm || tubeOn(at, i);
-        put(on ? this.lights.on : this.lights.off, x, l.cut + 1);
-        if (on) shade(x - 3, l.cut + 2, TUBE_W + 6, 7, '#fff4c8', 0.05);
-        else shade(x - 6, l.cut + 2, TUBE_W + 12, 8, '#000000', 0.28);
+        this.put(on ? this.lights.on : this.lights.off, x, l.cut + 1);
+        if (on) this.shade(x - 3, l.cut + 2, TUBE_W + 6, 7, '#fff4c8', 0.05);
+        else this.shade(x - 6, l.cut + 2, TUBE_W + 12, 8, '#000000', 0.28);
       }
       const poster = this.posters[this.calm ? 0 : posterAt(at)];
-      put(poster, this.world / 2 + SIGN_AT.poster - poster.width / 2, l.cut + WALL_TOP);
-      this.drawTrain(put, at);
-      put(art.stairs, 0, 0);
-      for (const f of [...this.folk].sort((a, b) => a.y - b.y)) this.drawFolk(put, f, at);
+      this.put(poster, this.world / 2 + SIGN_AT.poster - poster.width / 2, l.cut + WALL_TOP);
+      this.drawTrain(at);
+      this.put(art.front, 0, 0);
+      this.put(art.stairs, 0, 0);
+      this.folk.sort(byY);
+      for (const f of this.folk) this.drawFolk(f, at);
     }
     c.restore();
   }
 
-  private drawTrain(
-    put: (img: HTMLCanvasElement, x: number, y: number, alpha?: number) => void,
-    t: number,
-  ): void {
-    const st = this.run && trainAt(this.run, t, this.world);
-    if (!st) return;
+  private put(img: HTMLCanvasElement, x: number, y: number, alpha = 1): void {
+    const c = this.c;
+    if (alpha < 1) c.globalAlpha = alpha;
+    c.drawImage(
+      img,
+      Math.round((x - this.vx) * this.k),
+      Math.round((this.vh + y) * this.k),
+      img.width * this.k,
+      img.height * this.k,
+    );
+    if (alpha < 1) c.globalAlpha = 1;
+  }
+
+  private shade(x: number, y: number, w: number, h: number, col: string, alpha: number): void {
+    const c = this.c,
+      k = this.k;
+    c.globalAlpha = alpha;
+    c.fillStyle = col;
+    c.fillRect(Math.round((x - this.vx) * k), Math.round((this.vh + y) * k), w * k, h * k);
+    c.globalAlpha = 1;
+  }
+
+  private drawTrain(t: number): void {
+    const st = this.trainNow(t),
+      train = this.train;
+    if (!st || !train) return;
     const top = trainTop(this.layout),
       stage = Math.min(DOOR_STAGES, Math.ceil(st.doors * DOOR_STAGES - 1e-6));
     for (let i = 0; i < 2; i++) {
       const x = Math.round(st.x) - CAR_W + i * CAR_W;
-      put(this.train.car, x, top);
+      this.put(train.car, x, top);
       if (stage < 1) continue;
-      for (const d of [0, 1]) put(this.train.doors[stage - 1], x + doorLocalX(stage, d), top + 3);
+      for (const d of [0, 1])
+        this.put(train.doors[stage - 1], x + doorLocalX(stage, d), top + DOOR_Y);
     }
   }
 
-  private drawFolk(
-    put: (img: HTMLCanvasElement, x: number, y: number, alpha?: number) => void,
-    f: Folk,
-    t: number,
-  ): void {
+  private drawFolk(f: Folk, t: number): void {
     const side = f.face > 0 ? 'r' : 'l';
     let img: HTMLCanvasElement;
     if (f.path) img = this.frames[f.look][side][Math.floor(f.dist / 2.6) % 4];
     else if (t < f.watchUntil) img = this.poses[f.look].gest[side][1];
     else img = this.poses[f.look].idle[side][0];
-    put(img, f.x - img.width / 2, f.y + 2 - img.height, f.alpha);
+    this.put(img, f.x - img.width / 2, f.y + 2 - img.height, f.alpha);
   }
 }
 

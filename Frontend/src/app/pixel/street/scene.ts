@@ -233,6 +233,7 @@ const LOANS = [400, 2000, 10000],
   PAWN_AT = 1000000;
 let shared: World | null = null;
 
+const STATION_POOL = WALKER_POOL.filter((look) => !propOf(look));
 const POOL_HALF = 20;
 const POOL_BANDS = [
   { rx: 18, h: 25 },
@@ -1385,7 +1386,7 @@ class Scene {
       ds / dpr,
     );
     if (this.under > 0)
-      this.sub ??= new Subway(this.city.W, this.w.frames, this.w.poses, WALKER_POOL, this.reduced);
+      this.sub ??= new Subway(this.city.W, this.w.frames, this.w.poses, STATION_POOL, this.reduced);
     this.sub?.setRows(this.under);
     const rows = this.vh + this.under;
     this.cv.width = this.vw * this.ds;

@@ -587,7 +587,7 @@ function pawnshop(open: boolean): Building {
     text(
       s,
       'FOR LEASE',
-      X + 31 - Math.floor(measure('FOR LEASE') / 2),
+      X + lease.x + lease.w / 2 - Math.floor(measure('FOR LEASE') / 2),
       sf + lease.y + lease.textY[0],
       R.red[2],
       'tiny',
@@ -596,7 +596,7 @@ function pawnshop(open: boolean): Building {
     text(
       s,
       '555-0142',
-      X + 31 - Math.floor(measure('555-0142', 'micro') / 2),
+      X + lease.x + lease.w / 2 - Math.floor(measure('555-0142', 'micro') / 2),
       sf + lease.y + lease.textY[1],
       R.paper[0],
       'micro',

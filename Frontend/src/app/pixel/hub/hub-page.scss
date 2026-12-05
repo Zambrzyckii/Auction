@@ -15,8 +15,6 @@
 }
 
 .hub {
-  position: relative;
-  overflow: clip;
   background: var(--m-night);
   color: var(--m-text);
   font: 16px/24px var(--m-pixel);
@@ -71,6 +69,8 @@ nav.sr:focus-within a:focus-visible {
 
 .sr {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;

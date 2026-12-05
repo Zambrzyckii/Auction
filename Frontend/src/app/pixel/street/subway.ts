@@ -1,13 +1,16 @@
-export const MIN_STATION_ROWS = 32;
-export const MIN_CUT = 4;
-export const MIN_BAND_ROWS = MIN_STATION_ROWS + MIN_CUT;
-export const STATION_ROWS = 44;
 export const CEILING = 2;
 export const PIT = 6;
 export const PLATFORM = 8;
 export const FEET_BELOW = 4;
-export const TRAIN_ROWS = 12;
-export const FLIGHT_MAX = 30;
+export const CAR_ROWS = 36;
+export const CAR_MIN_ROWS = 26;
+export const CAR_LIFT = 4;
+export const MIN_STATION_ROWS = CAR_MIN_ROWS + CAR_LIFT + CEILING;
+export const MIN_CUT = 4;
+export const MIN_BAND_ROWS = MIN_STATION_ROWS + MIN_CUT;
+export const STATION_ROWS = 44;
+export const FLIGHT_MAX = 24;
+export const WALK_SPEED = 15;
 
 export const GAP_MIN = 40;
 export const GAP_MAX = 90;
@@ -19,11 +22,11 @@ export const PASS_SHARE = 0.2;
 export const DOOR_START = 1;
 export const DOOR_MOVE = 1;
 export const TRAIN_LEN = 144;
-export const DOOR_OFFSETS: readonly number[] = [-58, -14, 14, 58];
+export const DOOR_OFFSETS: readonly number[] = [-60, -12, 12, 60];
 
 export const POSTER_SECS = 6;
 export const POSTERS: readonly string[] = [
-  'STORAGE WARS SAT',
+  'UNIT WARS SAT',
   'CASH FOR JUNK',
   'LOANS 24H',
   'BID LATE WIN BIG',
@@ -55,38 +58,64 @@ export function bandLayout(rows: number): BandLayout {
 }
 
 export const feetRow = (l: BandLayout): number => l.rows - FEET_BELOW;
-export const trainTop = (l: BandLayout): number => l.rows - PLATFORM - TRAIN_ROWS;
+export const carRows = (station: number): number =>
+  Math.min(CAR_ROWS, station - CEILING - CAR_LIFT);
+export const trainTop = (l: BandLayout): number => l.rows - CAR_LIFT - carRows(l.station);
 export const WALL_TOP = 2;
-export const SIGN_AT = { gap: -118, name: 0, poster: 107 } as const;
-export const SIGN_KEEP = { gap: 36, name: 26, poster: 47 } as const;
-export const GAP_NAME = 'MIND THE GAP';
-
-export interface Flight {
-  xa: number;
-  xb: number;
-  y0: number;
-  d: 1 | -1;
-}
-
-export function flights(l: BandLayout, world: number): Flight[] {
-  if (l.station === 0) return [];
-  const feet = feetRow(l),
-    rise = Math.min(feet, FLIGHT_MAX),
-    y0 = feet - rise,
-    mid = world / 2;
-  return [
-    { xa: mid - 200, xb: mid - 200 + rise * 2, y0, d: 1 },
-    { xa: mid + 200, xb: mid + 200 - rise * 2, y0, d: -1 },
-  ];
-}
-
-export const flightFeet = (f: Flight, x: number): number =>
-  f.y0 + Math.min(Math.abs(f.xb - f.xa), Math.abs(x - f.xa)) / 2;
+export const SIGN_AT = { gap: -108, name: 0, poster: 107 } as const;
+export const SIGN_KEEP = { gap: 45, name: 26, poster: 47 } as const;
+export const GAP_NAME = 'WATCH YOUR STEP';
 
 export interface Pt {
   x: number;
   y: number;
 }
+
+export interface Flight {
+  xa: number;
+  xb: number;
+  y0: number;
+  rise: number;
+}
+
+export interface Stair {
+  legs: Flight[];
+  down: Pt[];
+  up: Pt[];
+}
+
+export const STAIR_AT = 200;
+
+function stairFrom(x0: number, dir: 1 | -1, feet: number): Stair {
+  const n = Math.ceil(feet / FLIGHT_MAX),
+    base = Math.floor(feet / n),
+    extra = feet % n,
+    legs: Flight[] = [],
+    down: Pt[] = [{ x: x0, y: 0 }];
+  let x = x0,
+    y = 0,
+    d = dir;
+  for (let i = 0; i < n; i++) {
+    const rise = base + (i < extra ? 1 : 0),
+      xb = x + d * rise * 2;
+    legs.push({ xa: x, xb, y0: y, rise });
+    y += rise;
+    x = xb;
+    d = d > 0 ? -1 : 1;
+    down.push({ x, y });
+  }
+  return { legs, down, up: down.slice().reverse() };
+}
+
+export function stairs(l: BandLayout, world: number): Stair[] {
+  if (l.station === 0) return [];
+  const feet = feetRow(l),
+    mid = world / 2;
+  return [stairFrom(mid - STAIR_AT, 1, feet), stairFrom(mid + STAIR_AT, -1, feet)];
+}
+
+export const flightFeet = (f: Flight, x: number): number =>
+  f.y0 + Math.min(f.rise, Math.abs(x - f.xa) / 2);
 
 export function pathLength(path: readonly Pt[]): number {
   let n = 0;
@@ -150,7 +179,12 @@ export function doorAmount(held: number): number {
   );
 }
 
-export function trainAt(run: Run, t: number, world: number): TrainState | null {
+export function trainAt(
+  run: Run,
+  t: number,
+  world: number,
+  out: TrainState = { x: 0, doors: 0, stage: 'pass' },
+): TrainState | null {
   const u = t - run.t0;
   if (u < 0 || u >= runLength(run.kind)) return null;
   const stop = world / 2,
@@ -172,7 +206,10 @@ export function trainAt(run: Run, t: number, world: number): TrainState | null {
     stage = 'depart';
     x = stop + travel * ((u - APPROACH - HOLD) / DEPART) ** 2;
   }
-  return { x: run.dir > 0 ? x : world - x, doors, stage };
+  out.x = run.dir > 0 ? x : world - x;
+  out.doors = doors;
+  out.stage = stage;
+  return out;
 }
 
 export const doorXs = (center: number): number[] => DOOR_OFFSETS.map((o) => center + o);
@@ -199,19 +236,44 @@ export const idleGap = (roll: number): number => 3 + roll * 5;
 
 export const waitingCount = (roll: number): number => Math.min(5, 2 + Math.floor(roll * 4));
 
-export const SPOT_GAP = 15;
+export const SPOT_GAP = 12;
+export const SPOT_TRIES = 120;
 export const SPOT_RANGE = 104;
+export const SPOT_FALLBACK = 40;
 
-const underSign = (x: number, mid: number): boolean =>
+export const underSign = (x: number, mid: number): boolean =>
   (Object.keys(SIGN_AT) as (keyof typeof SIGN_AT)[]).some(
     (k) => Math.abs(x - mid - SIGN_AT[k]) < SIGN_KEEP[k],
   );
 
+const nearest = (x: number, taken: readonly number[]): number =>
+  taken.reduce((m, o) => Math.min(m, Math.abs(o - x)), Infinity);
+
 export function pickSpot(taken: readonly number[], rand: () => number, world: number): number {
-  const mid = world / 2,
-    roll = () => mid - SPOT_RANGE + rand() * SPOT_RANGE * 2,
-    bad = (x: number) => underSign(x, mid) || taken.some((o) => Math.abs(o - x) < SPOT_GAP);
-  let x = roll();
-  for (let i = 0; i < 40 && bad(x); i++) x = roll();
-  return x;
+  const mid = world / 2;
+  let best = mid + SPOT_FALLBACK,
+    room = -1;
+  for (let i = 0; i < SPOT_TRIES; i++) {
+    const x = mid - SPOT_RANGE + rand() * SPOT_RANGE * 2;
+    if (underSign(x, mid)) continue;
+    const gap = nearest(x, taken);
+    if (gap >= SPOT_GAP) return x;
+    if (gap > room) {
+      best = x;
+      room = gap;
+    }
+  }
+  return best;
+}
+
+export function shuffleTarget(
+  x: number,
+  dirRoll: number,
+  lenRoll: number,
+  world: number,
+): number | null {
+  const to = x + (dirRoll < 0.5 ? -1 : 1) * (4 + lenRoll * 6),
+    mid = world / 2;
+  if (Math.abs(to - mid) > SPOT_RANGE || underSign(to, mid)) return null;
+  return to;
 }

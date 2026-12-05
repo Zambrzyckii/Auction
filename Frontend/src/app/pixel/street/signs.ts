@@ -188,7 +188,7 @@ function subwayFits(): SignFit[] {
   const single = (sign: string, line: string, adv: number, inkW: number) =>
     fit(sign, line, inkW, adv + 2 * padX, padX);
   const posters = [
-    ['STORAGE WARS SAT', 73, 72],
+    ['UNIT WARS SAT', 55, 54],
     ['CASH FOR JUNK', 58, 57],
     ['LOANS 24H', 40, 39],
     ['BID LATE WIN BIG', 62, 61],
@@ -196,7 +196,7 @@ function subwayFits(): SignFit[] {
   const plateW = Math.max(...posters.map(([, adv]) => adv)) + 2 * padX;
   return [
     single('subway name', 'PAWN ST', 32, 31),
-    single('subway gap', 'MIND THE GAP', 51, 50),
+    single('subway gap', 'WATCH YOUR STEP', 69, 68),
     ...posters.map(([line, adv, inkW]) =>
       fit('subway poster', line, inkW, plateW, Math.round((plateW - adv) / 2)),
     ),
