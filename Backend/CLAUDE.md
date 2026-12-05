@@ -269,7 +269,10 @@ the shared `OutboxProcessor<TContext>` (`Shared.Infrastructure`, registered thro
 3 s cycle), which claims up to 20 due rows with a 30 s lease (`OutboxCourier.ClaimAsync`: one `UPDATE ... FOR UPDATE
 SKIP LOCKED ... RETURNING *` statement, safe behind PgBouncer), hands them — raw `Type` + JSON `Content` — to
 `IIntegrationEventPublisher` (`Shared.Integration/Messaging/`) and once an hour deletes rows processed more than
-7 days ago. The processors know nothing about the transport.
+7 days ago. Every outbox table and `DeliveryMessages` pin `autovacuum_vacuum_scale_factor = 0.0,
+autovacuum_vacuum_threshold = 1000` through the `Tune_*_Autovacuum` migrations, because the processed-update
+leaves dead entries at the front of the pending index and the default 20 % threshold grows with the retained
+rows (issue #17, measured in `docs/en/performance.md`). The processors know nothing about the transport.
 The host picks the transport from the fail-fast `Messaging` section (`MessagingOptions`, default `InProcess`, the
 compose stack runs `Rabbit`) and registers `InProcessEventPublisher` or `RabbitEventPublisher`
 (`AuctionServer.Api/Infrastructure/Messaging/`) behind two decorators built once by the `Decorate` local function at
