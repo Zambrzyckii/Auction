@@ -15,16 +15,26 @@
         <th>Item</th>
         <th>Rarity</th>
         <th>Current price</th>
+        <th>Leader</th>
         <th>Ends in</th>
         <th></th>
       </tr>
       @for (auction of auctions; track auction.publicAuctionId) {
-        <tr>
+        @let note = rowNote(auction);
+        <tr
+          [attr.data-lead]="rowLead(auction)"
+          [attr.data-own]="rowOwn(auction)"
+          [attr.data-hit]="rowHit(auction)"
+          [attr.data-outbid]="rowOutbid(auction)"
+          [attr.data-won]="rowWon(auction)"
+        >
           <td class="lot">
             <span class="lot-row"
-              ><app-item-tile [name]="auction.itemName" [rarity]="auction.itemRarity" />{{
-                auction.itemName
-              }}</span
+              ><app-item-tile
+                size="lot"
+                [name]="auction.itemName"
+                [rarity]="auction.itemRarity"
+              />{{ auction.itemName }}</span
             >
           </td>
           <td>
@@ -32,9 +42,25 @@
               auction.itemRarity
             }}</span>
           </td>
-          <td>{{ auction.currentPrice | number }}</td>
+          <td class="price">
+            {{ auction.currentPrice | number
+            }}<app-price-bump [price]="auction.currentPrice" [mine]="rowLead(auction) === 'me'" />
+          </td>
+          <td class="leader">
+            <span [class.you]="rowLead(auction) === 'me'">{{ leaderOf(auction) }}</span>
+          </td>
           <td><app-countdown [endsOn]="auction.endsOn" [format]="timeLeft" /></td>
-          <td><a [routerLink]="['/auctions', auction.publicAuctionId]">View</a></td>
+          <td class="act">
+            <app-fast-bid
+              [amount]="fastAmount(auction)"
+              [reason]="fastReason(auction)"
+              [pending]="fastPending(auction)"
+              [label]="fastLabel(auction)"
+              [note]="note?.text ?? null"
+              [tone]="note?.tone ?? null"
+              (fire)="fastBid(auction)"
+            /><a [routerLink]="['/auctions', auction.publicAuctionId]">View</a>
+          </td>
         </tr>
       }
     </table>

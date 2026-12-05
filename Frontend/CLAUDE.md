@@ -37,7 +37,9 @@ rules bind every change it makes.
 
 - Existing templates keep every class name, element type and visible text that a spec selects or
   asserts. New styling hooks onto them or wraps markup in new presentational components.
-- Existing `.ts` files keep their logic. They may gain imports and `imports` entries.
+- Existing `.ts` files keep their logic. They may gain imports and `imports` entries. The one
+  exception is the auction list (`features/auctions/auction-list.ts` and `auction-rules.ts`), which
+  gained the leader, outbid and fast bid logic on the owner's request of 2026-12-05.
 - The look lives in new files under `src/app/pixel/`, apart from the logic in `core/` and
   `features/`. `pixel/street/` holds the canvas scenes, whose drawing modules import nothing from
   Angular. `pixel/<feature>/` holds the frame that a page of `features/<feature>/` wraps itself in,
@@ -162,10 +164,43 @@ rules bind every change it makes.
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
   `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_lots.scss`,
   `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
-  - `auction-list.html` has `td.lot`, `span.lot-row` and `.rarity`, and no hook of its own for the
-    auction extras. Its countdowns get `data-left` from `app-countdown` and its Legendary tiles an
-    edge, both styled by `_hall.scss`. It starts with `<app-hall-nav>`, and its old link paragraph
-    stays in the markup but `_lots.scss` hides it, because the hall nav repeats its links.
+  - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
+    `_lots.scss` hides it (`app-auction-list > h2 + p`), because the hall nav repeats its links. Each
+    row is a lot card. The header row has a `Leader` column after `Current price`. The `tr` carries
+    `data-lead` (`me` on a lot the user leads), `data-own` (`true` on the user's own lot),
+    `data-hit` and `data-won` (`a` or `b`, flipped for each moment) and `data-outbid` (`true`). The
+    price cell is `td.price` with an `app-price-bump`, the leader cell is `td.leader` with a `span`
+    (`span.you` for `You`), the last cell is `td.act` with `<app-fast-bid>` before the `View` link,
+    and the item tile has `size="lot"`. The rarity and countdown cells have no class, and the skin
+    finds them with `td:has(> .rarity)` and `td:has(> app-countdown)`. The countdowns keep their
+    `data-left` bands and the Legendary tiles their edge from `_hall.scss`.
+  - The list logic lives in `auction-list.ts` and the pure rules in `auction-rules.ts`
+    (`fastBidAmount`, `fastBidBlock`, `settleFastBid`, `fastBidNote`, `outbidBetween`,
+    `outbidActive`, `leaderIds` and the constants `FAST_CONFIRM_MS` 20000, `NOTE_MS` 4000, `HIT_MS`
+    1400, `WON_MS` 900 and `OUTBID_MS` 90000). The component refreshes on `AuctionListChanged` and
+    on `AuctionChanged` (every bid, once more after `AUCTION_SETTLE_MS`), asks `ProfileDirectory`
+    for the names of the leaders in the poll's `tap`, and diffs each poll with the previous one in
+    that same `tap`, so two quick responses never merge. The first poll is the baseline and plays
+    nothing. A fast bid marks its row pending when the hold completes, not when the POST succeeds,
+    posts `{ amount }` to `/api/auctions/{id}/bid` and settles on the next polls. The `fire` of
+    `app-fast-bid` is the only caller. A fast bid is confirmed when the user leads at exactly its
+    amount, moved when another user leads at or above it, and not confirmed after
+    `FAST_CONFIRM_MS`, which a timer checks too, so it does not wait for the next poll.
+    `data-outbid` shows for `OUTBID_MS` after a poll takes the lead from the user (the label of
+    the button is then `Bid back`) and a confirmed fast bid clears it. The moments are `a` or `b`
+    on purpose, so a second one restarts the animation. `app-price-bump` sits in `td.price` and
+    prints `deltaText`, so the tag reads `+5` and not `+$5`.
+  - `_lots.scss` turns the list table into the card grid (`repeat(auto-fill, minmax(min(100%,
+    260px), 1fr))`), and keeps the header row for assistive tech clipped to 1 px. The cells are
+    ordered with `order`, because the DOM order is lot, rarity, price, leader, ends and action.
+    Three traps. The entrance animation `x-drop` of `_alive.scss:31` has specificity (0,2,4), so
+    the hit rule lists `x-drop` again next to the shake and repeats `[data-hit]` to outrank it
+    (a rule that only replaced it would also make the card drop in again when the attribute
+    leaves). The `font` of the cells sits in the plain `td` rule and not in the `:hover` one,
+    because a `:hover` rule outranks `td.lot`. The `tr` pseudo-elements are the flash and glow
+    overlay (`::after`, opacity only) and the `OUTBID` stamp (`::before`), and `td.price::after` is
+    the coin burst, so the glow is never an animated `box-shadow`. The `Outbid` and `Your lot`
+    chips on the leader strip are drawn with `content`.
   - `auction-detail.html`, `create-auction.html` and `my-auctions.html` also start with
     `<app-hall-nav>`. The detail page and the listing form follow it with
     `<p class="back"><a routerLink="/auctions">Back to all lots</a></p>`, which `_lots.scss` draws

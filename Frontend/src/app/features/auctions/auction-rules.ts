@@ -55,3 +55,100 @@ export function fastBidBlock(auction: Auction, userId: string | null): string | 
   }
   return null;
 }
+
+export const FAST_CONFIRM_MS = 20_000;
+export const NOTE_MS = 4000;
+export const HIT_MS = 1400;
+export const WON_MS = 900;
+export const OUTBID_MS = 90_000;
+
+const money = new Intl.NumberFormat('en-US');
+
+export interface PendingFastBid {
+  readonly amount: number;
+  readonly placedAt: number;
+}
+
+export type FastBidOutcome =
+  | { readonly kind: 'waiting' }
+  | { readonly kind: 'confirmed' }
+  | { readonly kind: 'moved'; readonly price: number }
+  | { readonly kind: 'timeout' };
+
+export interface RowNote {
+  readonly text: string;
+  readonly tone: 'ok' | 'warn' | 'bad';
+}
+
+export function settleFastBid(
+  pending: PendingFastBid,
+  auction: Auction | undefined,
+  userId: string | null,
+  now: number,
+): FastBidOutcome {
+  if (auction !== undefined && auction.currentWinningUserId !== null) {
+    const leader = auction.currentWinningUserId;
+    if (leader === userId && auction.currentPrice === pending.amount) {
+      return { kind: 'confirmed' };
+    }
+    if (leader !== userId && auction.currentPrice >= pending.amount) {
+      return { kind: 'moved', price: auction.currentPrice };
+    }
+  }
+  if (now - pending.placedAt >= FAST_CONFIRM_MS) {
+    return { kind: 'timeout' };
+  }
+  return { kind: 'waiting' };
+}
+
+export function fastBidNote(outcome: FastBidOutcome, pending: PendingFastBid): RowNote | null {
+  switch (outcome.kind) {
+    case 'confirmed':
+      return { text: `Bid placed. $${money.format(pending.amount)} locked.`, tone: 'ok' };
+    case 'moved':
+      return {
+        text: `Outbid before your bid landed. Fast bid is now $${money.format(fastBidAmount(outcome.price))}.`,
+        tone: 'warn',
+      };
+    case 'timeout':
+      return { text: 'Bid not confirmed. It may have been rejected.', tone: 'bad' };
+    case 'waiting':
+      return null;
+  }
+}
+
+export function outbidBetween(
+  previous: readonly Auction[],
+  next: readonly Auction[],
+  userId: string | null,
+): string[] {
+  if (userId === null) {
+    return [];
+  }
+  const led = new Set(
+    previous.filter((a) => a.currentWinningUserId === userId).map((a) => a.publicAuctionId),
+  );
+  return next
+    .filter(
+      (a) =>
+        led.has(a.publicAuctionId) &&
+        a.currentWinningUserId !== null &&
+        a.currentWinningUserId !== userId,
+    )
+    .map((a) => a.publicAuctionId);
+}
+
+export function outbidActive(outbidAt: number | undefined, now: number): boolean {
+  return outbidAt !== undefined && now - outbidAt < OUTBID_MS;
+}
+
+export function leaderIds(auctions: readonly Auction[], userId: string | null): string[] {
+  const ids = new Set<string>();
+  for (const auction of auctions) {
+    const leader = auction.currentWinningUserId;
+    if (leader !== null && leader !== userId) {
+      ids.add(leader);
+    }
+  }
+  return [...ids];
+}

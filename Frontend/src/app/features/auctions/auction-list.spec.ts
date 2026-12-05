@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { pushStub, PushStub } from '../../../testing/push-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
@@ -9,7 +10,9 @@ import { Auction } from '../../core/api/models';
 import { Session } from '../../core/auth/session';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { PushClient } from '../../core/push/push-client';
+import { FastBid } from '../../pixel/auctions/fast-bid';
 import { AuctionList } from './auction-list';
+import { fastBidAmount } from './auction-rules';
 
 function auction(overrides: Partial<Auction>): Auction {
   return {
@@ -125,5 +128,177 @@ describe('AuctionList', () => {
     const error = el().querySelector('.error')?.textContent ?? '';
     expect(error.length).toBeGreaterThan(0);
     expect(error).not.toContain('<');
+  });
+
+  describe('live lots', () => {
+    const LIST = '/api/auctions?limit=50';
+    const ME = 'me-user';
+
+    function logIn(): void {
+      new TokenStorage().set(
+        tokenWithClaims({ nameid: ME, exp: Math.floor(Date.now() / 1000) + 600 }),
+      );
+      TestBed.inject(Session).syncFromStorage();
+    }
+
+    function flushList(rows: Auction[], names: Record<string, string> = {}): void {
+      http.expectOne(LIST).flush(rows);
+      vi.advanceTimersByTime(0);
+      const ids = Object.keys(names);
+      if (ids.length > 0) {
+        http
+          .expectOne((r) => r.url === '/api/profiles')
+          .flush(ids.map((userId) => ({ userId, username: names[userId], avatarUrl: null })));
+      }
+      fixture.detectChanges();
+    }
+
+    function repoll(rows: Auction[]): void {
+      push.emit('AuctionListChanged');
+      flushList(rows);
+    }
+
+    function row(): HTMLElement {
+      return el().querySelector<HTMLElement>('tr[data-lead], tr:has(> td)')!;
+    }
+
+    function fire(): void {
+      fixture.debugElement.query(By.directive(FastBid)).triggerEventHandler('fire');
+      fixture.detectChanges();
+    }
+
+    it('shows the leader as a name, You or No bids yet', () => {
+      logIn();
+      flushList(
+        [
+          auction({ publicAuctionId: 'a', currentWinningUserId: 'bo-id' }),
+          auction({ publicAuctionId: 'b', currentWinningUserId: ME }),
+          auction({ publicAuctionId: 'c', currentWinningUserId: null }),
+        ],
+        { 'bo-id': 'Bo' },
+      );
+      const leaders = Array.from(el().querySelectorAll('td.leader')).map((td) =>
+        td.textContent?.trim(),
+      );
+      expect(leaders).toEqual(['Bo', 'You', 'No bids yet']);
+      expect(el().querySelectorAll('td.leader span.you').length).toBe(1);
+    });
+
+    it('marks the lots the user leads and the lots the user owns', () => {
+      logIn();
+      flushList([
+        auction({ publicAuctionId: 'a', currentWinningUserId: ME }),
+        auction({ publicAuctionId: 'b', sellerUserId: ME }),
+      ]);
+      const rows = el().querySelectorAll('tr[data-lead]');
+      expect(rows.length).toBe(1);
+      expect(rows[0].getAttribute('data-lead')).toBe('me');
+      expect(el().querySelectorAll('tr[data-own="true"]').length).toBe(1);
+    });
+
+    it('refreshes on AuctionChanged and once more after 2 s', () => {
+      http.expectOne(LIST).flush([]);
+      push.emit('AuctionChanged', '{"auctionId":"auction-1"}');
+      http.expectOne(LIST).flush([]);
+      vi.advanceTimersByTime(2000);
+      http.expectOne(LIST).flush([]);
+    });
+
+    it('posts the fast bid amount to the lot when a hold completes', () => {
+      logIn();
+      flushList([auction({ publicAuctionId: 'a/b', currentPrice: 150 })]);
+      fire();
+      const request = http.expectOne('/api/auctions/a%2Fb/bid');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ amount: fastBidAmount(150) });
+      request.flush({});
+      fixture.detectChanges();
+      expect(el().querySelector('app-fast-bid button')?.hasAttribute('disabled')).toBe(true);
+    });
+
+    it('shows the placed note and the won moment once a poll confirms the bid', () => {
+      logIn();
+      flushList([auction({ currentPrice: 150 })]);
+      fire();
+      http.expectOne('/api/auctions/auction-1/bid').flush({});
+      repoll([auction({ currentPrice: 158, currentWinningUserId: ME })]);
+      expect(el().querySelector('.fast-note')?.textContent).toBe('Bid placed. $158 locked.');
+      expect(row().getAttribute('data-won')).toBe('a');
+      vi.advanceTimersByTime(900);
+      fixture.detectChanges();
+      expect(row().getAttribute('data-won')).toBeNull();
+      vi.advanceTimersByTime(1100);
+      http.expectOne(LIST).flush([auction({ currentPrice: 158, currentWinningUserId: ME })]);
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+      expect(el().querySelector('.fast-note')?.textContent).toBe(
+        'You are already the highest bidder.',
+      );
+    });
+
+    it('says so when another bidder moved past the fast bid', () => {
+      logIn();
+      flushList([auction({ currentPrice: 150 })]);
+      fire();
+      http.expectOne('/api/auctions/auction-1/bid').flush({});
+      repoll([auction({ currentPrice: 200, currentWinningUserId: 'bo-id' })]);
+      http.expectOne((r) => r.url === '/api/profiles').flush([]);
+      expect(el().querySelector('.fast-note')?.textContent).toBe(
+        'Outbid before your bid landed. Fast bid is now $210.',
+      );
+    });
+
+    it('gives up on an unconfirmed bid after 20 s', () => {
+      logIn();
+      flushList([auction({ currentPrice: 150 })]);
+      fire();
+      http.expectOne('/api/auctions/auction-1/bid').flush({});
+      vi.advanceTimersByTime(10_000);
+      http.expectOne(LIST).flush([auction({ currentPrice: 150 })]);
+      vi.advanceTimersByTime(10_000);
+      http.expectOne(LIST).flush([auction({ currentPrice: 150 })]);
+      fixture.detectChanges();
+      expect(el().querySelector('.fast-note')?.textContent).toBe(
+        'Bid not confirmed. It may have been rejected.',
+      );
+    });
+
+    it('shows the API message when the bid is refused', () => {
+      logIn();
+      flushList([auction({ currentPrice: 150 })]);
+      fire();
+      http
+        .expectOne('/api/auctions/auction-1/bid')
+        .flush({ error: 'Not enough funds.' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(el().querySelector('.fast-note')?.textContent).toBe('Not enough funds.');
+      expect(el().querySelector('app-fast-bid button')?.hasAttribute('disabled')).toBe(false);
+    });
+
+    it('plays the outbid hit and offers Bid back when a poll takes the lead away', () => {
+      logIn();
+      flushList([auction({ currentWinningUserId: ME })]);
+      expect(row().getAttribute('data-hit')).toBeNull();
+      expect(row().getAttribute('data-outbid')).toBeNull();
+      repoll([auction({ currentWinningUserId: 'bo-id', currentPrice: 200 })]);
+      http.expectOne((r) => r.url === '/api/profiles').flush([]);
+      fixture.detectChanges();
+      expect(row().getAttribute('data-hit')).not.toBeNull();
+      expect(row().getAttribute('data-outbid')).toBe('true');
+      expect(el().querySelector('.fb-label')?.textContent).toBe('Bid back');
+      vi.advanceTimersByTime(1400);
+      fixture.detectChanges();
+      expect(row().getAttribute('data-hit')).toBeNull();
+      expect(row().getAttribute('data-outbid')).toBe('true');
+    });
+
+    it('treats the first poll as a baseline', () => {
+      logIn();
+      flushList([auction({ currentWinningUserId: 'bo-id' })]);
+      http.expectOne((r) => r.url === '/api/profiles').flush([]);
+      expect(row().getAttribute('data-hit')).toBeNull();
+      expect(row().getAttribute('data-outbid')).toBeNull();
+      expect(el().querySelector('.fb-label')?.textContent).toBe('Hold to bid');
+    });
   });
 });
