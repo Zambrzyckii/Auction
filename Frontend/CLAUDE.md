@@ -126,8 +126,119 @@ rules bind every change it makes.
   `appHeightProbe` and passes it to `<app-street-scene>` as `reserve`. `settle` in
   `street-scene.ts:97` also pins the `.scene` wrapper to the canvas height after every resize. The
   wrapper scrolls sideways (`overflow-x: auto`, `street-scene.scss:3`), so with a classic
-  scrollbar its bar of about 10 px lies over the bottom of the road instead of adding to the page
-  height, and the road loses those 10 px. Overlay scrollbars see no change.
+  scrollbar its bar of about 10 px lies over the bottom of the canvas instead of adding to the page
+  height. On `/welcome` that bottom is the road, on `/hub` it is the platform of the station band, and
+  either loses those 10 px. Overlay scrollbars see no change.
+- The sign text of the auction hall, the pawnshop and the bank is placed from the layout constants in
+  `pixel/street/signs.ts`, which `city.ts` reads. The plates once clipped their text because the
+  lines with a `$` or a comma are 6 rows tall in Tiny5, one more than the capitals the plates were
+  cut for, and the pawnshop plate left 1 row below the text. Every line keeps `SIGN_MARGIN` (2) art
+  px between its ink and the inner edge of its plate on all four sides. `SIGN_FITS` lists the lines
+  with the ink sizes measured in Firefox, and `signs.spec.ts` checks the rule. A new sign line joins
+  that table, and a changed font or text needs its ink size measured again.
+  The `FOR LEASE` plate on the boarded pawnshop (`LEASE_PLATE`) is 48 by 17 art px, because the old
+  32 by 13 plate was narrower than its 41 px line, and the graffiti tags moved below it.
+- The pitch strip under the welcome street (`pixel/welcome/welcome-pitch.*`) lays the three calls to
+  action out as a grid across the full strip width (5fr, 4fr and 3fr), each 32 `--u` tall. The two
+  buttons take the press feel of the auction fast bid button (`pixel/skin/_lots.scss`), `Browse
+  auctions` is a bordered block, and the lead runs the full width. Up to 900 px the buttons share one
+  row and the link takes the next, up to 700 px all three stack. The strip is 197 px high at
+  1906x917 (it was 237 px), so the street keeps scale 4 and shows all 180 rows instead of cutting
+  10 sky rows, and at 1280x800 it keeps scale 3 with no cut.
+- The two people on the left of the street talk through `CHAT` in `pixel/street/dialogue.ts`, 18
+  exchanges of two lines per speaker. `scene.ts` picks the next one with `nextExchange`, at random
+  and never the one just shown. A line is at most `MAX_LINE_W` (61) art px wide, the width of the
+  longest original line, which keeps the bubble from `CORE_X + 1` inside the tenement span. The
+  spec sums the Tiny5 advances measured in Firefox (`ADVANCE` in `dialogue.ts`), so a new
+  character needs its advance added to that table.
+- The street crowd draws from the pools in `pixel/street/crowd.ts`. `WALKER_POOL` holds 15 looks
+  (the `PEOPLE` table of `scene.ts`, minus the picker with the cart and the two talkers) and
+  `CAR_POOL` holds 9 kinds (`CARS` in `actors.ts`). `CROWD` keeps its counts. A walker or car gets
+  a random look from `pickLook` when it is created and again each time it wraps around the world,
+  and the pick skips every look on screen while the pool has a free one. The stroller and the dog
+  are props (`PropKind`, `Walker.prop`), drawn beside the walker with the walk frame, and `propOf`
+  maps the look to its prop. The demo scenes keep their fixed actors.
+  A person sprite (`person` in `actors.ts`) is 31 rows tall with the figure starting at row
+  `PERSON_Y` (4), so the mohawk and the beanie keep their top row and outline on the bob frames of
+  a walk. The scene anchors it at `wk.y - PERSON_LIFT` (29), which keeps the feet on the same
+  ground line as the old 28 row sprite, and `actors.spec.ts` checks that no look touches the top
+  row. The crouch of a behaviour splits the sprite at row 20.
+- Walkers start idle behaviours (`pixel/street/behaviours.ts`, driven by `Scene.stepAct` in
+  `scene.ts`). Each walker draws a start time 15 to 40 s ahead and, once it has passed, asks
+  `pickBehaviour` for one of eight behaviours that fit where it stands. The contextual ones weigh
+  three times the generic ones. A behaviour holds the walker still for 3 to 12 s (the hail up to 18 s), one at a time,
+  and then it walks on. The watch, the shoe and the coin fit anywhere. The window needs a
+  storefront (`WINDOW_TEXT`), the wave needs a second free walker, the hail needs a taxi in the
+  near lane that slows and stops at the kerb (`Vehicle.hail`, `taxiFactor`). The walker picks only a
+  taxi whose `hailTime` (stop, hold and pull away) fits the 18 s, so the hail lasts until the taxi is released, the shoo needs the
+  pigeons ahead and the sniff is the dog walker at the hydrant (`city.hydrant`). Walkers with a
+  cart or stroller never start one, and nothing starts beside the two talkers, off screen or
+  under reduced motion, where the loop does not run. `Scene.update` runs only the timers, and the
+  poses come from the `idle` and `gesture` frames that `build` makes for every look.
+- The street runs a day cycle and sky events (`pixel/street/daycycle.ts`, drawn by `Scene.drawBackLayer`
+  and `Scene.drawNight`). `compose` bakes two layers, `back` (sky, skyline and the four filler
+  buildings) and `bg` (the six storefronts, the billboard, the sidewalk and the road), so the
+  loop can put the sky tint, the stars and the sky events between them. The cycle is 480 s long
+  and starts at dusk on every load, which is the baked look with no tint. `tintAt` gives a tint over
+  the sky and skyline (`sky`), a lighter one over everything else (`street`, with the billboard
+  rectangle left out) and a `night` amount from 0 to 1. The baked sprites are never re-painted.
+  At night windows light up one by one (`city.lights`, the unlit windows that `win` logs plus
+  dots on the skyline), the stars and the lamp light pools fade in, the moon shows only from `night` 0.5 (`moonAlpha`) and the car beams
+  brighten. The speech bubbles and the billboard HUD are drawn after all of it, so they stay untinted. One event at a time
+  starts 45 to 120 s after the last (plane with a banner from `BANNERS`, helicopter, blimp, a
+  flock of birds, and a shooting star only while `night` is at least 0.6). Events are drawn
+  before `bg`, so buildings and the billboard hide them and nothing flies over the HUD. Under
+  reduced motion the loop never runs, so the scene stays on the first dusk frame and no event
+  starts. The loop pauses the cycle with the rest of the scene when the canvas is off screen
+  or the tab is hidden.
+- `/hub` fills the band under the road with a cutaway of a subway station. `hub-page.html` sets the
+  boolean `underground` input of `app-street-scene`, which reaches `Scene` as the `underground`
+  option, and `/welcome` does not set it, so its fit and canvas stay as they were. The band is drawn by
+  the same canvas and loop as the street, so it scrolls sideways with it and needs no second
+  wrapper. `Scene.resize` first runs `streetFit` as before, then `underRows` (`subway.ts`) turns the
+  css height left in the budget into whole art rows at the street's css pixel size, and the canvas,
+  the snap buffer and the pointer maths take `vh + under` rows. The street itself is clipped to its
+  own `vh` rows in `drawWorld`, and the band is drawn after the HUD, bubbles and effects with no tint,
+  so the station looks the same at every hour. `bandLayout` gives the cut and the station rows. The
+  station shows from `MIN_BAND_ROWS` (36) rows, which is `MIN_STATION_ROWS` (32, the smallest car, the
+  rows under it and the ceiling) plus a cut of at least `MIN_CUT` (4), and it stops growing at
+  `STATION_ROWS` (44), so the rows above go to the cut of soil and pipes and the station always sits
+  on the bottom. Below 36 rows only the cut shows, at 0 rows
+  nothing. The pure rules are in `subway.ts` (rows, layout, stairs, the train schedule, tubes,
+  poster, idle moves, paths), the sprites in `subway-art.ts` (`bandArt` bakes the soil, pipes,
+  station, the stair treads and the `front` canvas with the platform strip for one row count,
+  `trainArt` the car and its door stages) and the
+  runtime in `subway-scene.ts` (`Subway`, which `Scene.update` steps and `Scene.drawWorld` draws). A
+  run starts 40 to 90 s after the last one (`nextStart`), one train at a time because the gap is
+  longer than any run, and is a stop (7 s in, 8 s dwell with the doors open from 1 to 2 s and shut
+  again from 6 to 7 s, 7 s out) or, one run in five, a pass through of 5 s with the doors shut. The car
+  fills the station up to the ceiling (`carRows`, at most `CAR_ROWS` 36, about 1.3 people tall, from
+  a station of 42 rows). Below that it shrinks to 27 rows at the 1906x917 band of 37 rows, about one
+  person tall, because the station has no more room. Its windows sit at head height, its doors are
+  14 columns wide, and the platform strip is drawn over its lowest 4 rows so the train sits below
+  the platform edge. When the doors open
+  one to three waiting people board and one to three step off and climb a stair. Two to five
+  people wait on the platform with idle turns, shuffles and watch checks. The walker looks come
+  from `WALKER_POOL` without the looks that carry a prop (`propOf`, `STATION_POOL` in `scene.ts`),
+  because the station draws no prop, and the frames come from the scene's own `frames` and `poses`.
+  Each stair (`stairs` in `subway.ts`) starts at band row 0 under the pavement and reaches the
+  platform in flights of at most `FLIGHT_MAX` (24) rows with a landing between them, so at every band
+  height people walk down from the street clip and up into it. `Subway` keeps its `folk` list and
+  sorts it in place, filters it only when someone left, and draws through methods with no per-frame
+  closures. Under reduced motion
+  `Subway` is built `calm`, so the loop never steps it and it shows the parked train, the
+  first poster and lit tubes. The band pauses with the rest of the scene. It has no click targets,
+  because the pointer test only matches buildings above `GROUND`.
+  The three wall signs (`SIGN_AT` in `subway.ts`, the name plate in the middle, `WATCH YOUR STEP` 108
+  columns left and the rotating poster 107 right) are 11 rows tall (`SUBWAY_PLATE` in `signs.ts`),
+  keep `SIGN_MARGIN` around every line like the street signs, and their lines have rows in
+  `SIGN_FITS`. The stairs stay clear of the plates sideways, and waiting spots and shuffles stay
+  within `SPOT_RANGE` (104) columns of the middle and outside the `SIGN_KEEP` zones (`pickSpot`,
+  `shuffleTarget`), so no head covers a sign and every waiter is near a door while it is open.
+  The hidden `.sr` paragraph and nav of `hub-page.html` used to sit at their static position at the
+  end of the section and stretched the page by 17 px once the band filled the window, so Chromium
+  showed a vertical scroll at 400x900. `.sr` in `hub-page.scss` now has `top: 0` and `left: 0`, which
+  puts the 1 px boxes at the top of the page.
 - A wrapper component cannot style content projected into it, because emulated encapsulation
   scopes its styles to its own template. The door pages therefore style the projected login and
   register forms from the global partial `src/app/pixel/auth/_door-sheet.scss`, with every rule

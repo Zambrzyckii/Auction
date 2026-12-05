@@ -6,13 +6,28 @@ interface PersonSpec {
   skin: Ramp;
   top: Ramp;
   bottom: Ramp;
-  pose: 'walk' | 'idle' | 'gesture' | 'push' | 'carry' | 'case' | 'bag' | 'cane';
-  hair: 'short' | 'long' | 'cap' | 'beanie' | 'bald';
+  pose:
+    | 'walk'
+    | 'idle'
+    | 'gesture'
+    | 'push'
+    | 'carry'
+    | 'case'
+    | 'bag'
+    | 'cane'
+    | 'board'
+    | 'parcel'
+    | 'pack';
+  hair: 'short' | 'long' | 'cap' | 'beanie' | 'bald' | 'mohawk' | 'hardhat';
   hairRamp?: Ramp;
   capRamp?: Ramp;
   shoes?: Ramp;
   stripe?: string;
 }
+
+const PERSON_Y = 4;
+export const PERSON_H = 31;
+export const PERSON_LIFT = 29;
 
 const STRIDE = [
   [3, -3],
@@ -49,6 +64,19 @@ function hair(s: Sprite, o: PersonSpec, hx: number, hy: number) {
       s.hline(hx, hy + 1, 6, cap[1]);
       s.set(hx + 2, hy - 2, cap[3]);
       return;
+    case 'mohawk':
+      s.vline(hx + 1, hy - 1, 2, h[2]);
+      s.vline(hx + 2, hy - 2, 3, h[3]);
+      s.vline(hx + 3, hy - 2, 3, h[3]);
+      s.vline(hx + 4, hy - 1, 2, h[2]);
+      s.set(hx, hy + 2, h[1]);
+      return;
+    case 'hardhat':
+      s.hline(hx + 1, hy - 1, 4, cap[3]);
+      s.hline(hx, hy, 6, cap[2]);
+      s.hline(hx, hy + 1, 8, cap[1]);
+      s.set(hx + 2, hy - 1, cap[2]);
+      return;
     case 'long':
       s.hline(hx, hy, 6, h[3]);
       s.hline(hx, hy + 1, 5, h[2]);
@@ -72,9 +100,9 @@ function hair(s: Sprite, o: PersonSpec, hx: number, hy: number) {
 
 // A passer-by facing right. pose: walk | idle | gesture | push | carry | case | bag | cane
 function person(o: PersonSpec, frame = 0) {
-  const s = new Sprite(20, 28),
+  const s = new Sprite(20, PERSON_H),
     X = 3,
-    Y = 1;
+    Y = PERSON_Y;
   const walking = o.pose !== 'idle' && o.pose !== 'gesture';
   const st = walking ? STRIDE[frame % 4] : [1, -1];
   const bob = walking && frame % 2 === 1 ? -1 : 0;
@@ -159,6 +187,20 @@ function person(o: PersonSpec, frame = 0) {
     case 'cane':
       s.line(hand[0] + 1, hand[1] + 1, hand[0] + 2, Y + 25, R.wood[1]);
       break;
+    case 'board':
+      s.hline(hand[0] - 4, hand[1] + 1, 9, R.red[2]);
+      s.hline(hand[0] - 4, hand[1] + 2, 9, R.red[1]);
+      s.set(hand[0] - 3, hand[1] + 3, R.grey[3]);
+      s.set(hand[0] + 3, hand[1] + 3, R.grey[3]);
+      break;
+    case 'parcel':
+      box(s, hand[0] - 2, hand[1] - 5, 8, 7, R.tan);
+      s.vline(hand[0] + 1, hand[1] - 5, 7, R.paper[2]);
+      break;
+    case 'pack':
+      box(s, hip - 7, Y + 9 + bob, 4, 7, R.red);
+      s.hline(hip - 7, Y + 12 + bob, 4, R.red[1]);
+      break;
     default:
       break;
   }
@@ -185,7 +227,55 @@ function cart() {
   return s.outline();
 }
 
-type CarKind = 'taxi' | 'wagon' | 'sedan' | 'van';
+type PropKind = 'cart' | 'stroller' | 'dog';
+
+function smallWheel(s: Sprite, cx: number, cy: number, f: number) {
+  disc(s, cx, cy, 2.2, R.black[1]);
+  const sp = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ][f % 4];
+  s.set(cx + sp[0], cy + sp[1], R.grey[3]);
+}
+
+function stroller(f = 0) {
+  const s = new Sprite(18, 15);
+  s.hline(0, 2, 3, R.grey[3]);
+  s.line(2, 2, 5, 9, R.grey[2]);
+  box(s, 5, 5, 10, 5, R.denim);
+  s.rect(9, 2, 7, 3, R.purple[2]);
+  s.hline(9, 2, 7, R.purple[3]);
+  s.hline(7, 4, 4, R.paper[3]);
+  s.hline(5, 10, 11, R.grey[1]);
+  smallWheel(s, 6, 12, f);
+  smallWheel(s, 14, 12, f + 1);
+  return s.outline();
+}
+
+function dog(f = 0) {
+  const s = new Sprite(18, 14),
+    st = STRIDE[f % 4];
+  s.line(0, 2, 6, 8, R.grey[2]);
+  s.rect(5, 7, 9, 4, R.tan[2]);
+  s.hline(5, 7, 9, R.tan[3]);
+  s.hline(5, 10, 9, R.tan[1]);
+  s.rect(13, 5, 4, 4, R.tan[2]);
+  s.rect(13, 4, 2, 2, R.tan[1]);
+  s.set(16, 7, INK);
+  s.set(15, 6, INK);
+  s.set(4, 7, R.tan[2]);
+  s.set(3, 6, R.tan[3]);
+  s.vline(6 + Math.round(st[0] / 3), 11, 2, R.tan[1]);
+  s.vline(12 + Math.round(st[1] / 3), 11, 2, R.tan[1]);
+  s.vline(8 - Math.round(st[0] / 3), 11, 2, R.tan[0]);
+  s.vline(10 - Math.round(st[1] / 3), 11, 2, R.tan[0]);
+  return s.outline();
+}
+
+type CarKind =
+  'taxi' | 'wagon' | 'sedan' | 'van' | 'hatch' | 'cruiser' | 'beater' | 'pickup' | 'boxtruck';
 interface CarSpec {
   w: number;
   ramp: Ramp;
@@ -221,6 +311,43 @@ const CARS: Record<CarKind, CarSpec> = {
     pillars: [20],
   },
   van: { w: 48, ramp: R.white, cab: null, pillars: [] },
+  hatch: {
+    w: 38,
+    ramp: R.green,
+    cab: [
+      [7, 29],
+      [11, 26],
+    ],
+    pillars: [17],
+  },
+  cruiser: {
+    w: 46,
+    ramp: R.black,
+    cab: [
+      [11, 35],
+      [15, 30],
+    ],
+    pillars: [23],
+  },
+  beater: {
+    w: 44,
+    ramp: R.olive,
+    cab: [
+      [10, 32],
+      [14, 28],
+    ],
+    pillars: [21],
+  },
+  pickup: {
+    w: 52,
+    ramp: R.teal,
+    cab: [
+      [24, 46],
+      [28, 41],
+    ],
+    pillars: [35],
+  },
+  boxtruck: { w: 58, ramp: R.white, cab: null, pillars: [] },
 };
 
 function wheel(s: Sprite, cx: number, cy: number, f: number, missing: boolean) {
@@ -275,6 +402,22 @@ function car(kind: CarKind, f = 0, left = false) {
     s.vline(X + W - 12, OY + 1, 12, rp[1]);
     for (let i = X + 6; i < X + 30; i += 5)
       for (let j = OY + 10; j < OY + 13; j++) if (bayer(i, j) < 0.5) s.set(i, j, R.rust[2]);
+  } else if (kind === 'boxtruck') {
+    const cargoEnd = X + 38;
+    const body = (i: number, j: number) =>
+      (i >= X + 1 && i <= cargoEnd && j >= OY - 1 && j <= OY + 13) ||
+      (i > cargoEnd &&
+        i <= X + W - 2 &&
+        j >= OY + 4 &&
+        j <= OY + 13 &&
+        !(j < OY + 8 && i > X + W - 2 - (OY + 8 - j)));
+    shape(s, body, rp, { x0: X, y0: OY - 2, x1: X + W, y1: OY + 15, band: 2 });
+    s.rect(cargoEnd + 3, OY + 5, 9, 3, R.glass[2]);
+    s.hline(cargoEnd + 3, OY + 5, 9, R.glass[3]);
+    s.vline(cargoEnd, OY, 14, rp[1]);
+    s.vline(X + 3, OY, 13, rp[1]);
+    s.hline(X + 5, OY + 9, 32, R.red[2]);
+    s.hline(X + 5, OY + 10, 32, R.red[1]);
   } else {
     const [[b0, b1], [t0, t1]] = c.cab!;
     const cab = (i: number, j: number) => {
@@ -332,6 +475,34 @@ function car(kind: CarKind, f = 0, left = false) {
       s.set(X + 27, OY + 11, rp[1]);
       s.set(X + 26, OY + 11, rp[3]);
     }
+    if (kind === 'cruiser') {
+      s.rect(X + 13, OY + 8, 20, 5, R.white[2]);
+      s.hline(X + 13, OY + 8, 20, R.white[3]);
+      s.vline(X + 23, OY + 8, 5, R.grey[1]);
+      box(s, X + 19, OY, 8, 2, R.black);
+      s.hline(X + 20, OY, 3, R.red[3]);
+      s.hline(X + 23, OY, 3, R.denim[3]);
+    }
+    if (kind === 'beater') {
+      s.rect(X + 22, OY + 8, 9, 5, R.red[2]);
+      s.hline(X + 22, OY + 8, 9, R.red[3]);
+      s.vline(X + 21, OY + 8, 5, rp[1]);
+      s.vline(X + 31, OY + 8, 5, rp[1]);
+      for (const [i, j] of [
+        [X + 8, OY + 10],
+        [X + 9, OY + 11],
+        [X + 35, OY + 9],
+        [X + 36, OY + 10],
+      ])
+        s.set(i, j, R.rust[2]);
+    }
+    if (kind === 'pickup') {
+      box(s, X + 5, OY + 2, 9, 4, R.wood);
+      s.hline(X + 6, OY + 3, 7, R.wood[1]);
+      s.rect(X + 2, OY + 5, 21, 2, rp[2]);
+      s.hline(X + 2, OY + 5, 21, rp[3]);
+      s.hline(X + 3, OY + 6, 19, rp[0]);
+    }
   }
   for (const wx of [w0, w1])
     for (let j = OY + 9; j <= OY + 13; j++)
@@ -340,7 +511,7 @@ function car(kind: CarKind, f = 0, left = false) {
         if (d < 5 && d >= 3.6 && j < wy) s.set(i, j, R.black[0]);
       }
   wheel(s, w0, wy, f, false);
-  wheel(s, w1, wy, f + 1, kind === 'sedan');
+  wheel(s, w1, wy, f + 1, kind === 'sedan' || kind === 'beater');
   box(s, X, OY + 11, 4, 2, R.grey);
   box(s, X + W - 4, OY + 11, 4, 2, R.grey);
   s.rect(X + W - 2, OY + 8, 1, 2, '#fff4c8');
@@ -440,5 +611,5 @@ function bubble(lines: string[], tailAt = 4) {
   return s;
 }
 
-export type { PersonSpec, CarKind };
-export { person, cart, car, beam, pigeon, bubble, CARS };
+export type { PersonSpec, CarKind, PropKind };
+export { person, cart, stroller, dog, car, beam, pigeon, bubble, CARS };

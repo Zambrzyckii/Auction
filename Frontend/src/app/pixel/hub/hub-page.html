@@ -8,9 +8,10 @@
     (picked)="picked.emit($event)"
     (boardPicked)="boardPicked.emit()"
     boardTip="Your profile"
+    underground
     [hud]="hud()"
     [fx]="fx()"
-    label="A street at dusk. A billboard shows your name, your level, your cash and your progress to the next level. Below it stand a tenement over a laundromat, an old auction hall, a boarded-up pawnshop, a check cashing shop, a card room and a fenced storage yard."
+    label="A street at dusk. A billboard shows your name, your level, your cash and your progress to the next level. Below it stand a tenement over a laundromat, an old auction hall, a boarded-up pawnshop, a check cashing shop, a card room and a fenced storage yard. Under the street runs a subway station where trains stop and people wait on the platform."
   />
   @if (hud(); as h) {
     <p class="sr">

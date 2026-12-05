@@ -5,9 +5,43 @@ import type { FontKey } from './pix';
 import { R, INK, Sprite, mix, measure, text } from './pix';
 import type { Building, BuildingId } from './city';
 import { boardHit, boardRect, compose, CORE, CORE_X } from './city';
-import type { PersonSpec, CarKind } from './actors';
+import * as K from './sky-art';
+import type { PersonSpec, CarKind, PropKind } from './actors';
 import * as A from './actors';
+import type { BehaviourKind, Situation } from './behaviours';
+import {
+  LENGTH,
+  RETRY_GAP,
+  WINDOW_TEXT,
+  crouching,
+  due,
+  nextStart,
+  pickBehaviour,
+  poseOf,
+  taxiFactor,
+  hailTime,
+  taxiReleased,
+} from './behaviours';
+import type { SkyKind, Star, Tint } from './daycycle';
+import {
+  BANNERS,
+  MOON_AT,
+  SKY_RUN,
+  SUN_AT,
+  litCount,
+  moonAlpha,
+  nextSky,
+  pickSky,
+  skyDue,
+  skyDuration,
+  starField,
+  tintAt,
+} from './daycycle';
+import { CAR_POOL, WALKER_POOL, pickLook, propOf } from './crowd';
+import { CHAT, nextExchange } from './dialogue';
 import { deviceScale, streetFit, widthScale } from './street-fit';
+import { underRows } from './subway';
+import { Subway } from './subway-scene';
 import type { HudState } from './hud';
 import { hudKey, hudPaper, money } from './hud';
 
@@ -27,6 +61,7 @@ interface SceneOptions {
   scale?: number;
   fit?: boolean;
   heightBudget?: () => number;
+  underground?: boolean;
   view?: { x?: number; y?: number; w?: number; h?: number };
   demo?: boolean;
 }
@@ -38,15 +73,27 @@ interface Actor {
   leaving?: boolean;
   spec?: unknown;
 }
+interface Act {
+  kind: BehaviourKind;
+  t0: number;
+  face: number;
+  partner?: Walker;
+  taxi?: Vehicle;
+  text?: string[];
+  shot?: boolean;
+}
 interface Walker extends Actor {
   k: string;
   y: number;
-  cart?: boolean;
+  prop?: PropKind;
+  act?: Act;
+  nextAt?: number;
 }
 interface Vehicle extends Actor {
   k: CarKind;
   lane: number;
   wait: number;
+  hail?: { stopX: number; stoppedAt: number };
 }
 interface WalkerSpec {
   k: string;
@@ -71,6 +118,7 @@ interface Pigeon {
   y: number;
   f: number;
   next: number;
+  fly?: { t0: number; dx: number };
 }
 interface Part {
   kind: PartKind;
@@ -142,12 +190,28 @@ interface Directional {
   r: HTMLCanvasElement[];
   l: HTMLCanvasElement[];
 }
+interface SkyAct {
+  kind: SkyKind;
+  t0: number;
+  dir: number;
+  dur: number;
+  y: number;
+  x: number;
+  banner?: HTMLCanvasElement;
+}
 interface World {
   city: ReturnType<typeof compose>;
+  back: HTMLCanvasElement;
+  moon: HTMLCanvasElement;
+  sunCover: HTMLCanvasElement;
+  pool: HTMLCanvasElement[];
+  stars: Star[];
+  air: { plane: Directional; heli: Directional; blimp: Directional; bird: Directional };
   bg: HTMLCanvasElement;
   fg: HTMLCanvasElement;
   frames: Record<string, Directional>;
-  cart: { r: HTMLCanvasElement; l: HTMLCanvasElement };
+  poses: Record<string, { idle: Directional; gest: Directional }>;
+  props: Record<PropKind, Directional>;
   cars: Record<string, Directional>;
   beam: { r: HTMLCanvasElement; l: HTMLCanvasElement };
   pigeon: HTMLCanvasElement[];
@@ -169,6 +233,21 @@ const LOANS = [400, 2000, 10000],
   PAWN_AT = 1000000;
 let shared: World | null = null;
 
+const STATION_POOL = WALKER_POOL.filter((look) => !propOf(look));
+const POOL_HALF = 20;
+const POOL_BANDS = [
+  { rx: 18, h: 25 },
+  { rx: 13, h: 20 },
+  { rx: 8, h: 14 },
+];
+function lightPool(band: { rx: number; h: number }) {
+  const s = new Sprite(POOL_HALF * 2, band.h);
+  for (let j = 0; j < band.h; j++) {
+    const half = Math.round(band.rx * (0.5 + (0.5 * j) / (band.h - 1)));
+    s.rect(POOL_HALF - half, j, half * 2, 1, '#ffd68a');
+  }
+  return s;
+}
 function cv(sp: Sprite) {
   return sp.canvas();
 }
@@ -194,7 +273,7 @@ function boardOutlineOf(city: World['city'], col: string) {
   return outlineOf({ s: mask }, col);
 }
 
-const PEOPLE: Record<string, PersonSpec> = {
+export const PEOPLE: Record<string, PersonSpec> = {
   picker: {
     skin: R.skinB,
     hair: 'beanie',
@@ -248,6 +327,59 @@ const PEOPLE: Record<string, PersonSpec> = {
     pose: 'carry',
   },
   clerk: { skin: R.skinC, hair: 'short', top: R.white, bottom: R.black, pose: 'case' },
+  skater: {
+    skin: R.skinB,
+    hair: 'cap',
+    capRamp: R.red,
+    top: R.green,
+    bottom: R.denim,
+    pose: 'board',
+    shoes: R.white,
+  },
+  punk: {
+    skin: R.skinC,
+    hair: 'mohawk',
+    hairRamp: R.gum,
+    top: R.black,
+    bottom: R.plum,
+    pose: 'walk',
+    stripe: R.red[3],
+    shoes: R.red,
+  },
+  deliverer: {
+    skin: R.skinA,
+    hair: 'cap',
+    capRamp: R.hoodie,
+    top: R.hoodie,
+    bottom: R.black,
+    pose: 'parcel',
+  },
+  parent: {
+    skin: R.skinB,
+    hair: 'long',
+    hairRamp: R.hair,
+    top: R.teal,
+    bottom: R.denim,
+    pose: 'push',
+  },
+  dogwalker: {
+    skin: R.skinC,
+    hair: 'beanie',
+    capRamp: R.purple,
+    top: R.moss,
+    bottom: R.grey,
+    pose: 'push',
+  },
+  builder: {
+    skin: R.skinA,
+    hair: 'hardhat',
+    capRamp: R.taxi,
+    top: R.hoodie,
+    bottom: R.coat,
+    pose: 'walk',
+    stripe: R.white[3],
+  },
+  student: { skin: R.skinB, hair: 'short', top: R.denim, bottom: R.olive, pose: 'pack' },
 };
 // How many people and cars the block holds at each meter stop. Index = stop.
 const CROWD = { walkers: [0, 1, 2, 3, 5], cars: [0, 0, 1, 1, 2] };
@@ -276,13 +408,22 @@ function build() {
   if (shared) return shared;
   const city = compose(0);
   const frames: Record<string, Directional> = {};
+  const poses: World['poses'] = {};
+  const dirFrames = (o: PersonSpec, idx: number[]): Directional => ({
+    r: idx.map((f) => cv(A.person(o, f))),
+    l: idx.map((f) => cv(A.person(o, f).flipX())),
+  });
   for (const [k, o] of Object.entries(PEOPLE)) {
-    frames[k] = {
-      r: [0, 1, 2, 3].map((f) => cv(A.person(o, f))),
-      l: [0, 1, 2, 3].map((f) => cv(A.person(o, f).flipX())),
+    frames[k] = dirFrames(o, [0, 1, 2, 3]);
+    poses[k] = {
+      idle: dirFrames({ ...o, pose: 'idle' }, [0]),
+      gest: dirFrames({ ...o, pose: 'gesture' }, [0, 1]),
     };
   }
-  const cartS = A.cart();
+  const propFrames = (make: (f: number) => Sprite): Directional => ({
+    r: [0, 1, 2, 3].map((f) => cv(make(f))),
+    l: [0, 1, 2, 3].map((f) => cv(make(f).flipX())),
+  });
   const cars: Record<string, Directional> = {};
   for (const k of Object.keys(A.CARS) as CarKind[])
     cars[k] = {
@@ -298,10 +439,26 @@ function build() {
   });
   shared = {
     city,
+    back: cv(city.back),
+    moon: cv(K.moon()),
+    sunCover: cv(city.sunCover),
+    pool: POOL_BANDS.map((band) => cv(lightPool(band))),
+    stars: starField(80, city.W, 66).filter(([x, y]) => city.openSky(x, y)),
+    air: {
+      plane: propFrames(K.plane),
+      heli: propFrames(K.heli),
+      blimp: propFrames(K.blimp),
+      bird: propFrames(K.bird),
+    },
     bg: cv(city.bg),
     fg: cv(city.fg),
     frames,
-    cart: { r: cv(cartS), l: cv(cartS.flipX()) },
+    poses,
+    props: {
+      cart: propFrames(() => A.cart()),
+      stroller: propFrames(A.stroller),
+      dog: propFrames(A.dog),
+    },
     cars,
     beam: { r: cv(beamR), l: cv(beamL) },
     pigeon: [cv(A.pigeon(0)), cv(A.pigeon(1))],
@@ -330,20 +487,6 @@ function build() {
   return shared;
 }
 
-const CHAT = [
-  [
-    ['Unit 7 said 9,000.', 'Got a mattress.'],
-    ['Bid late and the', 'clock adds 30 s.'],
-  ],
-  [
-    ['The window lent', 'me 200 bucks.'],
-    ['Wants 220 back', 'in one minute.'],
-  ],
-  [
-    ['That pawnshop is', 'boarded for good?'],
-    ['Move a million', 'and buy the keys.'],
-  ],
-];
 // One exchange: dots, line A, dots, line B, then a pause so the facade shows again.
 const TALK = { lead: 0.3, say: 3.0, gap: 0.3, cycle: 10 };
 function talkPhase(since: number): { side: number; dots?: boolean; show?: boolean } {
@@ -355,6 +498,8 @@ function talkPhase(since: number): { side: number; dots?: boolean; show?: boolea
   if (since < second + say) return { side: 1, show: true };
   return { side: -1 };
 }
+const PIGEON_FLIGHT = 1.6,
+  PIGEON_AWAY = 4.5;
 const HUD_COUNT_MS = 900;
 const LEVEL_UP_FILL_MS = 420;
 const GOLD_MS = 1600;
@@ -420,6 +565,22 @@ class Scene {
   puffs!: Puff[];
   puffClock!: number;
   pigeons!: Pigeon[];
+  tint: Tint = { r: 0, g: 0, b: 0, sky: 0, street: 0, night: 0 };
+  tintCss = '';
+  tintKey = -1;
+  board?: ReturnType<typeof boardRect>;
+  sky: SkyAct | null = null;
+  skyAt = 0;
+  sit: Situation = {
+    reduced: false,
+    talkers: false,
+    prop: undefined,
+    shop: null,
+    partner: false,
+    taxi: false,
+    pigeons: false,
+    hydrant: false,
+  };
   vw!: number;
   vh!: number;
   vx!: number;
@@ -439,6 +600,8 @@ class Scene {
   private readonly abort = new AbortController();
   private destroyed = false;
   private frame = 0;
+  private under = 0;
+  private sub: Subway | null = null;
 
   constructor(canvas: HTMLCanvasElement, opts: SceneOptions = {}) {
     this.cv = canvas;
@@ -491,12 +654,13 @@ class Scene {
     const walkers: Omit<Walker, 'dist'>[] = demo
       ? [{ k: 'hoodie', x: CORE_X + 180, y: G + 12, v: 12, d: 1 }]
       : [
-          { k: 'picker', x: 120, y: G + 10, v: 7, d: 1, cart: true },
+          { k: 'picker', x: 120, y: G + 10, v: 7, d: 1, prop: 'cart' },
           { k: 'boombox', x: 420, y: G + 13, v: 14, d: -1 },
           { k: 'suit', x: 300, y: G + 10, v: 16, d: 1 },
           { k: 'hoodie', x: 560, y: G + 13, v: 12, d: -1 },
         ];
     this.walkers = walkers.map((w) => ({ ...w, dist: 0 }));
+    if (!demo) for (const w of this.walkers) this.relook(w);
     const cars: Omit<Vehicle, 'dist' | 'wait'>[] = demo
       ? [{ k: 'taxi', x: CORE_X + 120, lane: 1, v: 18, d: 1 }]
       : [
@@ -506,7 +670,9 @@ class Scene {
           { k: 'sedan', x: 160, lane: 0, v: 30, d: -1 },
         ];
     this.cars = cars.map((c) => ({ ...c, dist: 0, wait: 0 }));
+    if (!demo) for (const c of this.cars) c.k = this.carFor(c);
     this.talk = { i: 0, since: 0 };
+    this.skyAt = nextSky(0, Math.random());
     this.puffs = [];
     this.puffClock = 0;
     this.pigeons = demo
@@ -689,16 +855,29 @@ class Scene {
   setCrowd(stop: number) {
     if (this.opts.demo) return;
     const G = this.city.GROUND;
-    this.syncExtras(this.walkers, EXTRA_WALKERS, CROWD.walkers[stop], (spec) => ({
-      ...spec,
-      y: G + spec.y,
-      dist: 0,
-    }));
+    this.syncExtras(this.walkers, EXTRA_WALKERS, CROWD.walkers[stop], (spec) => {
+      const k = this.lookFor();
+      return { ...spec, k, prop: propOf(k), y: G + spec.y, dist: 0 };
+    });
     this.syncExtras(this.cars, EXTRA_CARS, CROWD.cars[stop], (spec) => ({
       ...spec,
+      k: this.carFor(),
       dist: 0,
       wait: 0,
     }));
+  }
+  lookFor(skip?: Walker) {
+    const inUse = this.walkers.filter((w) => w !== skip).map((w) => w.k);
+    return pickLook(WALKER_POOL, inUse, Math.random());
+  }
+  relook(w: Walker) {
+    if (w.prop === 'cart') return;
+    w.k = this.lookFor(w);
+    w.prop = propOf(w.k);
+  }
+  carFor(skip?: Vehicle) {
+    const inUse = this.cars.filter((c) => c !== skip).map((c) => c.k);
+    return pickLook(CAR_POOL, inUse, Math.random());
   }
   syncExtras<S extends { d: number }, T extends Actor>(
     list: T[],
@@ -724,6 +903,292 @@ class Scene {
   }
   offView(a: Actor) {
     return a.x < this.vx - 40 || a.x > this.vx + this.vw + 40;
+  }
+
+  // ----- sky events and the day cycle -----
+  stepSky() {
+    if (this.sky) {
+      if (this.t - this.sky.t0 < this.sky.dur) return;
+      this.sky = null;
+      this.skyAt = nextSky(this.t, Math.random());
+      return;
+    }
+    if (skyDue(false, this.t, this.skyAt)) this.startSky();
+  }
+  startSky() {
+    const kind = pickSky(tintAt(this.t, this.tint).night, Math.random()),
+      dir = Math.random() < 0.5 ? 1 : -1,
+      banner =
+        kind === 'plane'
+          ? cv(K.banner(BANNERS[Math.floor(Math.random() * BANNERS.length)], dir < 0))
+          : undefined,
+      act: SkyAct = {
+        kind,
+        t0: this.t,
+        dir,
+        banner,
+        dur: skyDuration(kind, this.vw, banner?.width ?? 0),
+        y: this.vy + SKY_RUN[kind].y + (kind === 'star' ? Math.random() * 14 : 0),
+        x: this.vx + 30 + Math.random() * Math.max(0, this.vw - 120),
+      };
+    this.sky = act;
+  }
+  tintColor() {
+    const { r, g, b } = this.tint,
+      key = (r << 16) | (g << 8) | b;
+    if (key !== this.tintKey) {
+      this.tintKey = key;
+      this.tintCss = `rgb(${r},${g},${b})`;
+    }
+    return this.tintCss;
+  }
+  wash(alpha: number, x: number, y: number, w: number, h: number) {
+    if (alpha < 0.004 || w <= 0 || h <= 0) return;
+    const c = this.target();
+    c.globalAlpha = alpha;
+    this.px(x, y, w, h, this.tintColor());
+    c.globalAlpha = 1;
+  }
+  washStreet(alpha: number) {
+    const r = (this.board ??= boardRect(this.city.billboard)),
+      { vx, vy, vw, vh } = this,
+      top = Math.max(0, r.y - vy),
+      bottom = Math.min(vh, r.y + r.h - vy),
+      left = Math.max(0, r.x - vx),
+      right = Math.min(vw, r.x + r.w - vx);
+    this.wash(alpha, vx, vy, vw, top);
+    this.wash(alpha, vx, vy + bottom, vw, vh - bottom);
+    this.wash(alpha, vx, vy + top, left, bottom - top);
+    this.wash(alpha, vx + right, vy + top, vw - right, bottom - top);
+  }
+  drawLights(list: { x: number; y: number; w: number; h: number }[], night: number) {
+    const n = litCount(list.length, night),
+      x0 = this.vx,
+      x1 = this.vx + this.vw,
+      y0 = this.vy,
+      y1 = this.vy + this.vh;
+    for (let i = 0; i < n; i++) {
+      const l = list[i];
+      if (l.x + l.w < x0 || l.x > x1 || l.y + l.h < y0 || l.y > y1) continue;
+      this.px(l.x, l.y, l.w, l.h, l.w > 1 ? R.lit[2] : '#ffcf7a');
+      if (l.w > 1) this.px(l.x, l.y, l.w, 1, R.lit[1]);
+    }
+  }
+  drawStars(night: number) {
+    const c = this.target();
+    for (const [x, y, phase] of this.w.stars) {
+      c.globalAlpha = night * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.t * 1.7 + phase)));
+      this.px(x, y, 1, 1, '#f2eeff');
+    }
+    c.globalAlpha = 1;
+  }
+  drawSkyAct(act: SkyAct) {
+    const w = this.w,
+      run = SKY_RUN[act.kind],
+      e = this.t - act.t0,
+      side = act.dir > 0 ? 'r' : 'l',
+      from = act.dir > 0 ? this.vx - run.length - 10 : this.vx + this.vw + 10,
+      x = from + act.dir * run.speed * e,
+      flap = Math.floor(e * 6) % 2;
+    switch (act.kind) {
+      case 'plane': {
+        const img = w.air.plane[side][flap],
+          bob = Math.round(Math.sin(e * 1.3) * 1.5);
+        this.blit(img, x, act.y + bob);
+        if (act.banner)
+          this.blit(
+            act.banner,
+            act.dir > 0 ? x - act.banner.width + 2 : x + img.width - 2,
+            act.y + bob + 1,
+          );
+        return;
+      }
+      case 'heli':
+        this.blit(w.air.heli[side][flap], x, act.y + Math.round(Math.sin(e * 2) * 2));
+        return;
+      case 'blimp':
+        this.blit(w.air.blimp[side][0], x, act.y + Math.round(Math.sin(e * 0.7) * 2));
+        return;
+      case 'birds':
+        for (let k = 0; k < 5; k++)
+          this.blit(
+            w.air.bird[side][(flap + k) % 2],
+            x - act.dir * (Math.abs(k - 2) * 6),
+            act.y + Math.abs(k - 2) * 4 + Math.round(Math.sin(e * 2 + k) * 2),
+          );
+        return;
+      case 'star': {
+        const c = this.target(),
+          fade = Math.max(0, 1 - e / act.dur),
+          sx = act.x + act.dir * run.speed * e,
+          sy = act.y + e * run.speed * 0.25;
+        for (let k = 0; k < 9; k++) {
+          c.globalAlpha = Math.max(0, 0.95 - k * 0.1) * fade;
+          this.px(sx - act.dir * k * 1.6, sy - k * 0.7, 2, 1, '#fff4d0');
+        }
+        c.globalAlpha = 1;
+      }
+    }
+  }
+  drawBackLayer() {
+    const w = this.w,
+      t = tintAt(this.t, this.tint),
+      c = this.city;
+    this.layer(w.back);
+    if (t.night > 0.01) this.blit(w.sunCover, SUN_AT.x - 22, SUN_AT.y - 22, 0.95 * t.night);
+    this.wash(t.sky, this.vx, this.vy, this.vw, c.GROUND - this.vy);
+    this.drawLights(c.lights.behind, t.night);
+    if (t.night > 0.02) this.drawStars(t.night);
+    if (t.night > 0.5)
+      this.blit(w.moon, MOON_AT.x, MOON_AT.y - (1 - t.night) * 10, moonAlpha(t.night));
+    if (this.sky) this.drawSkyAct(this.sky);
+  }
+  drawNight() {
+    const t = this.tint,
+      c = this.city,
+      w = this.w;
+    this.washStreet(t.street);
+    if (t.night < 0.02) return;
+    for (const lamp of c.lamps)
+      for (const pool of w.pool) this.blit(pool, lamp.x - POOL_HALF, c.GROUND - 10, 0.1 * t.night);
+  }
+  layer(img: HTMLCanvasElement) {
+    if (this.mode === 'snap')
+      this.bctx.drawImage(img, this.vx, this.vy, this.vw, this.vh, 0, 0, this.vw, this.vh);
+    else
+      this.ctx.drawImage(
+        img,
+        this.vx,
+        this.vy,
+        this.vw,
+        this.vh,
+        0,
+        0,
+        this.vw * this.ds,
+        this.vh * this.ds,
+      );
+  }
+
+  // ----- walker behaviours: one at a time per walker, only where they fit -----
+  stepAct(w: Walker) {
+    w.nextAt ??= nextStart(this.t, Math.random());
+    if (w.act) {
+      if (!this.actAlive(w, w.act)) this.endAct(w);
+      return;
+    }
+    if (!w.leaving) this.tryAct(w);
+  }
+  tryAct(w: Walker) {
+    if (!due(false, this.t, w.nextAt!)) return;
+    const inView = w.x > this.vx + 8 && w.x < this.vx + this.vw - 8;
+    const kind = inView ? pickBehaviour(this.situationOf(w), Math.random()) : null;
+    if (kind) this.startAct(w, kind);
+    else w.nextAt = this.t + RETRY_GAP;
+  }
+  situationOf(w: Walker): Situation {
+    const s = this.sit;
+    s.reduced = this.reduced;
+    s.talkers = this.nearTalkers(w);
+    s.prop = w.prop;
+    s.shop = this.shopAt(w.x);
+    s.partner = this.partnerOf(w) !== null;
+    s.taxi = this.taxiFor(w) !== null;
+    s.pigeons = this.pigeonsAhead(w);
+    s.hydrant = Math.abs(w.x - this.hydrantStop(w)) <= 6;
+    return s;
+  }
+  nearTalkers(w: Walker) {
+    return w.x > CORE_X - 20 && w.x < CORE_X + 85;
+  }
+  shopAt(x: number) {
+    const b = this.city.buildings.find(
+      (o) => o.id in WINDOW_TEXT && x > o.x + 10 && x < o.x + o.w - 10,
+    );
+    return b ? b.id : null;
+  }
+  partnerOf(w: Walker) {
+    const o = this.walkers.find(
+      (p) =>
+        p !== w &&
+        !p.act &&
+        !p.leaving &&
+        !p.prop &&
+        !this.nearTalkers(p) &&
+        Math.abs(p.x - w.x) >= 18 &&
+        Math.abs(p.x - w.x) <= 70 &&
+        p.x > this.vx + 8 &&
+        p.x < this.vx + this.vw - 8,
+    );
+    return o ?? null;
+  }
+  taxiFor(w: Walker) {
+    const half = this.w.cars['taxi'].r[0].width / 2;
+    const c = this.cars.find((car) => {
+      if (car.k !== 'taxi' || car.lane !== 0 || car.wait > 0 || car.hail || car.leaving)
+        return false;
+      const gap = (w.x - (car.x + half)) * car.d;
+      return (
+        gap >= 40 &&
+        gap <= 150 &&
+        hailTime(gap, car.v) <= LENGTH.hail - 1 &&
+        car.x > this.vx &&
+        car.x < this.vx + this.vw - 40
+      );
+    });
+    return c ?? null;
+  }
+  pigeonsAhead(w: Walker) {
+    if (this.pigeons.length < 2 || this.pigeons[0].fly) return false;
+    const gap = (this.pigeons[1].x - w.x) * w.d;
+    return gap >= 16 && gap <= 55;
+  }
+  hydrantStop(w: Walker) {
+    const hx = this.city.hydrant.x;
+    return w.d > 0 ? hx - 20 : hx + 21;
+  }
+  startAct(w: Walker, kind: BehaviourKind) {
+    const act: Act = { kind, t0: this.t, face: w.d };
+    w.act = act;
+    if (kind === 'window') act.text = WINDOW_TEXT[this.shopAt(w.x)!];
+    if (kind === 'wave') {
+      const o = this.partnerOf(w)!;
+      act.partner = o;
+      act.face = Math.sign(o.x - w.x) || w.d;
+      o.act = { kind, t0: this.t, face: -act.face, partner: w };
+    }
+    if (kind === 'hail') {
+      const c = this.taxiFor(w)!;
+      act.taxi = c;
+      act.face = -c.d;
+      c.hail = { stopX: w.x - this.w.cars['taxi'].r[0].width / 2, stoppedAt: -1 };
+    }
+  }
+  actAlive(w: Walker, act: Act) {
+    const elapsed = this.t - act.t0;
+    if (w.leaving || elapsed >= LENGTH[act.kind]) return false;
+    if (act.kind === 'wave') return act.partner?.act?.partner === w;
+    if (act.kind === 'hail') return !!act.taxi?.hail && act.taxi.k === 'taxi';
+    if (act.kind === 'shoo' && !act.shot && elapsed > 1) {
+      act.shot = true;
+      for (const p of this.pigeons) p.fly = { t0: this.t, dx: Math.sign(p.x - w.x) || 1 };
+    }
+    return true;
+  }
+  endAct(w: Walker) {
+    if (w.act?.taxi) w.act.taxi.hail = undefined;
+    w.act = undefined;
+    w.nextAt = nextStart(this.t, Math.random());
+  }
+  hailFactor(c: Vehicle) {
+    const h = c.hail;
+    if (!h) return 1;
+    const remaining = (h.stopX - c.x) * c.d;
+    if (h.stoppedAt < 0 && remaining <= 0.6) h.stoppedAt = this.t;
+    if (taxiReleased(h.stoppedAt, this.t)) {
+      c.hail = undefined;
+      return 1;
+    }
+    return taxiFactor(remaining, h.stoppedAt, this.t);
   }
 
   // ----- effects for the meter -----
@@ -915,12 +1380,21 @@ class Scene {
       Math.max(0, Math.min(this.city.W - this.vw, Math.round(CORE_X + CORE / 2 - this.vw / 2)));
     this.s = s;
     this.ds = ds;
+    this.under = underRows(
+      !!o.underground,
+      o.heightBudget ? o.heightBudget() - (this.vh * ds) / dpr : 0,
+      ds / dpr,
+    );
+    if (this.under > 0)
+      this.sub ??= new Subway(this.city.W, this.w.frames, this.w.poses, STATION_POOL, this.reduced);
+    this.sub?.setRows(this.under);
+    const rows = this.vh + this.under;
     this.cv.width = this.vw * this.ds;
-    this.cv.height = this.vh * this.ds;
+    this.cv.height = rows * this.ds;
     this.cv.style.width = (this.vw * this.ds) / dpr + 'px';
-    this.cv.style.height = (this.vh * this.ds) / dpr + 'px';
+    this.cv.style.height = (rows * this.ds) / dpr + 'px';
     this.buf.width = this.vw;
-    this.buf.height = this.vh;
+    this.buf.height = rows;
     this.dark.width = this.vw;
     this.dark.height = this.vh;
     this.draw();
@@ -931,7 +1405,7 @@ class Scene {
       const r = this.cv.getBoundingClientRect();
       return [
         this.vx + ((e.clientX - r.left) * this.vw) / r.width,
-        this.vy + ((e.clientY - r.top) * this.vh) / r.height,
+        this.vy + ((e.clientY - r.top) * (this.vh + this.under)) / r.height,
       ];
     };
     const pick = (ax: number, ay: number) =>
@@ -1044,13 +1518,18 @@ class Scene {
   }
   update(dt: number, rawDt: number) {
     this.t += rawDt;
+    this.sub?.step(this.t, rawDt);
     const W = this.city.W;
     for (const w of this.walkers) {
+      if (!this.opts.demo) this.stepAct(w);
+      if (w.act) continue;
       w.x += w.v * w.d * dt;
       w.dist += w.v * dt;
       if (w.leaving) continue;
-      if (w.x > W + 30) w.x = -30;
-      if (w.x < -30) w.x = W + 30;
+      if (w.x > W + 30 || w.x < -30) {
+        w.x = w.x > 0 ? -30 : W + 30;
+        if (!this.opts.demo) this.relook(w);
+      }
       if (this.opts.demo && w.x > this.vx + this.vw + 20) w.x = this.vx - 20;
     }
     this.walkers = this.walkers.filter((w) => !(w.leaving && this.offView(w)));
@@ -1059,10 +1538,13 @@ class Scene {
         c.wait -= dt;
         continue;
       }
-      c.x += c.v * c.d * dt;
-      c.dist += c.v * dt;
+      const k = this.hailFactor(c);
+      c.x += c.v * k * c.d * dt;
+      c.dist += c.v * k * dt;
       if (this.pastExit(c, W) && !c.leaving) {
+        c.hail = undefined;
         c.x = this.reentryX(c, W);
+        if (!this.opts.demo) c.k = this.carFor(c);
         c.wait = this.opts.demo ? 0.4 : 1 + Math.random() * 3;
       }
     }
@@ -1084,16 +1566,18 @@ class Scene {
     }
     this.puffs = this.puffs.filter((p) => p.age < p.life);
     for (const p of this.pigeons) {
+      if (p.fly && this.t - p.fly.t0 > PIGEON_AWAY) p.fly = undefined;
       p.next -= rawDt;
       if (p.next < 0) {
         p.f = 1 - p.f;
         p.next = 0.2 + Math.random() * 1.2;
       }
     }
+    if (!this.opts.demo) this.stepSky();
     this.talk.since += rawDt;
     if (this.talk.since > TALK.cycle) {
       this.talk.since = 0;
-      this.talk.i = (this.talk.i + 1) % CHAT.length;
+      this.talk.i = nextExchange(this.talk.i, CHAT.length, Math.random());
     }
     for (const [k, [p, lo, hi]] of Object.entries(FLICKER)) {
       const f = this.flick[k] || (this.flick[k] = { off: 0 });
@@ -1129,6 +1613,99 @@ class Scene {
   // drawing helpers: X and Y are world art coordinates, possibly fractional
   target() {
     return this.mode === 'snap' ? this.bctx : this.ctx;
+  }
+  drawWalker(wk: Walker) {
+    const w = this.w,
+      fr = Math.floor(wk.dist / 2.6) % 4,
+      face = wk.act ? wk.act.face : wk.d,
+      side = face > 0 ? 'r' : 'l';
+    if (wk.act) this.drawAct(wk, wk.act, side);
+    else this.blit(w.frames[wk.k][side][fr], wk.x - 10, wk.y - A.PERSON_LIFT);
+    if (!wk.prop) return;
+    const prop = w.props[wk.prop][wk.d > 0 ? 'r' : 'l'][fr],
+      bob = wk.act?.kind === 'sniff' ? Math.floor(this.t * 4) % 2 : 0;
+    this.blit(
+      prop,
+      wk.d > 0 ? wk.x + 5 : wk.x - 5 - prop.width,
+      wk.y - prop.height + 1 + (wk.prop === 'dog' ? bob : 0),
+    );
+  }
+  drawAct(wk: Walker, act: Act, side: 'r' | 'l') {
+    const w = this.w,
+      elapsed = this.t - act.t0,
+      pose = poseOf(act.kind),
+      set = w.poses[wk.k],
+      x = wk.x - 10,
+      y = wk.y - A.PERSON_LIFT;
+    let img: HTMLCanvasElement;
+    if (pose === 'walk') img = w.frames[wk.k][side][1];
+    else if (pose === 'idle') img = set.idle[side][0];
+    else if (pose === 'watch') img = set.gest[side][1];
+    else img = set.gest[side][Math.floor(elapsed * 4) % 2];
+    if (crouching(act.kind, elapsed)) {
+      this.blitRows(img, x, y, 20, 11, 20);
+      this.blitRows(img, x, y, 0, 20, 5);
+    } else this.blit(img, x, y);
+    this.drawActFx(wk, act, elapsed, wk.y - 26);
+  }
+  drawActBubbles() {
+    for (const wk of this.walkers) {
+      const act = wk.act;
+      if (act?.kind !== 'window' || !act.text) continue;
+      const elapsed = this.t - act.t0;
+      if (elapsed <= 0.5 || elapsed >= LENGTH.window - 0.4) continue;
+      const img = this.bubble(act.text, 12);
+      this.blit(img, wk.x - 13, wk.y - 26 - img.height + 1);
+    }
+  }
+  drawActFx(wk: Walker, act: Act, elapsed: number, y: number) {
+    if (act.kind === 'watch' && Math.floor(elapsed * 3) % 2 === 0)
+      this.px(wk.x + (act.face > 0 ? 3 : -4), wk.y - 17, 1, 1, '#fff4c8');
+    if (act.kind === 'coin' && elapsed > 0.1 && elapsed < 2.4) {
+      const fall = Math.min(1, elapsed / 0.7),
+        cx = wk.x + act.face * 6,
+        cy = wk.y - 14 + 13 * fall * fall;
+      this.px(cx, cy, 2, 2, GOLD);
+      this.px(cx, cy, 1, 1, '#fff4c8');
+    }
+  }
+  drawPigeon(p: Pigeon) {
+    if (!p.fly) {
+      this.blit(this.w.pigeon[p.f], p.x, p.y - 9);
+      return;
+    }
+    const e = this.t - p.fly.t0;
+    if (e >= PIGEON_FLIGHT) return;
+    this.blit(this.w.pigeon[Math.floor(e * 9) % 2], p.x + p.fly.dx * e * 34, p.y - 9 - e * 26);
+  }
+  blitRows(img: HTMLCanvasElement, x: number, y: number, sy: number, sh: number, dy: number) {
+    const c = this.target();
+    if (this.mode === 'snap')
+      c.drawImage(
+        img,
+        0,
+        sy,
+        img.width,
+        sh,
+        Math.round(x - this.vx),
+        Math.round(y + dy - this.vy),
+        img.width,
+        sh,
+      );
+    else {
+      const ds = this.ds;
+      c.drawImage(
+        img,
+        0,
+        sy,
+        img.width,
+        sh,
+        Math.round((x - this.vx) * ds),
+        Math.round((y + dy - this.vy) * ds),
+        img.width * ds,
+        sh * ds,
+      );
+    }
   }
   blit(img: HTMLCanvasElement, x: number, y: number, alpha?: number) {
     const c = this.target();
@@ -1291,19 +1868,17 @@ class Scene {
       snap = this.mode === 'snap';
     ctx.imageSmoothingEnabled = false;
     b.imageSmoothingEnabled = false;
-    if (snap) b.drawImage(w.bg, this.vx, this.vy, this.vw, this.vh, 0, 0, this.vw, this.vh);
-    else
-      ctx.drawImage(
-        w.bg,
-        this.vx,
-        this.vy,
-        this.vw,
-        this.vh,
-        0,
-        0,
-        this.vw * this.ds,
-        this.vh * this.ds,
-      );
+    const k = snap ? 1 : this.ds,
+      target = this.target();
+    if (this.under > 0) {
+      target.save();
+      target.beginPath();
+      target.rect(0, 0, this.vw * k, this.vh * k);
+      target.clip();
+    }
+    this.drawBackLayer();
+    this.layer(w.bg);
+    this.drawLights(c.lights.front, this.tint.night);
     const t = this.t,
       B = Object.fromEntries(c.buildings.map((x) => [x.id, x])) as Record<BuildingId, Building>;
     const ov = (id: BuildingId, k: string) => w.overlays[id] && w.overlays[id][k];
@@ -1354,34 +1929,27 @@ class Scene {
       const neonOk = since > 1.3 || [0, 1, 0, 1, 1][Math.floor((since - 0.9) * 12) % 5] === 1;
       if (since > 0.9 && neonOk) at('pawn', w.pawn.neon);
     } else at('pawn', w.pawn.boarded);
-    for (const p of this.pigeons) this.blit(w.pigeon[p.f], p.x, p.y - 9);
+    for (const p of this.pigeons) this.drawPigeon(p);
     const chat = CHAT[this.talk.i],
       tx = CORE_X + 4,
       ty = c.GROUND + 9,
       talk = talkPhase(this.talk.since);
     if (!this.opts.demo) {
       const flap = Math.floor(t * 3) % 2;
-      this.blit(w.frames['oldman'].r[talk.side === 0 && talk.show ? flap : 0], tx, ty - 26);
-      this.blit(w.frames['lady'].l[talk.side === 1 && talk.show ? flap : 0], tx + 15, ty - 26);
+      this.blit(
+        w.frames['oldman'].r[talk.side === 0 && talk.show ? flap : 0],
+        tx,
+        ty - A.PERSON_LIFT,
+      );
+      this.blit(
+        w.frames['lady'].l[talk.side === 1 && talk.show ? flap : 0],
+        tx + 15,
+        ty - A.PERSON_LIFT,
+      );
     }
     const walkers = this.walkers.slice().sort((a, b2) => a.y - b2.y);
-    for (const wk of walkers) {
-      const f = w.frames[wk.k],
-        fr = Math.floor(wk.dist / 2.6) % 4,
-        set = wk.d > 0 ? f.r : f.l;
-      this.blit(set[fr], wk.x - 10, wk.y - 26);
-      if (wk.cart)
-        this.blit(wk.d > 0 ? w.cart.r : w.cart.l, wk.d > 0 ? wk.x + 5 : wk.x - 24, wk.y - 15);
-    }
+    for (const wk of walkers) this.drawWalker(wk);
     this.blit(w.fg, 0, 0);
-    if (!this.opts.demo && talk.side >= 0) {
-      const head = tx + 10 + talk.side * 15;
-      if (talk.show) {
-        const bx = CORE_X + 1,
-          img = this.bubble(chat[talk.side], head - bx - 1);
-        this.blit(img, bx, ty - 26 - img.height + 1);
-      } else this.px(head - 1, ty - 30, 2, 2, R.white[3]);
-    }
     const laneY = [c.GROUND + 29, c.GROUND + 41];
     for (const lane of [0, 1]) {
       if (lane === 1)
@@ -1396,9 +1964,24 @@ class Scene {
           img = set[fr];
         const y = laneY[lane] - img.height + 1;
         const beam = car.d > 0 ? w.beam.r : w.beam.l;
-        this.blit(beam, car.d > 0 ? car.x + img.width - 2 : car.x - beam.width + 2, y + 6, 0.2);
+        this.blit(
+          beam,
+          car.d > 0 ? car.x + img.width - 2 : car.x - beam.width + 2,
+          y + 6,
+          0.2 + 0.3 * this.tint.night,
+        );
         this.blit(img, car.x, y);
       }
+    }
+    this.drawNight();
+    this.drawActBubbles();
+    if (!this.opts.demo && talk.side >= 0) {
+      const head = tx + 10 + talk.side * 15;
+      if (talk.show) {
+        const bx = CORE_X + 1,
+          img = this.bubble(chat[talk.side], head - bx - 1);
+        this.blit(img, bx, ty - 26 - img.height + 1);
+      } else this.px(head - 1, ty - 30, 2, 2, R.white[3]);
     }
     if (this.hover) this.blit(w.outline[this.hover.id], this.hover.x - 2, this.hover.y - 2);
     if (this.boardHover) {
@@ -1412,7 +1995,11 @@ class Scene {
     this.drawSpot();
     this.drawParts();
     this.drawPopups();
-    if (snap) ctx.drawImage(this.buf, 0, 0, this.vw * this.ds, this.vh * this.ds);
+    if (this.under > 0) {
+      target.restore();
+      this.sub?.draw(target, k, this.vx, this.vh, this.vw, this.t);
+    }
+    if (snap) ctx.drawImage(this.buf, 0, 0, this.vw * this.ds, (this.vh + this.under) * this.ds);
   }
 }
 

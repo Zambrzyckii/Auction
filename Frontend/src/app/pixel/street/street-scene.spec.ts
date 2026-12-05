@@ -55,6 +55,15 @@ describe('StreetScene', () => {
     expect(fixture.componentInstance.boardTip()).toBeNull();
   });
 
+  it('keeps the band under the street off unless the underground input is set', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.underground()).toBe(false);
+
+    fixture.componentRef.setInput('underground', '');
+    expect(fixture.componentInstance.underground()).toBe(true);
+  });
+
   it('accepts a reserve before the scene boots', async () => {
     vi.stubGlobal('matchMedia', vi.fn());
     vi.stubGlobal('IntersectionObserver', vi.fn());

@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   Component,
   DestroyRef,
   effect,
@@ -35,6 +36,7 @@ export class StreetScene {
   readonly hud = input<HudState | null>(null);
   readonly fx = input<StreetFx | null>(null);
   readonly label = input(STREET_LABEL);
+  readonly underground = input(false, { transform: booleanAttribute });
 
   private readonly wrap = viewChild.required<ElementRef<HTMLElement>>('wrap');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -79,6 +81,7 @@ export class StreetScene {
       interactive: true,
       cssWidth: () => (this.measuredWidth = wrap.clientWidth),
       scaleWidth: () => window.innerWidth,
+      underground: untracked(this.underground),
       heightBudget: () =>
         window.innerHeight - this.reserve() - (wrap.getBoundingClientRect().top + window.scrollY),
       onHover: (building, event) => this.showTip(building, event),

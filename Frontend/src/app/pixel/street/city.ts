@@ -21,6 +21,8 @@ import {
   ri,
   rampOf,
 } from './pix';
+import { SUN_AT } from './daycycle';
+import { BANK_PLATE, BANK_SCREEN, BLADE, LEASE_PLATE, MARQUEE, PAWN_SIGN } from './signs';
 const GROUND = 138,
   H = 180,
   WORLD = 640,
@@ -122,6 +124,16 @@ function reflect(s: Sprite, x: number, y: number, w: number, h: number, ramp: Ra
     if (i + 1 < x + w && i + 1 >= x) s.set(i + 1, y + k, ramp[3]);
   }
 }
+interface Light {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const WIN_LOG = new WeakMap<Sprite, Light[]>();
+const SKY_DIM = ['#352c4e', '#43355a'];
+let skyDots: [number, number][] = [];
+
 function win(s: Sprite, x: number, y: number, w: number, h: number, o: WinOpts = {}) {
   const fr = o.frame || R.paper;
   s.hline(x - 1, y - 2, w + 2, R.concrete[3]);
@@ -143,12 +155,19 @@ function win(s: Sprite, x: number, y: number, w: number, h: number, o: WinOpts =
       s.rect(gx + Math.floor(gw / 2), gy + gh - 5, 3, 5, R.lit[0]);
       s.rect(gx + Math.floor(gw / 2), gy + gh - 7, 3, 2, R.lit[0]);
     }
-  } else if (o.blinds) {
-    for (let j = 0; j < gh; j++) s.hline(gx, gy + j, gw, j % 2 ? R.paper[1] : R.paper[2]);
   } else {
-    s.rect(gx, gy, gw, gh, R.glass[1]);
-    s.hline(gx, gy, gw, R.glass[0]);
-    reflect(s, gx, gy + 1, gw, gh - 1, R.glass);
+    if (!o.tv) {
+      const log = WIN_LOG.get(s) ?? [];
+      log.push({ x: gx, y: gy, w: gw, h: o.ac ? gh - 5 : gh });
+      WIN_LOG.set(s, log);
+    }
+    if (o.blinds) {
+      for (let j = 0; j < gh; j++) s.hline(gx, gy + j, gw, j % 2 ? R.paper[1] : R.paper[2]);
+    } else {
+      s.rect(gx, gy, gw, gh, R.glass[1]);
+      s.hline(gx, gy, gw, R.glass[0]);
+      reflect(s, gx, gy + 1, gw, gh - 1, R.glass);
+    }
   }
   if (o.split !== false) s.hline(x, y + Math.floor(h / 2), w, fr[2]);
   s.hline(x - 1, y + h, w + 2, R.concrete[3]);
@@ -359,18 +378,26 @@ function auctionHall(): Building {
     for (let k = 0; k < 3; k++) s.rect(x + 2 + k * 3, y + h - 3, 2, 3, R.lit[0]);
   };
   for (const ax of [X + 10, X + 32, X + 54]) arch(ax, Y + 17, 12, 36);
-  const mq = { x: X + 3, y: Y + 68, w: 82, h: 18 };
+  const mq = { x: X + 3, y: Y + 66, w: MARQUEE.w, h: MARQUEE.h };
   box(s, mq.x, mq.y, mq.w, mq.h, R.red);
   s.rect(mq.x + 3, mq.y + 3, mq.w - 6, mq.h - 6, R.paper[3]);
   s.hline(mq.x + 3, mq.y + mq.h - 4, mq.w - 6, R.paper[2]);
   const l1 = 'AUCTION TONITE',
     l2 = 'LOTS FROM $10';
-  text(s, l1, mq.x + Math.floor((mq.w - measure(l1)) / 2), mq.y + 4, INK, 'tiny', {
+  text(s, l1, mq.x + Math.floor((mq.w - measure(l1)) / 2), mq.y + MARQUEE.lineY[0], INK, 'tiny', {
     alignTop: true,
   });
-  text(s, l2, mq.x + Math.floor((mq.w - measure(l2)) / 2), mq.y + 10, R.red[1], 'tiny', {
-    alignTop: true,
-  });
+  text(
+    s,
+    l2,
+    mq.x + Math.floor((mq.w - measure(l2)) / 2),
+    mq.y + MARQUEE.lineY[1],
+    R.red[1],
+    'tiny',
+    {
+      alignTop: true,
+    },
+  );
   for (let i = mq.x + 1; i < mq.x + mq.w - 1; i += 3) {
     fx.bulbs.push([i, mq.y + 1]);
     fx.bulbs.push([i, mq.y + mq.h - 2]);
@@ -378,16 +405,16 @@ function auctionHall(): Building {
   for (const b of fx.bulbs) s.set(b[0], b[1], R.gold[1]);
   s.hline(mq.x, mq.y + mq.h, mq.w, R.black[1]);
   s.hline(mq.x + 1, mq.y + mq.h + 1, mq.w - 2, R.brick[0]);
-  const bl = { x: X + 72, y: Y + 9, w: 11, h: 56 };
+  const bl = { x: X + 72, y: Y + 9, w: BLADE.w, h: BLADE.h };
   box(s, bl.x, bl.y, bl.w, bl.h, R.red);
   s.rect(bl.x + 2, bl.y + 2, bl.w - 4, bl.h - 4, R.red[0]);
   const letters: [number, number][] = [];
-  'AUCTION'.split('').forEach((ch, k) => {
+  BLADE.word.split('').forEach((ch, k) => {
     const m = neonText(
       s,
       ch,
-      bl.x + Math.floor((bl.w - measure(ch)) / 2),
-      bl.y + 8 + k * 6,
+      bl.x + Math.floor((bl.w - (measure(ch) - 1)) / 2),
+      bl.y + BLADE.firstY + k * BLADE.pitch,
       NEON.gold,
     );
     letters.push(...m.pts);
@@ -430,20 +457,33 @@ function pawnshop(open: boolean): Building {
     fx: any = {};
   brickWall(s, X, Y, W, HH, R.tan, { grime: 10 });
   cornice(s, X, Y, W);
-  const ghost = 'PAWN & LOAN';
+  const ghost = PAWN_SIGN.text;
   const gm = glyphMask(ghost, 'tiny'),
     gx = X + Math.floor((W - gm.w) / 2);
-  const glyph = gm.pts.map(([px, py]) => [gx + px, Y + 7 + py - gm.top]),
+  const glyph = gm.pts.map(([px, py]) => [gx + px, Y + PAWN_SIGN.textY + py - gm.top]),
     onGlyph = new Set(glyph.map(([x, y]) => x + ',' + y));
   if (open) {
-    box(s, gx - 3, Y + 4, gm.w + 6, 10, R.red);
+    box(
+      s,
+      gx - PAWN_SIGN.open.padX,
+      Y + PAWN_SIGN.open.y,
+      gm.w + 2 * PAWN_SIGN.open.padX,
+      PAWN_SIGN.open.h,
+      R.red,
+    );
     for (const [x, y] of glyph) s.set(x, y, R.gold[3]);
   } else {
-    s.rect(gx - 2, Y + 5, gm.w + 4, 8, mix(R.tan[2], R.paper[3], 0.26));
+    s.rect(
+      gx - PAWN_SIGN.closed.padX,
+      Y + PAWN_SIGN.closed.y,
+      gm.w + 2 * PAWN_SIGN.closed.padX,
+      PAWN_SIGN.closed.h,
+      mix(R.tan[2], R.paper[3], 0.26),
+    );
     for (const [x, y] of glyph) s.set(x, y, mix(R.tan[2], R.paper[3], 0.66));
     for (let k = 0; k < 26; k++) {
       const x = gx - 2 + ri(0, gm.w + 3),
-        y = Y + 5 + ri(0, 7);
+        y = Y + PAWN_SIGN.closed.y + ri(0, PAWN_SIGN.closed.h - 1);
       if (!onGlyph.has(x + ',' + y)) s.set(x, y, R.tan[2]);
     }
   }
@@ -534,23 +574,30 @@ function pawnshop(open: boolean): Building {
       for (let k = 0; k < 14; k++) {
         const nx = px + 1,
           ny = py + ri(-1, 1);
-        s.line(px, py, nx, Math.max(sf + 2, Math.min(sf + 24, ny)), col);
+        s.line(px, py, nx, Math.max(sf + 21, Math.min(sf + 24, ny)), col);
         px = nx;
-        py = Math.max(sf + 2, Math.min(sf + 24, ny));
+        py = Math.max(sf + 21, Math.min(sf + 24, ny));
       }
     };
-    tag(X + 3, sf + 20, '#ff5fa2');
-    tag(X + 44, sf + 7, '#4fd8f0');
-    tag(X + 40, sf + 21, R.white[3]);
-    box(s, X + 15, sf + 6, 32, 13, R.paper);
-    text(s, 'FOR LEASE', X + 31 - Math.floor(measure('FOR LEASE') / 2), sf + 8, R.red[2], 'tiny', {
-      alignTop: true,
-    });
+    tag(X + 3, sf + 23, '#ff5fa2');
+    tag(X + 44, sf + 23, '#4fd8f0');
+    tag(X + 22, sf + 22, R.white[3]);
+    const lease = LEASE_PLATE;
+    box(s, X + lease.x, sf + lease.y, lease.w, lease.h, R.paper);
+    text(
+      s,
+      'FOR LEASE',
+      X + lease.x + lease.w / 2 - Math.floor(measure('FOR LEASE') / 2),
+      sf + lease.y + lease.textY[0],
+      R.red[2],
+      'tiny',
+      { alignTop: true },
+    );
     text(
       s,
       '555-0142',
-      X + 31 - Math.floor(measure('555-0142', 'micro') / 2),
-      sf + 13,
+      X + lease.x + lease.w / 2 - Math.floor(measure('555-0142', 'micro') / 2),
+      sf + lease.y + lease.textY[1],
       R.paper[0],
       'micro',
       { alignTop: true },
@@ -571,21 +618,34 @@ function checks(): Building {
     fx: any = { loans: [] };
   brickWall(s, X, Y, W, HH, R.concrete, { grime: 6 });
   cornice(s, X, Y, W, R.steel);
-  s.rect(X + 2, Y + 5, W - 4, 21, R.steel[1]);
-  s.rect(X + 3, Y + 6, W - 6, 19, '#1a1622');
-  for (let j = Y + 6; j < Y + 25; j += 2) s.hline(X + 3, j, W - 6, '#221c2c');
+  s.rect(X + 2, Y + BANK_SCREEN.y, W - 4, BANK_SCREEN.h, R.steel[1]);
+  s.rect(X + 3, Y + BANK_SCREEN.y + 1, W - 6, BANK_SCREEN.h - 1, '#1a1622');
+  for (let j = Y + BANK_SCREEN.y + 1; j < Y + BANK_PLATE.y; j += 2)
+    s.hline(X + 3, j, W - 6, '#221c2c');
   const lines = ['QUICK $200', 'STD $1,000', 'LONG $5,000'];
   lines.forEach((ln, k) => {
-    const m = neonText(s, ln, X + Math.floor((W - measure(ln)) / 2), Y + 8 + k * 6, NEON.green);
+    const m = neonText(
+      s,
+      ln,
+      X + Math.floor((W - measure(ln)) / 2),
+      Y + BANK_SCREEN.lineY + k * BANK_SCREEN.pitch,
+      NEON.green,
+    );
     fx.loans.push(neonOverlay(s, m.pts, NEON.green));
   });
-  s.hline(X + 1, Y + 26, W - 2, R.concrete[3]);
-  s.hline(X + 1, Y + 27, W - 2, R.concrete[0]);
-  box(s, X + 1, Y + 28, W - 2, 9, R.taxi);
+  box(s, X + 1, Y + BANK_PLATE.y, W - 2, BANK_PLATE.h, R.taxi);
   const sign = 'CHECKS CASHED';
-  text(s, sign, X + Math.floor((W - measure(sign, 'micro')) / 2), Y + 30, R.red[1], 'micro', {
-    alignTop: true,
-  });
+  text(
+    s,
+    sign,
+    X + Math.floor((W - measure(sign, 'micro')) / 2),
+    Y + BANK_PLATE.textY,
+    R.red[1],
+    'micro',
+    {
+      alignTop: true,
+    },
+  );
   const sf = Y + 38;
   box(s, X + 2, sf, 31, 12, R.black);
   s.rect(X + 3, sf + 1, 29, 10, '#d8d0a8');
@@ -972,7 +1032,10 @@ function skyline(W: number, s: Sprite) {
         for (let i = x + 2; i < x + w - 2; i += 3) {
           const r = rand();
           if (r < litP) s.set(i, j, winLit);
-          else if (r < 0.32) s.set(i, j, winDim);
+          else if (r < 0.32) {
+            s.set(i, j, winDim);
+            if (j % 8 < 4 || i % 6 < 3) skyDots.push([i, j]);
+          }
         }
       x += w + ri(-2, 3);
     }
@@ -1091,18 +1154,53 @@ function trashCan() {
   return s.outline();
 }
 
+function lightsOf(buildings: Building[], fill: { s: Sprite; h: number }[], back: Sprite) {
+  const behind: Light[] = [],
+    front: Light[] = [];
+  const add = (list: Light[], sp: Sprite, ox: number, oy: number) => {
+    for (const r of WIN_LOG.get(sp) ?? []) list.push({ x: ox + r.x, y: oy + r.y, w: r.w, h: r.h });
+  };
+  const fillX = [CORE_X - 110, CORE_X - 54, CORE_X + CORE, CORE_X + CORE + 58];
+  fill.forEach((f, k) => add(behind, f.s, fillX[k] - 1, GROUND - f.h - 1));
+  for (const b of buildings) if (b.id !== 'pawn') add(front, b.s, b.x - 1, b.y - 1);
+  for (const [x, y] of skyDots)
+    if (SKY_DIM.includes(back.get(x, y) ?? '')) behind.push({ x, y, w: 1, h: 1 });
+  srand(61);
+  for (const list of [behind, front])
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = ri(0, i);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+  return { behind, front };
+}
+
+function sunCoverOf(skyOnly: Sprite, open: (x: number, y: number) => boolean) {
+  const s = new Sprite(44, 44);
+  for (let j = 0; j < 44; j++)
+    for (let i = 0; i < 44; i++) {
+      const x = SUN_AT.x - 22 + i,
+        y = SUN_AT.y - 22 + j;
+      if (Math.hypot(x + 0.5 - SUN_AT.x, y + 0.5 - SUN_AT.y) < 20 && open(x, y))
+        s.set(i, j, skyOnly.get(x - 32, y) ?? '#b85c55');
+    }
+  return s;
+}
+
 function compose(turnover: number) {
   const W = WORLD,
+    back = new Sprite(W, H),
     bg = new Sprite(W, H);
-  bg.stamp(sky(W), 0, 0);
-  skyline(W, bg);
+  const skyOnly = sky(W);
+  back.stamp(skyOnly, 0, 0);
+  skyDots = [];
+  skyline(W, back);
   const fill = [
     filler(91, 56, 78, R.brick),
     filler(92, 54, 66, R.tan),
     filler(93, 58, 84, R.mauve),
     filler(94, 52, 70, R.brick),
   ];
-  const place = (sp: Sprite, x: number, h: number) => bg.stamp(sp, x - 1, GROUND - h - 1);
+  const place = (sp: Sprite, x: number, h: number) => back.stamp(sp, x - 1, GROUND - h - 1);
   place(fill[0].s, CORE_X - 110, 78);
   place(fill[1].s, CORE_X - 54, 66);
   place(fill[2].s, CORE_X + CORE, 84);
@@ -1148,8 +1246,9 @@ function compose(turnover: number) {
         const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
         if (d > 1 || !bg.in(x, y)) continue;
         const t = 1 - d;
+        const layer = bg.get(x, y) ? bg : back;
         if (d < 0.45 || bayer(x, y) < t * 1.6)
-          bg.set(x, y, mix(bg.get(x, y)!, '#ffe2a8', strength * 0.38));
+          layer.set(x, y, mix(layer.get(x, y)!, '#ffe2a8', strength * 0.38));
       }
   };
   const fg = new Sprite(W, H);
@@ -1165,12 +1264,18 @@ function compose(turnover: number) {
     [trashCan(), CORE_X + 266, GROUND],
   ];
   for (const [sp, px, py] of props) fg.stamp(sp, px, py);
+  const openSky = (x: number, y: number) => y < GROUND && back.get(x, y) === skyOnly.get(x, y);
   return {
+    back,
     bg,
     fg,
+    lights: lightsOf(buildings, fill, back),
+    openSky,
+    sunCover: sunCoverOf(skyOnly, openSky),
     buildings,
     billboard: bill,
     manhole: st.manhole,
+    hydrant: { x: CORE_X + 132 },
     lamps: lamps.map((l) => ({ x: l + 13, y: GROUND - 57 })),
     W,
     H,
@@ -1178,7 +1283,7 @@ function compose(turnover: number) {
   };
 }
 
-export type { BuildingId, Building };
+export type { BuildingId, Building, Light };
 export {
   compose,
   GROUND,
