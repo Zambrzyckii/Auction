@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Wallets.Application.Interfaces.Persistence;
 using AuctionServer.Modules.Wallets.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -21,23 +20,13 @@ public sealed class LoanRequestedEventHandler(IWalletRepository repository) : IN
             {
                 // The turnover check and the credit are one entity call, so they commit atomically below.
                 wallet.DisburseLoan(notification.Principal, notification.RequiredTurnover);
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(LoanApprovedEvent),
-                    Content = JsonSerializer.Serialize(new LoanApprovedEvent(
-                        replyId, notification.PublicLoanId, notification.UserId))
-                };
+                reply = OutboxMessage.From(new LoanApprovedEvent(
+                        replyId, notification.PublicLoanId, notification.UserId));
             }
             catch (WalletExceptions.InsufficientTurnoverException e)
             {
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(LoanRejectedEvent),
-                    Content = JsonSerializer.Serialize(new LoanRejectedEvent(
-                        replyId, notification.PublicLoanId, notification.UserId, e.Message))
-                };
+                reply = OutboxMessage.From(new LoanRejectedEvent(
+                        replyId, notification.PublicLoanId, notification.UserId, e.Message));
             }
 
             return (OutboxMessage?)reply;

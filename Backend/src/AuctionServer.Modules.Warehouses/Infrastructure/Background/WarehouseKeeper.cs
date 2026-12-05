@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Warehouses.Application.Options;
 using AuctionServer.Modules.Warehouses.Domain.Entities;
 using AuctionServer.Modules.Warehouses.Domain.Enums;
@@ -111,24 +110,13 @@ public sealed class WarehouseKeeper(IServiceProvider serviceProvider, ILogger<Wa
             .ToListAsync(token);
 
         var eventId = Guid.NewGuid();
-        context.OutboxMessages.Add(new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(WarehouseWonEvent),
-            Content = JsonSerializer.Serialize(
-                new WarehouseWonEvent(eventId, war.PublicWarehouseId, winnerId, war.CurrentPrice, stock))
-        });
+        context.OutboxMessages.Add(OutboxMessage.From(new WarehouseWonEvent(eventId, war.PublicWarehouseId, winnerId, war.CurrentPrice, stock)));
     }
 
     private static void AddRefund(WarehouseDbContext context, Guid publicWarehouseId, Guid userId)
     {
         var eventId = Guid.NewGuid();
-        context.OutboxMessages.Add(new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(FundsUnlockRequestedEvent),
-            Content = JsonSerializer.Serialize(new FundsUnlockRequestedEvent(eventId, publicWarehouseId, userId))
-        });
+        context.OutboxMessages.Add(OutboxMessage.From(new FundsUnlockRequestedEvent(eventId, publicWarehouseId, userId)));
     }
 
     private async Task CancelExpiredLobbiesAsync(WarehouseDbContext context, CancellationToken token)
@@ -166,13 +154,7 @@ public sealed class WarehouseKeeper(IServiceProvider serviceProvider, ILogger<Wa
             var eventId = Guid.NewGuid();
 
             context.Wars.Add(war);
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(WarehouseStockRequestedEvent),
-                Content = JsonSerializer.Serialize(
-                    new WarehouseStockRequestedEvent(eventId, war.PublicWarehouseId, RollRarities(tier)))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new WarehouseStockRequestedEvent(eventId, war.PublicWarehouseId, RollRarities(tier))));
         }
 
         await context.SaveChangesAsync(token);

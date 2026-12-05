@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Wallets.Application.Interfaces.Persistence;
 using AuctionServer.Modules.Wallets.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -20,23 +19,13 @@ public sealed class CasinoChipPurchaseRequestedEventHandler(IWalletRepository re
             try
             {
                 wallet.Withdraw(notification.Amount);
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(CasinoChipPurchaseCompletedEvent),
-                    Content = JsonSerializer.Serialize(new CasinoChipPurchaseCompletedEvent(
-                        replyId, notification.PublicPurchaseId, notification.UserId))
-                };
+                reply = OutboxMessage.From(new CasinoChipPurchaseCompletedEvent(
+                        replyId, notification.PublicPurchaseId, notification.UserId));
             }
             catch (WalletExceptions.InsufficientFundsException e)
             {
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(CasinoChipPurchaseRejectedEvent),
-                    Content = JsonSerializer.Serialize(new CasinoChipPurchaseRejectedEvent(
-                        replyId, notification.PublicPurchaseId, notification.UserId, e.Message))
-                };
+                reply = OutboxMessage.From(new CasinoChipPurchaseRejectedEvent(
+                        replyId, notification.PublicPurchaseId, notification.UserId, e.Message));
             }
 
             return (OutboxMessage?)reply;

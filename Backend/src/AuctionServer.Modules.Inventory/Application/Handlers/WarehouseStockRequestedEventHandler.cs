@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Inventory.Application.Interfaces;
 using AuctionServer.Modules.Inventory.Domain.Entities;
 using AuctionServer.Modules.Inventory.Domain.Enums;
@@ -24,12 +23,7 @@ public sealed class WarehouseStockRequestedEventHandler(IItemRepository reposito
             }).ToList();
 
             var replyId = Guid.NewGuid();
-            return Task.FromResult<OutboxMessage?>(new OutboxMessage
-            {
-                Id = replyId,
-                Type = nameof(WarehouseStockedEvent),
-                Content = JsonSerializer.Serialize(new WarehouseStockedEvent(replyId, notification.PublicWarehouseId, stock))
-            });
+            return Task.FromResult<OutboxMessage?>(OutboxMessage.From(new WarehouseStockedEvent(replyId, notification.PublicWarehouseId, stock)));
         }, cancellationToken);
     }
 }

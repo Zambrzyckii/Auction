@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Wallets.Application.Interfaces.Persistence;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Shared.Integration.Events.Auctions;
@@ -21,13 +20,8 @@ public sealed class AuctionFinishedEventHandler(IWalletRepository repository) : 
             sellerWallet.AddFunds(amount);
 
             var eventId = Guid.NewGuid();
-            return (OutboxMessage?)new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(AuctionSettledEvent),
-                Content = JsonSerializer.Serialize(new AuctionSettledEvent(
-                    eventId, notification.PublicAuctionId, notification.SellerUserId, notification.WinnerUserId.Value, amount))
-            };
+            return (OutboxMessage?)OutboxMessage.From(new AuctionSettledEvent(
+                    eventId, notification.PublicAuctionId, notification.SellerUserId, notification.WinnerUserId.Value, amount));
         }, cancellationToken);
     }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Wallets.Application.Interfaces.Persistence;
 using AuctionServer.Modules.Wallets.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -20,23 +19,13 @@ public sealed class PawnshopPaymentRequestedEventHandler(IWalletRepository repos
             try
             {
                 wallet.PayForPawnshop(notification.Amount, notification.RequiredTurnover);
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(PawnshopPaymentCompletedEvent),
-                    Content = JsonSerializer.Serialize(new PawnshopPaymentCompletedEvent(
-                        replyId, notification.PublicPawnshopId, notification.PaymentId, notification.UserId))
-                };
+                reply = OutboxMessage.From(new PawnshopPaymentCompletedEvent(
+                        replyId, notification.PublicPawnshopId, notification.PaymentId, notification.UserId));
             }
             catch (Exception e) when (e is WalletExceptions.InsufficientTurnoverException or WalletExceptions.InsufficientFundsException)
             {
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(PawnshopPaymentRejectedEvent),
-                    Content = JsonSerializer.Serialize(new PawnshopPaymentRejectedEvent(
-                        replyId, notification.PublicPawnshopId, notification.PaymentId, notification.UserId, e.Message))
-                };
+                reply = OutboxMessage.From(new PawnshopPaymentRejectedEvent(
+                        replyId, notification.PublicPawnshopId, notification.PaymentId, notification.UserId, e.Message));
             }
 
             return (OutboxMessage?)reply;

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Auctions.Domain.Enums;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Modules.Auctions.Infrastructure.Persistence;
@@ -55,13 +54,8 @@ public sealed class AuctionCloser(IServiceProvider serviceProvider, ILogger<Auct
 
             var eventId = Guid.NewGuid();
 
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(AuctionFinishedEvent),
-                Content = JsonSerializer.Serialize(new AuctionFinishedEvent(eventId, auction.PublicAuctionId, auction.SellerUserId
-                    , auction.CurrentWinningUserId, auction.CurrentWinningUserId is null ? null : auction.CurrentPrice))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new AuctionFinishedEvent(eventId, auction.PublicAuctionId, auction.SellerUserId
+                    , auction.CurrentWinningUserId, auction.CurrentWinningUserId is null ? null : auction.CurrentPrice)));
         }
 
         if (expiredAuctions.Count > 0) await context.SaveChangesAsync(stoppingToken);
@@ -84,13 +78,8 @@ public sealed class AuctionCloser(IServiceProvider serviceProvider, ILogger<Auct
             auction.RejectPendingBid();
 
             var eventId = Guid.NewGuid();
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(FundsUnlockRequestedEvent),
-                Content = JsonSerializer.Serialize(new FundsUnlockRequestedEvent(eventId, auction.PublicAuctionId,
-                    bidderId))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new FundsUnlockRequestedEvent(eventId, auction.PublicAuctionId,
+                    bidderId)));
         }
 
         if (staleAuctions.Count > 0) await context.SaveChangesAsync(stoppingToken);
@@ -112,13 +101,8 @@ public sealed class AuctionCloser(IServiceProvider serviceProvider, ILogger<Auct
             auction.Cancel(TimeoutReason);
 
             var eventId = Guid.NewGuid();
-            context.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(AuctionCancelledEvent),
-                Content = JsonSerializer.Serialize(new AuctionCancelledEvent(eventId, auction.PublicAuctionId,
-                    auction.ItemId, TimeoutReason))
-            });
+            context.OutboxMessages.Add(OutboxMessage.From(new AuctionCancelledEvent(eventId, auction.PublicAuctionId,
+                    auction.ItemId, TimeoutReason)));
         }
 
         if (timedOutAuctions.Count > 0) await context.SaveChangesAsync(stoppingToken);

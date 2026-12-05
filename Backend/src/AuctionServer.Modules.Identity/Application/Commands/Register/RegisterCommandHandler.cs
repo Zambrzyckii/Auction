@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
@@ -23,12 +22,7 @@ public class RegisterCommandHandler(IAuthRepository repository) : IRequestHandle
 
         var eventId = Guid.NewGuid();
         var registeredEvent = new UserRegisteredEvent(eventId, newUser.PublicUserId, newUser.Email, newUser.Username);
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(UserRegisteredEvent),
-            Content = JsonSerializer.Serialize(registeredEvent)
-        };
+        var outboxMessage = OutboxMessage.From(registeredEvent);
         await repository.AddUserWithOutboxAsync(newUser, outboxMessage, cancellationToken);
     }
 }

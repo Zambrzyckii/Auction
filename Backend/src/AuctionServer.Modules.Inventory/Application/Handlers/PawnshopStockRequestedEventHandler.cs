@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Inventory.Application.Interfaces;
 using AuctionServer.Modules.Inventory.Domain.Entities;
 using AuctionServer.Modules.Inventory.Domain.Enums;
@@ -24,13 +23,8 @@ public sealed class PawnshopStockRequestedEventHandler(IItemRepository repositor
             }).ToList();
 
             var replyId = Guid.NewGuid();
-            return Task.FromResult<OutboxMessage?>(new OutboxMessage
-            {
-                Id = replyId,
-                Type = nameof(PawnshopStockedEvent),
-                Content = JsonSerializer.Serialize(new PawnshopStockedEvent(
-                    replyId, notification.PublicPawnshopId, notification.EventId, stock))
-            });
+            return Task.FromResult<OutboxMessage?>(OutboxMessage.From(new PawnshopStockedEvent(
+                    replyId, notification.PublicPawnshopId, notification.EventId, stock)));
         }, cancellationToken);
     }
 }

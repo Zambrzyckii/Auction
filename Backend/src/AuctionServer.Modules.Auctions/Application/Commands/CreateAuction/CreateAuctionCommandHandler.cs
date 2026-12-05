@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Auctions.Application.Interfaces.Persistence;
 using AuctionServer.Modules.Auctions.Domain.Entities;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -14,12 +13,7 @@ public sealed class CreateAuctionCommandHandler(IAuctionRepository repository) :
         var auction = Auction.Create(request.SellerId, request.ItemId, request.StartingPrice, request.EndsOn.UtcDateTime);
 
         var eventId = Guid.NewGuid();
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(ItemLockRequestedEvent),
-            Content = JsonSerializer.Serialize(new ItemLockRequestedEvent(eventId, auction.PublicAuctionId, auction.ItemId, auction.SellerUserId))
-        };
+        var outboxMessage = OutboxMessage.From(new ItemLockRequestedEvent(eventId, auction.PublicAuctionId, auction.ItemId, auction.SellerUserId));
 
         await repository.CreateAuctionAsync(auction, outboxMessage, cancellationToken);
 

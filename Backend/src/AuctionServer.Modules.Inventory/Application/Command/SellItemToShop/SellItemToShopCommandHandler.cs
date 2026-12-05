@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Inventory.Application.Interfaces;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Shared.Integration.Events.Items;
@@ -14,13 +13,8 @@ public sealed class SellItemToShopCommandHandler(IItemRepository repository) : I
         
         itemToSell.SellToOfficialShop();
         
-        var outboxMessage = new OutboxMessage
-        {
-            Id = Guid.NewGuid(),
-            Type = nameof(ItemSoldToShopEvent),
-            Content = JsonSerializer.Serialize(new ItemSoldToShopEvent(
-                Guid.NewGuid(), itemToSell.PublicItemId, itemToSell.OwnerUserId, itemToSell.OfficialPrice))
-        };
+        var outboxMessage = OutboxMessage.From(new ItemSoldToShopEvent(
+            Guid.NewGuid(), itemToSell.PublicItemId, itemToSell.OwnerUserId, itemToSell.OfficialPrice));
         await repository.SaveChangesWithOutboxAsync(outboxMessage, CancellationToken.None);
     }
 }

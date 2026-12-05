@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Banking.Application.Interfaces;
 using AuctionServer.Modules.Banking.Application.Options;
 using AuctionServer.Modules.Banking.Domain.Entities;
@@ -21,13 +20,8 @@ public class CreateLoanCommandHandler(IBankingRepository repository, BankingOpti
             options.PenaltyRate, offer.RequiredTurnover, offer.Term);
 
         var eventId = Guid.NewGuid();
-        var outboxMessage = new OutboxMessage
-        {
-            Id = eventId,
-            Type = nameof(LoanRequestedEvent),
-            Content = JsonSerializer.Serialize(new LoanRequestedEvent(
-                eventId, loan.PublicLoanId, request.UserId, loan.Principal, loan.RequiredTurnover))
-        };
+        var outboxMessage = OutboxMessage.From(new LoanRequestedEvent(
+                eventId, loan.PublicLoanId, request.UserId, loan.Principal, loan.RequiredTurnover));
         await repository.SaveNewLoanWithOutboxAsync(loan, outboxMessage, token);
         return loan.PublicLoanId;
     }

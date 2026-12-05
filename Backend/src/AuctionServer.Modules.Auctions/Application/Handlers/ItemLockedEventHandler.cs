@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Auctions.Application.Interfaces.Persistence;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using AuctionServer.Shared.Integration.Events.Auctions;
@@ -17,13 +16,8 @@ public sealed class ItemLockedEventHandler(IAuctionRepository repository) : INot
             auction.Activate(notification.ItemName, notification.ItemRarity, notification.OfficialPrice);
 
             var eventId = Guid.NewGuid();
-            return (OutboxMessage?)new OutboxMessage
-            {
-                Id = eventId,
-                Type = nameof(AuctionActivatedEvent),
-                Content = JsonSerializer.Serialize(new AuctionActivatedEvent(eventId, auction.PublicAuctionId, auction.SellerUserId,
-                    auction.ItemId, notification.ItemName, notification.ItemRarity, notification.OfficialPrice, auction.CurrentPrice, auction.EndsOn))
-            };
+            return (OutboxMessage?)OutboxMessage.From(new AuctionActivatedEvent(eventId, auction.PublicAuctionId, auction.SellerUserId,
+                    auction.ItemId, notification.ItemName, notification.ItemRarity, notification.OfficialPrice, auction.CurrentPrice, auction.EndsOn));
         }, cancellationToken);
     }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AuctionServer.Modules.Wallets.Application.Interfaces.Persistence;
 using AuctionServer.Modules.Wallets.Domain.Exceptions;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -21,24 +20,14 @@ public sealed class WarehouseEntryLockRequestedEventHandler(IWalletRepository re
             try
             {
                 wallet.LockFunds(notification.PublicWarehouseId, notification.Amount);
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(WarehouseEntryLockedEvent),
-                    Content = JsonSerializer.Serialize(new WarehouseEntryLockedEvent(
-                        replyId, notification.PublicWarehouseId, notification.UserId, notification.EventId))
-                };
+                reply = OutboxMessage.From(new WarehouseEntryLockedEvent(
+                        replyId, notification.PublicWarehouseId, notification.UserId, notification.EventId));
             }
             catch (Exception e) when (e is WalletExceptions.InsufficientFundsException
                                           or WalletExceptions.LockAlreadyExistsException)
             {
-                reply = new OutboxMessage
-                {
-                    Id = replyId,
-                    Type = nameof(WarehouseEntryLockRejectedEvent),
-                    Content = JsonSerializer.Serialize(new WarehouseEntryLockRejectedEvent(
-                        replyId, notification.PublicWarehouseId, notification.UserId, e.Message, notification.EventId))
-                };
+                reply = OutboxMessage.From(new WarehouseEntryLockRejectedEvent(
+                        replyId, notification.PublicWarehouseId, notification.UserId, e.Message, notification.EventId));
             }
 
             return (OutboxMessage?)reply;
