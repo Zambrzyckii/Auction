@@ -14,7 +14,7 @@ Wygląd klienta to zwykły SCSS w trzech warstwach, arkusz tokenów, jeden globa
 | leniwe skiny | `pawnshop-skin`, `bank-skin`, `casino-skin` w [`pixel/skin/`](../../../Frontend/src/app/pixel/skin) | na żądanie, patrz niżej |
 | style komponentów | `styleUrl` 15 komponentów, powłoki aplikacji i 14 w `pixel/` | razem z komponentem |
 
-Arkusz drzwi, [`pixel/auth/_door-sheet.scss`](../../../Frontend/src/app/pixel/auth/_door-sheet.scss), jest również `@use`-owany przez `styles.scss` i stylizuje ramę logowania i rejestracji. Trzy budżety, które to wszystko ograniczają, czyli początkowa paczka i styl komponentu, są w sekcji Build w [README.md](README.md).
+Arkusz drzwi, [`pixel/auth/_door-sheet.scss`](../../../Frontend/src/app/pixel/auth/_door-sheet.scss), jest również `@use`-owany przez `styles.scss` i stylizuje ramę logowania i rejestracji. Dwa budżety, które to wszystko ograniczają, czyli początkowa paczka i styl komponentu, są w sekcji Build w [README.md](README.md).
 
 ## Tokeny i fonty
 

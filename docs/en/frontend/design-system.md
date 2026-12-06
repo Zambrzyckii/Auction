@@ -14,7 +14,7 @@ The look of the client is plain SCSS in three layers, a token sheet, one global 
 | lazy skins | `pawnshop-skin`, `bank-skin`, `casino-skin` in [`pixel/skin/`](../../../Frontend/src/app/pixel/skin) | on demand, see below |
 | component styles | `styleUrl` of 15 components, the app shell and 14 in `pixel/` | with the component |
 
-The door sheet, [`pixel/auth/_door-sheet.scss`](../../../Frontend/src/app/pixel/auth/_door-sheet.scss), is `@use`d by `styles.scss` as well and styles the login and register frame. The three budgets that bound all of this, the initial bundle and the component style, are in the Build section of [README.md](README.md).
+The door sheet, [`pixel/auth/_door-sheet.scss`](../../../Frontend/src/app/pixel/auth/_door-sheet.scss), is `@use`d by `styles.scss` as well and styles the login and register frame. The two budgets that bound all of this, the initial bundle and the component style, are in the Build section of [README.md](README.md).
 
 ## Tokens and fonts
 

@@ -54,7 +54,7 @@ Sceny ulicy, drzwi, placu wojny i przedmiotów wołają `bootStreet` bezpośredn
 
 [`RoomHost`](../../../Frontend/src/app/pixel/casino/room-host.ts) to wspólna część kroków 4 i 8. Jego `parts` to dwa gettery elementów, zależności sceny i opcjonalne wywołanie `onVisible`, a jego getter `visible` to `intersecting && !document.hidden`. `roomDeps` buduje zależności z loadera, ze sprawdzeniami powyżej i `fontsReady(document.fonts)`. `fit()` dopasowuje pokój do szerokości ramki i, gdy pokój jest szerszy niż ramka, przewija ramkę tak, by `focusX` pokoju został na środku.
 
-Hosta używa sześć scen, `CageScene`, `RouletteScene` i `BlackjackScene` w kasynie, `BankScene`, `PawnshopScene` oraz biurko portfela, które ładuje `DeskView` przez to samo `roomDeps`. Każda z nich woła też `loadSkin` dla swojego arkusza, patrz [design-system.md](design-system.md).
+Hosta używa sześć scen, `CageScene`, `RouletteScene` i `BlackjackScene` w kasynie, `BankScene`, `PawnshopScene` oraz biurko portfela, które ładuje `DeskView` przez to samo `roomDeps`. Wszystkie poza biurkiem portfela wołają też `loadSkin` dla swojego arkusza, patrz [design-system.md](design-system.md).
 
 ## Sceny bez hosta
 

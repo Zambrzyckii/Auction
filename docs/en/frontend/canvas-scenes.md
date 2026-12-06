@@ -54,7 +54,7 @@ The street, the door, the war yard and the item scenes call `bootStreet` directl
 
 [`RoomHost`](../../../Frontend/src/app/pixel/casino/room-host.ts) is the shared part of steps 4 and 8. Its `parts` are two element getters, the scene's dependencies and an optional `onVisible` callback, and its `visible` getter is `intersecting && !document.hidden`. `roomDeps` builds the dependencies from a loader, with the checks above and `fontsReady(document.fonts)`. `fit()` resizes the room to the frame width and, when the room is wider than the frame, scrolls the frame so that the room's `focusX` stays centered.
 
-Six scenes use the host, `CageScene`, `RouletteScene` and `BlackjackScene` for the casino, `BankScene`, `PawnshopScene` and the wallet desk, which loads `DeskView` through the same `roomDeps`. Each of them also calls `loadSkin` for its stylesheet, see [design-system.md](design-system.md).
+Six scenes use the host, `CageScene`, `RouletteScene` and `BlackjackScene` for the casino, `BankScene`, `PawnshopScene` and the wallet desk, which loads `DeskView` through the same `roomDeps`. All of them except the wallet desk also call `loadSkin` for their stylesheet, see [design-system.md](design-system.md).
 
 ## Scenes without the host
 
