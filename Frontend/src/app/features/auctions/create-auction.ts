@@ -62,6 +62,14 @@ export class CreateAuction {
     });
   }
 
+  protected onItemChange(event: Event): void {
+    const itemId = (event.target as HTMLSelectElement).value;
+    const item = this.items()?.find((i) => i.publicItemId === itemId);
+    if (item !== undefined) {
+      this.createForm.startingPrice().value.set(item.officialPrice);
+    }
+  }
+
   protected onPick(pick: StoreroomPick): void {
     void this.quickList(pick.itemId, pick.presetId);
   }

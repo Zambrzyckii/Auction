@@ -146,6 +146,55 @@ describe('CreateAuction', () => {
     expect(el().querySelector('form p.error')).toBeNull();
   });
 
+  describe('starting price', () => {
+    function priceInput(): HTMLInputElement {
+      return el().querySelector<HTMLInputElement>('input[type=number]')!;
+    }
+
+    function pick(value: string): void {
+      const select = el().querySelector('select')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      select.dispatchEvent(new Event('input'));
+    }
+
+    beforeEach(async () => {
+      http
+        .expectOne('/api/inventory')
+        .flush([
+          item({ publicItemId: 'a', officialPrice: 42 }),
+          item({ publicItemId: 'b', name: 'Old Shield', officialPrice: 120 }),
+        ]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    it('takes the official price of the picked item', async () => {
+      pick('a');
+      await fixture.whenStable();
+      expect(priceInput().value).toBe('42');
+    });
+
+    it('keeps a typed price until the item changes again', async () => {
+      pick('a');
+      priceInput().value = '250';
+      priceInput().dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(priceInput().value).toBe('250');
+      pick('b');
+      await fixture.whenStable();
+      expect(priceInput().value).toBe('120');
+    });
+
+    it('leaves the price alone for the empty option', async () => {
+      pick('a');
+      await fixture.whenStable();
+      pick('');
+      await fixture.whenStable();
+      expect(priceInput().value).toBe('42');
+    });
+  });
+
   describe('quick list', () => {
     function quickList(itemId: string, presetId: string): Promise<void> {
       return fixture.componentInstance['quickList'](itemId, presetId);
