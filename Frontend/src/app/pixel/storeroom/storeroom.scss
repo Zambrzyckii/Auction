@@ -105,6 +105,13 @@
   gap: calc(var(--u) * 2);
 }
 
+.hold-note {
+  margin: 0;
+  font: 16px/16px var(--m-pixel);
+  text-transform: uppercase;
+  color: var(--m-mute);
+}
+
 .price {
   font: 16px/16px var(--m-pixel);
   text-transform: uppercase;
@@ -134,7 +141,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .lamp {
-    animation: sway 5.2s ease-in-out infinite alternate;
+    animation: sway 6s steps(1, end) infinite;
   }
 
   .one {
@@ -151,12 +158,17 @@
   }
 
   @keyframes sway {
-    from {
-      transform: rotate(-2.4deg);
+    0% {
+      transform: translateX(calc(var(--u) * -1));
     }
 
-    to {
-      transform: rotate(2.4deg);
+    25%,
+    75% {
+      transform: none;
+    }
+
+    50% {
+      transform: translateX(var(--u));
     }
   }
 

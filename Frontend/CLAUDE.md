@@ -354,12 +354,14 @@ rules bind every change it makes.
     (`Math.max(1, Math.round(officialPrice * factor))`) and the end as an ISO UTC string. The
     backend only needs a price above zero and an end between one minute and 30 days from now.
     `CreateAuction.quickList(itemId, presetId)` posts the same body as `submitForm`, shares its
-    `pending` and `error` signals, does nothing while `pending` is set or when the item or preset is
-    unknown, and navigates to the new auction on success.
+    `pending` signal, reports a failure in its own `quickError` signal and not in the form's `error`,
+    does nothing while `pending` is set or when the item or preset is unknown, and navigates to the
+    new auction on success.
   - `pixel/storeroom/hold-button.*` is `app-hold-button`, the hold-to-press button of the quick
     list. It is a sibling of `app-fast-bid` and not a reuse, because the fast bid has its `+5%` tag,
     its `Locking funds` text and its `Keep holding to bid.` note fixed in its template and `.ts`,
-    which the quick list may not change. It takes `label`, `detail`, `pending` and `disabled`, emits
+    which the quick list may not change. It takes `label`, `detail`, `pending`, `disabled` and
+    `describedBy` (the id its `aria-describedby` points at), emits
     `fire` after `HOLD_MS` and imports `HOLD_MS` and `HINT_MS` from `pixel/auctions/fast-bid.ts`. An
     early release shows `Keep holding` in the label for `HINT_MS`, and a `pending` or `disabled`
     button is `aria-disabled` and never starts a hold.
@@ -367,18 +369,24 @@ rules bind every change it makes.
     takes `items` (`StoreroomItem` with the preset prices the page computes through `quickPrice`),
     `presets`, `pending` and `message`, emits `pick` with `{ itemId, presetId }` and injects nothing.
     `CreateAuction` maps its items to `shelf()` and calls `quickList` from `onPick`. The `message`
-    is the page's `error` signal, so a failed quick list shows twice, in the form and as `p.note` on
-    the room. The room is a `div[role=region]` and not a `section`, because the skin pads every
+    is the page's `quickError` signal, so a form error never shows over the lamp and a failed quick
+    list shows once, as `p.note` on the room. Each board carries a `Hold to list` caption
+    (`p.hold-note`, a unique id per item) that its three buttons reference with `aria-describedby`. The room is a `div[role=region]` and not a `section`, because the skin pads every
     `main section` as a panel. `storeroom-layout.ts` (`roomLayout`) is the pure geometry in art px,
-    where `--u` is the scale. It gives the slots per row (slots at least `SLOT_MIN_PX` 248 wide),
+    where `--u` is the scale. It gives the slots per row (slots at least `SLOT_MIN_PX` 248 wide
+    after rounding up to whole art px, so `perRow` comes from `ceil(248 / scale)` art px),
     the rows (the item rows, or enough empty rows to reach the viewport bottom from the room's
     top) and a taller top band under `NARROW_ART` (170) art px, and the DOM grid reads the same
     numbers through `--per-row`, `--slot-w`, `--row-h` and `--pad-top`, so the slots land on the
-    planks. `storeroom-art.ts` paints the brick wall, the steel shelving, the pegboard, the floor,
+    planks. `Storeroom` measures the content box of `.room` (inside its border) for the width, and
+    re-measures the fill height when `.room`, the form above it or the page changes size, so a form
+    error appearing or clearing moves the bottom edge. `choose` ignores a second hold while
+    `chosen()` is set. `storeroom-art.ts` paints the brick wall, the steel shelving, the pegboard, the floor,
     the crates, the hand truck, the tag gun and the sign (`STOREROOM`, or `NOTHING TO SELL` with no
     items) with `pix.ts`, plus the lamp and the dust mote sprites. It is loaded with a dynamic
     import after `matchMedia`, `IntersectionObserver`, `ResizeObserver` and a 2d context are
-    found, so jsdom paints nothing and the grid falls back to `auto-fill`. The lamp sways and two
+    found, so jsdom paints nothing and the grid falls back to `auto-fill`. The lamp sways in whole `--u`
+    steps with `translateX` on `steps()` timing, so the pixel grid never tilts, and two
     motes drift only under `prefers-reduced-motion: no-preference`, and `data-off` on the room pauses
     them while it is off screen. Only the pressed button shows `Listing` while a quick list is
     pending, the others are `aria-disabled`.
@@ -989,7 +997,7 @@ rules bind every change it makes.
   without a template change. A link in a `td` or `th` is a compact chip, and a link in a `li` or a
   `p.buy-first` (running text) is an inline chip, so a new paragraph that mixes text and a link
   needs its class added to that list. The links that keep their own look are listed in `$own`
-  (`nav a`, `td.act > a`, `.wallet-link`, `.wars a`). The login and register links sit in the door
+  (`nav a`, `.act > a`, `.wallet-link`, `.wars a`, `.friends a`). The login and register links sit in the door
   sheet, so `pixel/auth/_door-sheet.scss` gives them the same inline chip in paper colours.
   `_wallet.scss` lays the three wallet rows over the wallet desk as plates with a figure under each
   and sets the container, the scale and the layout of the desk, see `pixel/wallet/` above.

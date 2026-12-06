@@ -127,6 +127,25 @@ describe('CreateAuction', () => {
     expect(el().querySelectorAll('app-storeroom li.slot')).toHaveLength(0);
   });
 
+  it('keeps a form error out of the storeroom', async () => {
+    http.expectOne('/api/inventory').flush([item({ publicItemId: 'a' })]);
+    await fixture.whenStable();
+    fixture.componentInstance['error'].set('Form failed');
+    fixture.detectChanges();
+    expect(el().querySelector('app-storeroom p.note')).toBeNull();
+  });
+
+  it('shows a quick list failure in the storeroom only', async () => {
+    http.expectOne('/api/inventory').flush([item({ publicItemId: 'a' })]);
+    await fixture.whenStable();
+    const done = fixture.componentInstance['quickList']('a', 'long-haul');
+    http.expectOne('/api/auctions').flush({ error: 'Nope' }, { status: 400, statusText: 'Bad' });
+    await done;
+    fixture.detectChanges();
+    expect(el().querySelector('app-storeroom p.note')?.textContent).toBe('Nope');
+    expect(el().querySelector('form p.error')).toBeNull();
+  });
+
   describe('quick list', () => {
     function quickList(itemId: string, presetId: string): Promise<void> {
       return fixture.componentInstance['quickList'](itemId, presetId);
@@ -162,7 +181,7 @@ describe('CreateAuction', () => {
       await done;
       expect(navigate).toHaveBeenCalledWith(['/auctions', 'new-id']);
       expect(fixture.componentInstance['pending']()).toBe(false);
-      expect(fixture.componentInstance['error']()).toBeNull();
+      expect(fixture.componentInstance['quickError']()).toBeNull();
     });
 
     it('shows the server error, clears pending and stays on the page', async () => {
@@ -172,7 +191,7 @@ describe('CreateAuction', () => {
         .expectOne('/api/auctions')
         .flush({ error: 'Item is locked' }, { status: 400, statusText: 'Bad Request' });
       await done;
-      expect(fixture.componentInstance['error']()).toBe('Item is locked');
+      expect(fixture.componentInstance['quickError']()).toBe('Item is locked');
       expect(fixture.componentInstance['pending']()).toBe(false);
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -181,10 +200,10 @@ describe('CreateAuction', () => {
       const failed = quickList('a', 'long-haul');
       http.expectOne('/api/auctions').flush({ error: 'Nope' }, { status: 400, statusText: 'Bad' });
       await failed;
-      expect(fixture.componentInstance['error']()).toBe('Nope');
+      expect(fixture.componentInstance['quickError']()).toBe('Nope');
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const again = quickList('a', 'long-haul');
-      expect(fixture.componentInstance['error']()).toBeNull();
+      expect(fixture.componentInstance['quickError']()).toBeNull();
       http.expectOne('/api/auctions').flush({ publicAuctionId: 'x' });
       await again;
     });

@@ -79,6 +79,37 @@ describe('Storeroom', () => {
     expect(picks).toEqual([{ itemId: 'b', presetId: 'quick-flip' }]);
   });
 
+  it('emits only one pick when two holds finish in the same tick', () => {
+    const [first, second] = [buttons()[0], buttons()[3]];
+    first.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    second.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    vi.advanceTimersByTime(HOLD_MS);
+    fixture.detectChanges();
+    expect(picks).toEqual([{ itemId: 'a', presetId: 'shop-price' }]);
+  });
+
+  it('lets a new pick through once the earlier one is settled', () => {
+    hold(buttons()[0]);
+    fixture.componentRef.setInput('pending', true);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('pending', false);
+    fixture.detectChanges();
+    hold(buttons()[3]);
+    expect(picks).toHaveLength(2);
+  });
+
+  it('captions each board with the hold hint that its buttons reference', () => {
+    const board = root().querySelectorAll('.board')[0];
+    const note = board.querySelector('.hold-note')!;
+    expect(note.textContent).toBe('Hold to list');
+    const buttonsOf = [...board.querySelectorAll('app-hold-button button')];
+    expect(buttonsOf).toHaveLength(3);
+    for (const button of buttonsOf) {
+      expect(button.getAttribute('aria-describedby')).toBe(note.id);
+    }
+    expect(root().querySelectorAll('.hold-note')[1].id).not.toBe(note.id);
+  });
+
   it('shows empty shelves and the empty note without items', () => {
     fixture.componentRef.setInput('items', []);
     fixture.detectChanges();

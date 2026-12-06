@@ -41,8 +41,10 @@
             <span class="rarity" [attr.data-rarity]="item.rarity">{{ item.rarity }}</span>
             <span class="price">Official ${{ item.officialPrice | number }}</span>
           </span>
+          <p class="hold-note" [id]="'hold-note-' + item.itemId">Hold to list</p>
           @for (preset of presets(); track preset.id) {
             <app-hold-button
+              [describedBy]="'hold-note-' + item.itemId"
               [label]="preset.label"
               [detail]="'$' + (item.prices[preset.id] | number)"
               [disabled]="pending()"

@@ -28,6 +28,7 @@ export class CreateAuction {
   private readonly router = inject(Router);
 
   protected readonly error = signal<string | null>(null);
+  protected readonly quickError = signal<string | null>(null);
   protected readonly pending = signal(false);
   protected readonly items = signal<InventoryItem[] | null>(null);
 
@@ -71,7 +72,7 @@ export class CreateAuction {
     if (this.pending() || item === undefined || preset === undefined) {
       return;
     }
-    this.error.set(null);
+    this.quickError.set(null);
     this.pending.set(true);
     try {
       const { startingPrice, endsOn } = quickListing(preset, item.officialPrice, new Date());
@@ -84,7 +85,7 @@ export class CreateAuction {
       );
       await this.router.navigate(['/auctions', response.publicAuctionId]);
     } catch (err) {
-      this.error.set(toApiError(err).message);
+      this.quickError.set(toApiError(err).message);
     } finally {
       this.pending.set(false);
     }

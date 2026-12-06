@@ -84,6 +84,7 @@ export class Storeroom {
 
   constructor() {
     effect(() => {
+      this.items();
       if (!this.pending()) this.chosen.set(null);
     });
     effect(() => {
@@ -103,7 +104,7 @@ export class Storeroom {
   }
 
   protected choose(itemId: string, presetId: string): void {
-    if (this.pending()) return;
+    if (this.pending() || this.chosen() !== null) return;
     this.chosen.set({ itemId, presetId });
     this.pick.emit({ itemId, presetId });
   }
@@ -117,6 +118,10 @@ export class Storeroom {
     window.addEventListener('resize', this.onResize);
     this.resizeObserver = new ResizeObserver(() => this.measure());
     this.resizeObserver.observe(room);
+    const above = this.host.nativeElement.previousElementSibling;
+    if (above) this.resizeObserver.observe(above);
+    const page = this.host.nativeElement.parentElement;
+    if (page) this.resizeObserver.observe(page);
     this.intersectionObserver = new IntersectionObserver((entries) => {
       const entry = entries[entries.length - 1];
       if (entry) this.off.set(!entry.isIntersecting);
@@ -134,7 +139,7 @@ export class Storeroom {
 
   private measure(): void {
     const host = this.host.nativeElement;
-    this.width.set(host.clientWidth);
+    this.width.set(this.room().nativeElement.clientWidth);
     const top = host.getBoundingClientRect().top + window.scrollY;
     this.fill.set(Math.max(0, Math.round(window.innerHeight - top)));
   }

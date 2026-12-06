@@ -3,7 +3,7 @@ export const TILE_ZONE = 40;
 export const PLANK = 4;
 export const FLOOR = 36;
 export const SIDE = 6;
-export const BOARD_PX = 224;
+export const BOARD_PX = 260;
 export const SLOT_MIN_PX = 248;
 export const NARROW_ART = 170;
 export const NARROW_EXTRA = 22;
@@ -31,8 +31,9 @@ export function roomLayout(
   scale: number,
 ): RoomLayout {
   const inner = Math.max(0, widthPx - 2 * SIDE * scale);
-  const perRow = Math.max(1, Math.floor(inner / SLOT_MIN_PX));
-  const slotArt = Math.max(1, Math.floor(inner / perRow / scale));
+  const minArt = Math.ceil(SLOT_MIN_PX / scale);
+  const perRow = Math.max(1, Math.floor(inner / (minArt * scale)));
+  const slotArt = Math.max(minArt, Math.floor(inner / perRow / scale));
   const widthArt = Math.ceil(widthPx / scale);
   const sideArt = Math.max(0, Math.floor((widthArt - perRow * slotArt) / 2));
   const rowArt = rowArtHeight(scale);

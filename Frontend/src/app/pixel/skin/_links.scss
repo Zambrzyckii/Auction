@@ -1,7 +1,7 @@
 @use 'tools';
 @use 'controls';
 
-$own: 'nav a, .act > a, .wallet-link, .wars a';
+$own: 'nav a, .act > a, .wallet-link, .wars a, .friends a';
 
 @mixin press {
   &:hover {

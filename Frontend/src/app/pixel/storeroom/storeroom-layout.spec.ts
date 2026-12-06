@@ -15,12 +15,19 @@ describe('roomLayout', () => {
   });
 
   it('keeps every slot at least the minimum width', () => {
-    for (const width of [368, 700, 1200, 1870]) {
+    for (const width of [248, 284, 368, 534, 580, 700, 1200, 1870]) {
       const layout = roomLayout(width, 5, 0, 3);
       expect(layout.slotArt * layout.scale).toBeGreaterThanOrEqual(SLOT_MIN_PX);
       expect(layout.sideArt * 2 + layout.perRow * layout.slotArt).toBeLessThanOrEqual(
         layout.widthArt,
       );
+    }
+  });
+
+  it('never lets rounding shrink a slot under the minimum', () => {
+    for (let width = 248; width <= 1900; width++) {
+      const layout = roomLayout(width, 3, 0, 3);
+      expect(layout.slotArt * layout.scale).toBeGreaterThanOrEqual(SLOT_MIN_PX);
     }
   });
 

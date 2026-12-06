@@ -16,6 +16,7 @@ export class HoldButton {
   readonly detail = input('');
   readonly pending = input(false);
   readonly disabled = input(false);
+  readonly describedBy = input<string | null>(null);
   readonly fire = output<void>();
 
   protected readonly holding = signal(false);

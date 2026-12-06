@@ -118,6 +118,13 @@ describe('HoldButton', () => {
     expect(fired).toBe(0);
   });
 
+  it('points aria-describedby at the given note', () => {
+    expect(button().getAttribute('aria-describedby')).toBeNull();
+    fixture.componentRef.setInput('describedBy', 'note-1');
+    fixture.detectChanges();
+    expect(button().getAttribute('aria-describedby')).toBe('note-1');
+  });
+
   it('emits nothing when it becomes blocked mid hold', () => {
     press('pointerdown');
     wait(200);
