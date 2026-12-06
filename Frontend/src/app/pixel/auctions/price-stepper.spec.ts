@@ -34,7 +34,9 @@ describe('PriceStepper', () => {
   }
 
   function pointer(label: string, type: string): void {
-    button(label).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+    button(label).dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }),
+    );
   }
 
   function key(label: string, type: string, init: KeyboardEventInit = {}): KeyboardEvent {

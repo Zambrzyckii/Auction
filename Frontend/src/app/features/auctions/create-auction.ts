@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormField,
@@ -13,15 +13,18 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { InventoryItem } from '../../core/api/models';
+import { DatePicker } from '../../pixel/auctions/date-picker';
 import { HallNav } from '../../pixel/auctions/hall-nav';
 import { PriceStepper } from '../../pixel/auctions/price-stepper';
 import { ItemPreview } from '../../pixel/items/item-preview';
 import { Storeroom, StoreroomItem, StoreroomPick } from '../../pixel/storeroom/storeroom';
 import { QUICK_LIST, endsOnUtc, quickListing, quickPrice } from './auction-rules';
 
+const NOW_REFRESH_MS = 15_000;
+
 @Component({
   selector: 'app-create-auction',
-  imports: [FormField, ItemPreview, HallNav, PriceStepper, RouterLink, Storeroom],
+  imports: [DatePicker, FormField, ItemPreview, HallNav, PriceStepper, RouterLink, Storeroom],
   templateUrl: './create-auction.html',
 })
 export class CreateAuction {
@@ -31,6 +34,7 @@ export class CreateAuction {
   protected readonly error = signal<string | null>(null);
   protected readonly quickError = signal<string | null>(null);
   protected readonly pending = signal(false);
+  protected readonly now = signal(new Date());
   protected readonly items = signal<InventoryItem[] | null>(null);
 
   protected readonly presets = QUICK_LIST;
@@ -57,6 +61,8 @@ export class CreateAuction {
   });
 
   constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), NOW_REFRESH_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     this.http.get<InventoryItem[]>('/api/inventory').subscribe({
       next: (all) => this.items.set(all.filter((i) => i.status === 'Available')),
       error: (err: unknown) => this.error.set(toApiError(err).message),
@@ -69,6 +75,10 @@ export class CreateAuction {
     if (item !== undefined) {
       this.createForm.startingPrice().value.set(item.officialPrice);
     }
+  }
+
+  protected setEnds(value: string): void {
+    this.createForm.endsOn().value.set(value);
   }
 
   protected setPrice(price: number): void {

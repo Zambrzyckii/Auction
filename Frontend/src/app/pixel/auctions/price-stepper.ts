@@ -1,4 +1,12 @@
-import { Component, DestroyRef, computed, inject, input, linkedSignal, output } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 export const REPEAT_DELAY_MS = 400;
 export const REPEAT_EVERY_MS = 100;

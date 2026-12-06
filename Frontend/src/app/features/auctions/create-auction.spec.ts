@@ -205,6 +205,22 @@ describe('CreateAuction', () => {
     });
   });
 
+  describe('ends on', () => {
+    it('takes the end from the calendar', async () => {
+      http.expectOne('/api/inventory').flush([item({ publicItemId: 'a' })]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      el().querySelector<HTMLButtonElement>('app-date-picker button.open')!.click();
+      fixture.detectChanges();
+      el().querySelector<HTMLButtonElement>('app-date-picker button.chip')!.click();
+      await fixture.whenStable();
+      const input = el().querySelector<HTMLInputElement>('input[type=datetime-local]')!;
+      const lead = new Date(input.value).getTime() - Date.now();
+      expect(lead).toBeGreaterThan(59 * 60_000);
+      expect(lead).toBeLessThanOrEqual(60 * 60_000);
+    });
+  });
+
   describe('quick list', () => {
     function quickList(itemId: string, presetId: string): Promise<void> {
       return fixture.componentInstance['quickList'](itemId, presetId);

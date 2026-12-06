@@ -31,10 +31,7 @@
         Starting price
         <input type="number" [formField]="createForm.startingPrice" />
       </label>
-      <app-price-stepper
-        [value]="createForm.startingPrice().value()"
-        (change)="setPrice($event)"
-      />
+      <app-price-stepper [value]="createForm.startingPrice().value()" (change)="setPrice($event)" />
       @if (createForm.startingPrice().touched() && createForm.startingPrice().invalid()) {
         <p class="error">Starting price must be above zero.</p>
       }
@@ -42,6 +39,11 @@
         Ends on
         <input type="datetime-local" [formField]="createForm.endsOn" />
       </label>
+      <app-date-picker
+        [value]="createForm.endsOn().value()"
+        [now]="now()"
+        (change)="setEnds($event)"
+      />
       @if (createForm.endsOn().touched() && createForm.endsOn().invalid()) {
         <p class="error">The end must lie between one minute and 30 days from now.</p>
       }
