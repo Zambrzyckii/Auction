@@ -274,8 +274,15 @@ rules bind every change it makes.
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). A new lazy page skin needs its own
   entry, its own hide rule and its own `loadSkin` call, and its rules come after every global
-  partial in the cascade. The entry compiles on its own, so what its partials `@use` and emit
-  (`panels` here) is emitted again in it. Every skin rule sits under
+  partial in the cascade. The entry compiles on its own, so anything its partials `@use` that
+  emits CSS is emitted again in it. They may therefore use only mixin kits that emit no CSS
+  (`_panel-kit.scss` holds the `panel` and `row-list` mixins, `_panels.scss` uses and forwards it,
+  and `_tools.scss` emits nothing). A lazy sheet also stays in `head` after the page is left and
+  comes last in the cascade, so every rule in it is scoped to its page. The `tools.page(host)`
+  mixin wraps a partial in `tools.inside` plus the page host (`app-pawnshop`), and the few rules
+  that cannot nest (`main:has(> app-pawnshop)`, the `pawnshop` container rule and the `staging`
+  hide rule) start with the host themselves. The built `pawnshop-skin.css` was checked to hold no
+  selector without `app-pawnshop`, `app-bot-section` or `app-stock-section`. Every skin rule sits under
   `body:not(:has(app-welcome, app-door-page, app-hub))` through the `tools.inside` mixin, except two
   rules that sit on `:root` because the viewport scrollbar reads the root element. They are the
   `color-scheme` rule (`_base.scss:3-5`, for the scrollbar colours) and the wallet's

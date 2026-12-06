@@ -1,7 +1,7 @@
 @use 'tools';
 
-@include tools.inside {
-  app-pawnshop > h3 {
+@include tools.page('app-pawnshop') {
+  > h3 {
     position: relative;
     justify-self: start;
     padding: calc(var(--u) * 3) calc(var(--u) * 10);
@@ -22,8 +22,8 @@
       0 calc(var(--u) * 2) 0 #000;
   }
 
-  app-pawnshop > h3::before,
-  app-pawnshop > h3::after {
+  > h3::before,
+  > h3::after {
     content: '';
     position: absolute;
     top: calc(var(--u) * 6);
@@ -34,7 +34,7 @@
     box-shadow: inset var(--u) var(--u) 0 var(--m-slat);
   }
 
-  app-pawnshop > h3::after {
+  > h3::after {
     left: auto;
     right: calc(var(--u) * 3);
   }

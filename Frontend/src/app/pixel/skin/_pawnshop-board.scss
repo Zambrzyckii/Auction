@@ -9,7 +9,7 @@ $tag: 'table.tiers td.tier-price, app-bot-section ul.upgrades .up-price';
 $line: 'table.tiers td.tier-every, table.tiers td.tier-payout, table.stock td.stock-price, table.stock td.stock-payout';
 $chunky: 'button.buy-premises, button.buy-bot, button.withdraw';
 
-@include tools.inside {
+@include tools.page('app-pawnshop') {
   p.premises-terms {
     position: relative;
     padding: calc(var(--u) * 15) calc(var(--u) * 5) calc(var(--u) * 5);
