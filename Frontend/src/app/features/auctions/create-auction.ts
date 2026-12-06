@@ -15,7 +15,7 @@ import { toApiError } from '../../core/api/api-error';
 import { InventoryItem } from '../../core/api/models';
 import { HallNav } from '../../pixel/auctions/hall-nav';
 import { ItemPreview } from '../../pixel/items/item-preview';
-import { endsOnUtc } from './auction-rules';
+import { QUICK_LIST, endsOnUtc, quickListing } from './auction-rules';
 
 @Component({
   selector: 'app-create-auction',
@@ -45,6 +45,31 @@ export class CreateAuction {
       next: (all) => this.items.set(all.filter((i) => i.status === 'Available')),
       error: (err: unknown) => this.error.set(toApiError(err).message),
     });
+  }
+
+  protected async quickList(itemId: string, presetId: string): Promise<void> {
+    const item = this.items()?.find((i) => i.publicItemId === itemId);
+    const preset = QUICK_LIST.find((p) => p.id === presetId);
+    if (this.pending() || item === undefined || preset === undefined) {
+      return;
+    }
+    this.error.set(null);
+    this.pending.set(true);
+    try {
+      const { startingPrice, endsOn } = quickListing(preset, item.officialPrice, new Date());
+      const response = await firstValueFrom(
+        this.http.post<{ publicAuctionId: string }>('/api/auctions', {
+          itemId,
+          startingPrice,
+          endsOn,
+        }),
+      );
+      await this.router.navigate(['/auctions', response.publicAuctionId]);
+    } catch (err) {
+      this.error.set(toApiError(err).message);
+    } finally {
+      this.pending.set(false);
+    }
   }
 
   protected async submitForm(): Promise<void> {

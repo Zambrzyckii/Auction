@@ -38,8 +38,9 @@ rules bind every change it makes.
 - Existing templates keep every class name, element type and visible text that a spec selects or
   asserts. New styling hooks onto them or wraps markup in new presentational components.
 - Existing `.ts` files keep their logic. They may gain imports and `imports` entries. The one
-  exception is the auction list (`features/auctions/auction-list.ts` and `auction-rules.ts`), which
-  gained the leader, outbid and fast bid logic on the owner's request of 2026-12-05.
+  exceptions are the auction list (`features/auctions/auction-list.ts` and `auction-rules.ts`), which
+  gained the leader, outbid and fast bid logic on the owner's request of 2026-12-05, and the quick
+  list in `features/auctions/create-auction.ts` and `auction-rules.ts` of 2026-12-06.
 - The look lives in new files under `src/app/pixel/`, apart from the logic in `core/` and
   `features/`. `pixel/street/` holds the canvas scenes, whose drawing modules import nothing from
   Angular. `pixel/<feature>/` holds the frame that a page of `features/<feature>/` wraps itself in,
@@ -347,6 +348,21 @@ rules bind every change it makes.
     host like the bank scene, a bordered `.room` that scrolls sideways inside itself around a
     pixelated `canvas.scene`.
   - `create-auction.html` has `app-item-preview` in the listing form.
+  - The quick list rules are `QUICK_LIST` (`shop-price` 100% for 60 min, `quick-flip` 80% for 15 min
+    and `long-haul` 120% for 1440 min, each with `id`, `label`, `factor` and `minutes`) and the pure
+    `quickListing(preset, officialPrice, now)` in `auction-rules.ts`, which returns the starting price
+    (`Math.max(1, Math.round(officialPrice * factor))`) and the end as an ISO UTC string. The
+    backend only needs a price above zero and an end between one minute and 30 days from now.
+    `CreateAuction.quickList(itemId, presetId)` posts the same body as `submitForm`, shares its
+    `pending` and `error` signals, does nothing while `pending` is set or when the item or preset is
+    unknown, and navigates to the new auction on success.
+  - `pixel/storeroom/hold-button.*` is `app-hold-button`, the hold-to-press button of the quick
+    list. It is a sibling of `app-fast-bid` and not a reuse, because the fast bid has its `+5%` tag,
+    its `Locking funds` text and its `Keep holding to bid.` note fixed in its template and `.ts`,
+    which the quick list may not change. It takes `label`, `detail`, `pending` and `disabled`, emits
+    `fire` after `HOLD_MS` and imports `HOLD_MS` and `HINT_MS` from `pixel/auctions/fast-bid.ts`. An
+    early release shows `Keep holding` in the label for `HINT_MS`, and a `pending` or `disabled`
+    button is `aria-disabled` and never starts a hold.
   - `inventory.html` has `app-workshop`, `app-shelf-sort` and `ul.shelf` (with `.picking` while the
     workshop is in picking mode) of `li.card` (with `.fresh` on the crafted card). A card holds `.pick`, `.name`,
     `.rarity`, `.price`, `.cue`, `.status`, `.fit` and `.sell`. Its checkbox is `[disabled]` while a

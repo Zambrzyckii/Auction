@@ -106,4 +106,84 @@ describe('CreateAuction', () => {
     req.flush({ publicAuctionId: 'new-id' }, { status: 201, statusText: 'Created' });
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/auctions', 'new-id']));
   });
+
+  describe('quick list', () => {
+    function quickList(itemId: string, presetId: string): Promise<void> {
+      return fixture.componentInstance['quickList'](itemId, presetId);
+    }
+
+    beforeEach(async () => {
+      http.expectOne('/api/inventory').flush([item({ publicItemId: 'a', officialPrice: 250 })]);
+      await fixture.whenStable();
+    });
+
+    it('posts the preset price and an end time of that many minutes from now', async () => {
+      const before = Date.now();
+      const done = quickList('a', 'quick-flip');
+      const req = http.expectOne('/api/auctions');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body.itemId).toBe('a');
+      expect(req.request.body.startingPrice).toBe(200);
+      const lead = new Date(req.request.body.endsOn).getTime() - before;
+      expect(lead).toBeGreaterThanOrEqual(15 * 60_000);
+      expect(lead).toBeLessThan(15 * 60_000 + 5000);
+      expect(String(req.request.body.endsOn)).toMatch(/Z$/);
+      req.flush({ publicAuctionId: 'new-id' }, { status: 201, statusText: 'Created' });
+      await done;
+    });
+
+    it('is pending until the post returns and then opens the new auction', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const done = quickList('a', 'shop-price');
+      expect(fixture.componentInstance['pending']()).toBe(true);
+      http
+        .expectOne('/api/auctions')
+        .flush({ publicAuctionId: 'new-id' }, { status: 201, statusText: 'Created' });
+      await done;
+      expect(navigate).toHaveBeenCalledWith(['/auctions', 'new-id']);
+      expect(fixture.componentInstance['pending']()).toBe(false);
+      expect(fixture.componentInstance['error']()).toBeNull();
+    });
+
+    it('shows the server error, clears pending and stays on the page', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const done = quickList('a', 'long-haul');
+      http
+        .expectOne('/api/auctions')
+        .flush({ error: 'Item is locked' }, { status: 400, statusText: 'Bad Request' });
+      await done;
+      expect(fixture.componentInstance['error']()).toBe('Item is locked');
+      expect(fixture.componentInstance['pending']()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('clears an earlier error when it starts', async () => {
+      const failed = quickList('a', 'long-haul');
+      http.expectOne('/api/auctions').flush({ error: 'Nope' }, { status: 400, statusText: 'Bad' });
+      await failed;
+      expect(fixture.componentInstance['error']()).toBe('Nope');
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const again = quickList('a', 'long-haul');
+      expect(fixture.componentInstance['error']()).toBeNull();
+      http.expectOne('/api/auctions').flush({ publicAuctionId: 'x' });
+      await again;
+    });
+
+    it('does nothing for a second press while one is pending', async () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const first = quickList('a', 'shop-price');
+      await quickList('a', 'quick-flip');
+      const req = http.expectOne('/api/auctions');
+      expect(req.request.body.startingPrice).toBe(250);
+      req.flush({ publicAuctionId: 'new-id' });
+      await first;
+    });
+
+    it('ignores an unknown item or preset', async () => {
+      await quickList('missing', 'shop-price');
+      await quickList('a', 'missing');
+      http.expectNone('/api/auctions');
+      expect(fixture.componentInstance['pending']()).toBe(false);
+    });
+  });
 });

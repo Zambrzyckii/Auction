@@ -1,0 +1,19 @@
+<button
+  type="button"
+  [attr.aria-disabled]="blocked() ? 'true' : null"
+  [attr.aria-busy]="pending() ? 'true' : null"
+  (pointerdown)="pointerDown($event)"
+  (pointerup)="abort()"
+  (pointercancel)="abort()"
+  (pointerleave)="abort()"
+  (keydown)="keyDown($event)"
+  (keyup)="keyUp($event)"
+  (blur)="abort()"
+  (contextmenu)="$event.preventDefault()"
+>
+  <span class="hb-label" aria-live="polite">{{ shownLabel() }}</span>
+  @if (detail() !== '' && !pending()) {
+    <span class="hb-detail">{{ detail() }}</span>
+  }
+  <i class="hb-fill"></i>
+</button>

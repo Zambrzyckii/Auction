@@ -1,0 +1,114 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  width: 100%;
+  min-height: 44px;
+  overflow: hidden;
+  padding: calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 3);
+  font: 16px/16px var(--m-pixel);
+  text-transform: uppercase;
+  color: var(--m-ink);
+  background: linear-gradient(var(--m-taxi-hi) 0 var(--u), var(--m-taxi) var(--u));
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    inset 0 var(--u) 0 #fff3b0,
+    inset 0 calc(var(--u) * -3) 0 var(--m-taxi-lo),
+    inset 0 calc(var(--u) * -4) 0 var(--m-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button:hover {
+  transform: translateY(calc(var(--u) * -1));
+  filter: brightness(1.08);
+}
+
+button:focus-visible {
+  outline: var(--u) solid var(--m-taxi-hi);
+  outline-offset: var(--u);
+}
+
+:host([data-holding]) button,
+:host([data-holding]) button:hover,
+button:active {
+  transform: translateY(var(--u));
+  filter: none;
+  padding-bottom: calc(var(--u) * 2);
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-taxi-lo),
+    inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+}
+
+button[aria-disabled='true'],
+button[aria-disabled='true']:hover,
+button[aria-disabled='true']:active {
+  color: var(--m-mute);
+  background: var(--m-panel2);
+  filter: none;
+  transform: none;
+  cursor: not-allowed;
+  padding-bottom: calc(var(--u) * 2);
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-panel-hi),
+    inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+}
+
+button[aria-disabled='true'][aria-busy='true'] {
+  color: var(--m-taxi-hi);
+}
+
+.hb-label,
+.hb-detail {
+  position: relative;
+  z-index: 1;
+}
+
+.hb-detail {
+  padding: 0 var(--u);
+  color: var(--m-taxi-hi);
+  background: var(--m-ink);
+}
+
+.hb-fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(23 18 28 / 0.38);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+:host([data-holding]) .hb-fill {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: transform 0.14s var(--m-ease);
+  }
+
+  :host([data-holding]) .hb-fill {
+    animation: hb-hold 450ms linear both;
+  }
+
+  @keyframes hb-hold {
+    0% {
+      transform: scaleX(0);
+    }
+
+    100% {
+      transform: scaleX(1);
+    }
+  }
+}

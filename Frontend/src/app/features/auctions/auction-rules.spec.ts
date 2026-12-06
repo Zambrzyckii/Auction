@@ -1,6 +1,7 @@
 import { Auction, AuctionBid, MyAuction } from '../../core/api/models';
 import {
   FAST_CONFIRM_MS,
+  QUICK_LIST,
   auctionGroups,
   endsOnUtc,
   fastBidAmount,
@@ -9,6 +10,7 @@ import {
   isBidConfirmed,
   leaderIds,
   outbidBetween,
+  quickListing,
   settleFastBid,
 } from './auction-rules';
 
@@ -225,5 +227,50 @@ describe('leaderIds', () => {
       mine({ currentWinningUserId: 'cy' }),
     ];
     expect(leaderIds(rows, 'me')).toEqual(['bo', 'cy']);
+  });
+});
+
+describe('quickListing', () => {
+  const now = new Date('2026-12-06T10:00:00.000Z');
+  const preset = (id: string) => QUICK_LIST.find((p) => p.id === id)!;
+
+  it('lists three presets with ids, labels, factors and minutes', () => {
+    expect(QUICK_LIST.map((p) => [p.label, p.factor, p.minutes])).toEqual([
+      ['Shop price · 1 h', 1, 60],
+      ['Quick flip · 15 min', 0.8, 15],
+      ['Long haul · 24 h', 1.2, 1440],
+    ]);
+    expect(new Set(QUICK_LIST.map((p) => p.id)).size).toBe(3);
+  });
+
+  it('starts at the official price and ends in an hour for the shop price', () => {
+    expect(quickListing(preset('shop-price'), 250, now)).toEqual({
+      startingPrice: 250,
+      endsOn: '2026-12-06T11:00:00.000Z',
+    });
+  });
+
+  it('starts at 80 percent and ends in 15 minutes for the quick flip', () => {
+    expect(quickListing(preset('quick-flip'), 250, now)).toEqual({
+      startingPrice: 200,
+      endsOn: '2026-12-06T10:15:00.000Z',
+    });
+  });
+
+  it('starts at 120 percent and ends in a day for the long haul', () => {
+    expect(quickListing(preset('long-haul'), 250, now)).toEqual({
+      startingPrice: 300,
+      endsOn: '2026-12-07T10:00:00.000Z',
+    });
+  });
+
+  it('rounds the price to a whole number', () => {
+    expect(quickListing(preset('quick-flip'), 33, now).startingPrice).toBe(26);
+    expect(quickListing(preset('long-haul'), 33, now).startingPrice).toBe(40);
+  });
+
+  it('never goes below one', () => {
+    expect(quickListing(preset('quick-flip'), 1, now).startingPrice).toBe(1);
+    expect(quickListing(preset('shop-price'), 0, now).startingPrice).toBe(1);
   });
 });
