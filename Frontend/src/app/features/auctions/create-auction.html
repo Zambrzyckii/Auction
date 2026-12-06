@@ -31,6 +31,10 @@
         Starting price
         <input type="number" [formField]="createForm.startingPrice" />
       </label>
+      <app-price-stepper
+        [value]="createForm.startingPrice().value()"
+        (change)="setPrice($event)"
+      />
       @if (createForm.startingPrice().touched() && createForm.startingPrice().invalid()) {
         <p class="error">Starting price must be above zero.</p>
       }

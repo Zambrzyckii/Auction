@@ -100,7 +100,27 @@
     justify-self: center;
   }
 
-  app-create-auction form > label + .error {
+  app-create-auction form > :is(label, app-price-stepper) + .error {
     margin-top: calc(var(--u) * -3);
+  }
+
+  app-create-auction form input[type='number'] {
+    padding-right: calc(var(--u) * 24);
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  app-create-auction form input[type='number']::-webkit-inner-spin-button,
+  app-create-auction form input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  app-create-auction form > app-price-stepper {
+    align-items: flex-end;
+    justify-self: end;
+    height: 0;
+    margin: calc(var(--u) * -5) calc(var(--u) * 2) 0 0;
+    transform: translateY(calc(var(--u) * -2));
   }
 }

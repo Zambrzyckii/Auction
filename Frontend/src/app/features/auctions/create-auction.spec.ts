@@ -186,6 +186,16 @@ describe('CreateAuction', () => {
       expect(priceInput().value).toBe('120');
     });
 
+    it('follows the price stepper', async () => {
+      pick('a');
+      await fixture.whenStable();
+      el()
+        .querySelector('button[aria-label="Raise the price"]')!
+        .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+      await fixture.whenStable();
+      expect(priceInput().value).toBe('43');
+    });
+
     it('leaves the price alone for the empty option', async () => {
       pick('a');
       await fixture.whenStable();

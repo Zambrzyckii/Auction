@@ -14,13 +14,14 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { InventoryItem } from '../../core/api/models';
 import { HallNav } from '../../pixel/auctions/hall-nav';
+import { PriceStepper } from '../../pixel/auctions/price-stepper';
 import { ItemPreview } from '../../pixel/items/item-preview';
 import { Storeroom, StoreroomItem, StoreroomPick } from '../../pixel/storeroom/storeroom';
 import { QUICK_LIST, endsOnUtc, quickListing, quickPrice } from './auction-rules';
 
 @Component({
   selector: 'app-create-auction',
-  imports: [FormField, ItemPreview, HallNav, RouterLink, Storeroom],
+  imports: [FormField, ItemPreview, HallNav, PriceStepper, RouterLink, Storeroom],
   templateUrl: './create-auction.html',
 })
 export class CreateAuction {
@@ -68,6 +69,10 @@ export class CreateAuction {
     if (item !== undefined) {
       this.createForm.startingPrice().value.set(item.officialPrice);
     }
+  }
+
+  protected setPrice(price: number): void {
+    this.createForm.startingPrice().value.set(price);
   }
 
   protected onPick(pick: StoreroomPick): void {
