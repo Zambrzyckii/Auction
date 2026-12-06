@@ -275,7 +275,8 @@ rules bind every change it makes.
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
   (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, and
-  `app-bank-scene` loads it). Both pages share the CSS-free kit `_counter-kit.scss`, whose mixins
+  `app-bank-scene` loads it). The casino is the third one (`casino-skin.scss` uses
+  `_casino-window.scss`, and the three casino scenes load it). The pages share the CSS-free kit `_counter-kit.scss`, whose mixins
   are `chunky` (the button, with a stretch flag and colour parameters), `stamp` (the rotated ink
   stamp), `stamped-note`, `sign-plate` (the riveted `h3` sign) and `sticky-window` (the size
   container and the two column sticky rule). The built `pawnshop-skin.css` and `bank-skin.css`
@@ -308,7 +309,7 @@ rules bind every change it makes.
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
   `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`,
-  `_bank-loans.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
+  `_bank-loans.scss`, `_casino-window.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
   `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`, `_profiles.scss`, `_player-card.scss`,
   `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -543,15 +544,24 @@ rules bind every change it makes.
     been fed and settled. A refused POST releases the hold (`roulette.ts:134`, `blackjack.ts:185`),
     and the restored in-progress hand does not hold. In jsdom no room boots, so the scene reports at
     once and the page releases in the same change detection.
-  - `_casino.scss` seats the roulette forms beside the table on a wide window. The `main` that
-    holds `app-roulette` is the container `roulette` (`_casino.scss:84-86`), and from a `main` 1550
-    px wide (`@container roulette (min-width: 1550px)`, `:88`) the page grid has two columns, the
-    forms on the left and the scene on the right across 24 rows, with the scene column at least
-    `960px + var(--u) * 2`, so the frame is 960 px wide and `Room.resize` picks scale 2 with nothing
-    trimmed. Below that the page stays one column. The rule has no media query, as the global stylesheet may hold none.
-    Blackjack has the same rule under its own container `blackjack` (`_casino.scss:110-134`), with the
-    same 1550 px threshold and columns, so the chip balance, the table section with Hit, Stand and
-    Double, the deal form and the history sit left and the scene sits right.
+  - The lazy casino skin (`casino-skin.scss`, loaded by `app-cage-scene`, `app-roulette-scene` and
+    `app-blackjack-scene` through `loadSkin(inject(DOCUMENT), 'casino-skin')`) seats the three
+    pages. `_casino-window.scss` gives each scene `.room` a 24 px frame, `border-image:
+    url('/pixel/casino/<page>-frame.png') 12 / 24px repeat`, at most 1008 px wide and centred, so
+    the room runs at scale 2 (400 px tall, 448 px framed). The `main` that holds `app-casino`,
+    `app-roulette` or `app-blackjack` is the size container `casino`, `roulette` or `blackjack`
+    with `overflow-x: clip` (the `sticky-window` mixin of the kit), and from a `main` 1550 px wide
+    the page grid has two columns, the controls on the left and the scene on the right across 24
+    rows, sticky at `top: max(0px, round(down, calc(50vh - 224px), 1px))`, so the window sits in the
+    vertical middle of the right column for the whole scroll. These rules moved out of
+    `_casino.scss`, which keeps only the `.room` frame fallback, the `rolling` and `dealing` hide
+    rules and the card spans. `_lazy.scss` hides `app-casino`, `app-roulette` and `app-blackjack`
+    until the sheet loads, and the sheet shows them again as its last rule. The three frames are
+    36 by 36 art px 9-slice PNGs in `public/pixel/casino/` (`cage-frame.png`,
+    `roulette-frame.png`, `blackjack-frame.png`), black lacquer between gold lines with dentil
+    ticks, a dark inner shadow and a stepped corner plate with an emblem (gold coins, red and
+    black diamonds, the four suits). The generator is a one-off script outside the app
+    (`.superpowers/ui/fixes-2026-12-06/casino/frame.mjs`) and only the PNGs are committed.
   - `bank.html` and `transfers.html` have additions between them. Both have `<app-bank-scene>` right
     after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format` inputs
     on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has

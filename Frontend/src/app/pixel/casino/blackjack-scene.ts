@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -15,6 +16,7 @@ import type { BlackjackRoom, BlackjackRoomOpts } from './blackjack-room';
 import { DealStage } from './blackjack-stage';
 import type { TableHand } from './blackjack-watch';
 import { prefersReducedMotion, RoomHost, roomDeps } from './room-host';
+import { loadSkin } from '../skin/lazy-skin';
 import type { StreetBootDeps } from '../street/street-boot';
 
 export function blackjackRoomDeps(): StreetBootDeps<BlackjackRoomOpts, BlackjackRoom> {
@@ -52,6 +54,7 @@ export class BlackjackScene {
   });
 
   constructor() {
+    void loadSkin(inject(DOCUMENT), 'casino-skin');
     effect(() => {
       const hand = this.hand();
       untracked(() => this.stage.see(hand, this.host.visible));

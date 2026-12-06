@@ -1,0 +1,22 @@
+@use 'tools';
+@use 'counter-kit';
+
+@mixin frame($host, $scene, $name) {
+  @include tools.page($host) {
+    #{$scene} .room {
+      border: 24px solid transparent;
+      border-image: url('/pixel/casino/#{$name}-frame.png') 12 / 24px repeat;
+      image-rendering: pixelated;
+      max-width: 1008px;
+      margin-inline: auto;
+    }
+  }
+}
+
+@include frame('app-casino', 'app-cage-scene', cage);
+@include frame('app-roulette', 'app-roulette-scene', roulette);
+@include frame('app-blackjack', 'app-blackjack-scene', blackjack);
+
+@include counter-kit.sticky-window('app-casino', 'app-cage-scene', casino);
+@include counter-kit.sticky-window('app-roulette', 'app-roulette-scene', roulette);
+@include counter-kit.sticky-window('app-blackjack', 'app-blackjack-scene', blackjack);
