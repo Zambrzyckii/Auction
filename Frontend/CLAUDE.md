@@ -948,6 +948,14 @@ rules bind every change it makes.
   `4u` padding and a `3u` gap. `_base.scss` sets `max-width: none` on `main` because
   `src/styles.scss:18` still caps `main` at 56rem outside the skin, so deleting the declaration
   narrows every inner page to 896 px.
+  `_links.scss` styles every link under `main` by context, as a pressed ghost button with a hover
+  lift and the skin's focus ring and no underline. A link in a `p` is a full button, and a `p` with
+  two or more links becomes a wrapping row with `font-size: 0`, which hides the ` · ` between them
+  without a template change. A link in a `td` or `th` is a compact chip, and a link in a `li` or a
+  `p.buy-first` (running text) is an inline chip, so a new paragraph that mixes text and a link
+  needs its class added to that list. The links that keep their own look are listed in `$own`
+  (`nav a`, `td.act > a`, `.wallet-link`, `.wars a`). The login and register links sit in the door
+  sheet, so `pixel/auth/_door-sheet.scss` gives them the same inline chip in paper colours.
   `_wallet.scss` lays the three wallet rows over the wallet desk as plates with a figure under each
   and sets the container, the scale and the layout of the desk, see `pixel/wallet/` above.
   Every page `h2` is visually hidden by `main h2:not(app-warehouse-detail > h2)` in `_base.scss`

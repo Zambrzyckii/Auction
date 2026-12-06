@@ -1,0 +1,69 @@
+@use 'tools';
+@use 'controls';
+
+$own: 'nav a, .act > a, .wallet-link, .wars a';
+
+@mixin press {
+  &:hover {
+    color: var(--m-taxi-hi);
+    transform: translateY(calc(var(--u) * -1));
+  }
+
+  &:active {
+    transform: translateY(var(--u));
+    box-shadow: inset 0 calc(var(--u) * 2) 0 var(--m-ink);
+  }
+
+  &:focus-visible {
+    clip-path: none;
+    outline-offset: var(--u);
+  }
+}
+
+@include tools.inside {
+  main p:not(.buy-first) > a:not(#{$own}) {
+    @include controls.tag;
+    @include controls.ghost;
+    @include press;
+  }
+
+  main p:has(> a + a) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: calc(var(--u) * 1.5);
+    row-gap: calc(var(--u) * 3);
+    font-size: 0;
+    line-height: 0;
+  }
+
+  main :is(td, th) a:not(#{$own}) {
+    @include controls.tag;
+    @include controls.ghost;
+    @include press;
+    padding: var(--u) calc(var(--u) * 3);
+  }
+
+  main :is(li, p.buy-first) a:not(#{$own}) {
+    display: inline-block;
+    padding: 0 calc(var(--u) * 2);
+    color: var(--m-text);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    border: var(--u) solid var(--m-ink);
+    background: var(--m-panel2);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel-hi),
+      inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+    @include press;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @include tools.inside {
+    main a:not(#{$own}) {
+      transition: none;
+    }
+  }
+}

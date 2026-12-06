@@ -72,18 +72,8 @@
     justify-self: start;
   }
 
-  :is(app-auction-detail, app-create-auction) > p.back a {
-    text-decoration: none;
-  }
-
   :is(app-auction-detail, app-create-auction) > p.back a::before {
     content: '< ';
-  }
-
-  :is(app-auction-detail, app-create-auction) > p.back a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: var(--u);
-    text-underline-offset: calc(var(--u) * 2);
   }
 
   app-auction-list > h2 + p {
