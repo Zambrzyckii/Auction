@@ -6,7 +6,7 @@
   [canBuy]="buyProblem() === null"
 />
 @if (offers(); as catalog) {
-  <p>
+  <p class="premises-terms">
     Premises price: {{ catalog.premisesPrice | number }}, required turnover:
     {{ catalog.premisesRequiredTurnover | number }}
   </p>
@@ -36,7 +36,7 @@
   <p>Loading the offers…</p>
 }
 @if (walletPoller.value(); as wallet) {
-  <p>
+  <p class="funds">
     Available funds: {{ wallet.availableFunds | number }}, lifetime turnover:
     {{ wallet.lifetimeTurnover | number }}
   </p>

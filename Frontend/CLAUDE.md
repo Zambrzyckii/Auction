@@ -354,6 +354,14 @@ rules bind every change it makes.
     panels on the left and the scene on the right, sticky at `calc(var(--u) * 4)` while the left
     column scrolls. That `main` gets `overflow-x: clip`, because `main:has(table)` in `_tables.scss`
     would otherwise make it a scrolling ancestor and switch the stickiness off, as on the war page.
+    The premises paragraph has the class `premises-terms` and the funds paragraph `funds`, and
+    `_pawnshop-board.scss` dresses them as a `FOR SALE` deed plate and a receipt strip, with the
+    labels drawn by CSS `content`. `table.tiers` is a cork board of hire cards, one per tier row
+    (grid of 220 px cards, header row clipped to 1 px like `_lots.scss`). The cells are read by
+    position, so a reordered column breaks the card (name band, rarity chip, price tag, `Every`
+    and `Payout` lines). A Legendary card gets the gold edge of `_hall.scss` with its own
+    `pawn-edge` pulse. The `hire-card`, `pin` and `rarity-edges` mixins of that partial are the
+    card look the bot upgrades reuse.
   - `create-auction.html` has `app-item-preview` in the listing form and `<app-storeroom>` after the form, and after the `No available items` paragraph when there are none.
   - The listing form is one centred column. `_forms.scss` gives `app-create-auction form:has(app-item-preview)` a `max-width` of 440px with auto side margins, centres the preview in it and pulls a `p.error` up under its label, so an error appearing or clearing moves nothing sideways. The two-column rules of `_auction.scss` (`form > button[type='submit']` with `grid-column: 2`) sit under `app-auction-detail` and never reach this form.
   - `create-auction.html` has `(change)="onItemChange($event)"` on the item select. `onItemChange` reads the value from the event target and, for an item of `items()`, writes its `officialPrice` into the starting price. A typed price stays until the item changes again, and the empty option changes nothing. It is a handler and not an effect on purpose, because an effect would run after a price typed in the same tick and overwrite it.

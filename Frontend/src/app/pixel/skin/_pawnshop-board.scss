@@ -1,0 +1,300 @@
+@use 'tools';
+
+$cork: "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%20shape-rendering%3D'crispEdges'%3E%3Cg%20fill%3D'%23684a2c'%3E%3Crect%20x%3D'2'%20y%3D'1'%20width%3D'2'%20height%3D'1'%2F%3E%3Crect%20x%3D'11'%20y%3D'4'%20width%3D'1'%20height%3D'2'%2F%3E%3Crect%20x%3D'6'%20y%3D'9'%20width%3D'2'%20height%3D'1'%2F%3E%3Crect%20x%3D'13'%20y%3D'12'%20width%3D'2'%20height%3D'1'%2F%3E%3Crect%20x%3D'1'%20y%3D'13'%20width%3D'1'%20height%3D'2'%2F%3E%3C%2Fg%3E%3Cg%20fill%3D'%23a78358'%3E%3Crect%20x%3D'8'%20y%3D'2'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'3'%20y%3D'6'%20width%3D'2'%20height%3D'1'%2F%3E%3Crect%20x%3D'12'%20y%3D'9'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'7'%20y%3D'13'%20width%3D'1'%20height%3D'1'%2F%3E%3Crect%20x%3D'14'%20y%3D'1'%20width%3D'1'%20height%3D'1'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E";
+
+@mixin rarity-edges {
+  --pawn-edge: var(--m-common);
+
+  &:has(.rarity[data-rarity='Rare']) {
+    --pawn-edge: var(--m-rare);
+  }
+
+  &:has(.rarity[data-rarity='Epic']) {
+    --pawn-edge: var(--m-epic);
+  }
+
+  &:has(.rarity[data-rarity='Legendary']) {
+    --pawn-edge: var(--m-legend);
+  }
+}
+
+@mixin hire-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: calc(var(--u) * 3);
+  padding: 0 0 calc(var(--u) * 4);
+  color: var(--m-ink);
+  background: var(--m-paper);
+  border: var(--u) solid var(--m-ink);
+  box-shadow:
+    inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+    0 var(--u) 0 #2e2012;
+}
+
+@mixin pin {
+  content: '';
+  position: absolute;
+  top: calc(var(--u) * 2);
+  left: calc(var(--u) * 2);
+  z-index: 2;
+  width: calc(var(--u) * 3);
+  height: calc(var(--u) * 3);
+  background: var(--m-red-hi);
+  box-shadow:
+    inset var(--u) var(--u) 0 #f3a08c,
+    0 0 0 var(--u) var(--m-ink);
+  pointer-events: none;
+}
+
+@include tools.inside {
+  p.premises-terms {
+    position: relative;
+    display: block;
+    padding: calc(var(--u) * 15) calc(var(--u) * 5) calc(var(--u) * 5);
+    font: 27px/27px var(--m-head);
+    color: var(--m-ink);
+    background: var(--m-paper);
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+      0 var(--u) 0 #2e2012;
+    overflow-wrap: anywhere;
+  }
+
+  p.premises-terms::before {
+    content: 'For sale';
+    position: absolute;
+    inset: 0 0 auto;
+    padding: calc(var(--u) * 2) calc(var(--u) * 5);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: calc(var(--u) * 2);
+    color: var(--m-paper);
+    background: var(--m-red-lo);
+    box-shadow: inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+  }
+
+  p.premises-terms::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--u) * 3);
+    right: calc(var(--u) * 3);
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 3);
+    background: var(--m-paper2);
+    box-shadow: inset var(--u) var(--u) 0 var(--m-ink);
+  }
+
+  p.funds {
+    position: relative;
+    padding: calc(var(--u) * 4) calc(var(--u) * 5);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    color: var(--m-ink);
+    background: var(--m-paper);
+    border-block: var(--u) dashed var(--m-ink);
+    box-shadow:
+      inset calc(var(--u) * 2) 0 0 var(--m-green),
+      0 var(--u) 0 #000;
+    overflow-wrap: anywhere;
+  }
+
+  p.funds::before {
+    content: 'Receipt';
+    display: block;
+    margin-bottom: calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-slat);
+  }
+
+  table.tiers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: calc(var(--u) * 5) calc(var(--u) * 4);
+    padding: calc(var(--u) * 5);
+    background: #8b6b47 url($cork) 0 0 / calc(var(--u) * 16) calc(var(--u) * 16);
+    border: calc(var(--u) * 2) solid #3b2a18;
+    box-shadow:
+      inset 0 0 0 var(--u) #5a4128,
+      inset 0 calc(var(--u) * 2) 0 rgb(0 0 0 / 0.28);
+  }
+
+  table.tiers::before {
+    content: 'Help wanted';
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: calc(var(--u) * 2) calc(var(--u) * 5);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: calc(var(--u) * 2);
+    color: var(--m-taxi-hi);
+    background: var(--m-ink);
+    border: var(--u) solid #000;
+    box-shadow: 0 var(--u) 0 #2e2012;
+  }
+
+  table.tiers tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.tiers tr:has(> td) {
+    @include rarity-edges;
+    @include hire-card;
+  }
+
+  table.tiers tr:has(> td)::before {
+    @include pin;
+  }
+
+  table.tiers tr:has(> td):hover > td {
+    background: none;
+  }
+
+  table.tiers tr:has(> td) > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-ink);
+  }
+
+  table.tiers td:nth-child(1) {
+    grid-column: 1 / -1;
+    order: 1;
+    padding: calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 3) calc(var(--u) * 8);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    background: var(--pawn-edge);
+    border-bottom: var(--u) solid var(--m-ink);
+    overflow-wrap: anywhere;
+  }
+
+  table.tiers tr:has(> td):hover > td:nth-child(1) {
+    background: var(--pawn-edge);
+  }
+
+  table.tiers td:nth-child(2) {
+    order: 2;
+    margin-left: calc(var(--u) * 4);
+  }
+
+  table.tiers td:nth-child(3) {
+    order: 3;
+    position: relative;
+    margin: calc(var(--u) * 4) calc(var(--u) * 4) 0 0;
+    padding: calc(var(--u) * 5) calc(var(--u) * 3) var(--u);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    background:
+      linear-gradient(var(--m-ink), var(--m-ink)) 50% calc(var(--u) * 1.5) / calc(var(--u) * 2)
+        calc(var(--u) * 2) no-repeat,
+      var(--m-taxi);
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 var(--m-taxi-lo),
+      inset 0 calc(var(--u) * 5) 0 var(--m-taxi);
+  }
+
+  table.tiers tr:has(> td):hover > td:nth-child(3) {
+    background:
+      linear-gradient(var(--m-ink), var(--m-ink)) 50% calc(var(--u) * 1.5) / calc(var(--u) * 2)
+        calc(var(--u) * 2) no-repeat,
+      var(--m-taxi);
+  }
+
+  table.tiers td:nth-child(3)::before {
+    content: '$';
+  }
+
+  table.tiers td:nth-child(3)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% - var(--u) * 2);
+    width: var(--u);
+    height: calc(var(--u) * 6);
+    translate: -50% 0;
+    background: var(--m-ink);
+  }
+
+  table.tiers td:nth-child(4),
+  table.tiers td:nth-child(5) {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--u) * 3);
+    margin-inline: calc(var(--u) * 4);
+    padding-bottom: var(--u);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    border-bottom: var(--u) dotted var(--m-paper3);
+  }
+
+  table.tiers td:nth-child(4) {
+    order: 4;
+  }
+
+  table.tiers td:nth-child(5) {
+    order: 5;
+  }
+
+  table.tiers td:nth-child(4)::before,
+  table.tiers td:nth-child(5)::before {
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-slat);
+  }
+
+  table.tiers td:nth-child(4)::before {
+    content: 'Every';
+  }
+
+  table.tiers td:nth-child(5)::before {
+    content: 'Payout';
+  }
+
+  table.tiers tr:has(.rarity[data-rarity='Legendary']) {
+    border-color: var(--m-taxi-hi);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+      inset 0 0 0 var(--u) var(--m-taxi-hi),
+      0 0 0 var(--u) var(--m-ink),
+      0 0 18px 2px rgb(245 181 46 / 0.45);
+  }
+
+  table.tiers tr:has(.rarity[data-rarity='Legendary'])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--m-glint-soft);
+    opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    table.tiers tr:has(.rarity[data-rarity='Legendary'])::after {
+      animation: pawn-edge 3.2s ease-in-out infinite;
+    }
+
+    @keyframes pawn-edge {
+      0%,
+      100% {
+        opacity: 0.8;
+      }
+
+      50% {
+        opacity: 0.25;
+      }
+    }
+  }
+}
