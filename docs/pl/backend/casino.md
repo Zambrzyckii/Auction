@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/backend/casino.md](../../en/backend/casino.md)
 
-`AuctionServer.Modules.Casino` to pierwszy ciągły zlew pieniędzy w gospodarce: każdą grę gracz statystycznie przegrywa, a przewaga kasyna zabiera udział z każdego postawionego żetonu. Wejście jest darmowe. Gracz wymienia pieniądze z portfela 1:1 na żetony kasyna przez asynchroniczną sagę zakupu z Wallets, gra w ruletkę europejską i blackjacka synchronicznie na saldzie żetonów, a żetony wypłaca 1:1 z powrotem do portfela. Wypłacone pieniądze nigdy nie budują `LifetimeTurnover`, więc kasynem nie da się farmić bramek banku ani lombardu. Osiem endpointów żyje pod `/api/casino`, wszystkie za JWT. Każdy wynik losuje serwer, a przyszły frontend tylko go animuje.
+`AuctionServer.Modules.Casino` to pierwszy ciągły zlew pieniędzy w gospodarce. Każdą grę gracz statystycznie przegrywa, a przewaga kasyna zabiera udział z każdego postawionego żetonu. Wejście jest darmowe. Gracz wymienia pieniądze z portfela 1:1 na żetony kasyna przez asynchroniczną sagę zakupu z Wallets, gra w ruletkę europejską i blackjacka synchronicznie na saldzie żetonów, a żetony wypłaca 1:1 z powrotem do portfela. Wypłacone pieniądze nigdy nie budują `LifetimeTurnover`, więc kasynem nie da się farmić bramek banku ani lombardu. Osiem endpointów żyje pod `/api/casino`, wszystkie za JWT. Każdy wynik losuje serwer, a klient Angular tylko go animuje (zob. [frontend.md](../frontend.md)).
 
 ## Przegląd
 
@@ -13,7 +13,7 @@
 | Opcje | `Application/Options/CasinoOptions.cs` (`CasinoOptions`, `RouletteOptions`, `BlackjackOptions`) |
 | Handlery zdarzeń | `Application/Handlers/CasinoChipPurchaseCompletedEventHandler.cs`, `CasinoChipPurchaseRejectedEventHandler.cs` |
 | Domena | [`Domain/Entities/ChipAccount.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/ChipAccount.cs), [`ChipPurchase.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/ChipPurchase.cs), [`RouletteBet.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/RouletteBet.cs), [`RouletteSpin.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/RouletteSpin.cs), [`BlackjackHand.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/BlackjackHand.cs), `Domain/Cards/` (`Card`, `HandValue`, `ICardSource`), `Domain/Enums/` (`ChipPurchaseStatus`, `RouletteBetType`, `BlackjackHandStatus`, `BlackjackOutcome`, `BlackjackAction`), [`Domain/Exceptions/CasinoExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Exceptions/CasinoExceptions.cs) |
-| Infrastruktura | `Persistence/` (`CasinoDbContext`, `CasinoRepository`, `Migrations/`), `Configuration/`, `Inbox/`, [`Background/CasinoKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Background/CasinoKeeper.cs), `Random/` (`CasinoRandom`, [`ShoeCardSource`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Random/ShoeCardSource.cs)) |
+| Infrastruktura | `Persistence/` (`CasinoDbContext`, `CasinoRepository`, `Migrations/`), `Configuration/` (mapowania konta, zakupu, spinu, rozdania, outboxa i inboxa, to ostatnie w `ProcessedMessageConfiguration`), [`Background/CasinoKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Background/CasinoKeeper.cs), `Random/` (`CasinoRandom`, [`ShoeCardSource`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Random/ShoeCardSource.cs)) |
 
 [`CasinoModuleExtensions.AddCasinoModule`](../../../Backend/src/AuctionServer.Modules.Casino/CasinoModuleExtensions.cs) przyjmuje connection string i instancję `CasinoOptions` i waliduje ją na starcie. Kontrole wymagają obecności zagnieżdżonych sekcji `Roulette` i `Blackjack` (binder zostawia brakującą zagnieżdżoną sekcję jako `null`), `PurchaseTimeout` co najmniej 10 minut (horyzont dead letter, zobacz Decyzje), per gra `1 <= MinBet <= MaxBet` z oboma limitami całkowitymi, `MaxBetsPerSpin` w przedziale `[1, 50]` oraz `HandTimeout` w przedziale `[30 s, 1 d]`. Metoda rejestruje `CasinoDbContext`, hosted services `OutboxProcessor<CasinoDbContext>` (przez `AddOutboxProcessor`) i `CasinoKeeper`, singleton opcji, `ICasinoRandom` (produkcyjnie `RandomNumberGenerator.GetInt32`) i `ICardSource` (produkcyjnie `ShoeCardSource`) jako singletony oraz `ICasinoRepository` jako scoped. Jak Banking i Pawnshop moduł czyta i pisze przez EF Core: zapytania używają `AsNoTracking`, zapisy ładują śledzone encje chronione tokenami współbieżności `Version`.
 
@@ -28,7 +28,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Casino --startup-p
 dotnet test tests/AuctionServer.Modules.Casino.Tests
 ```
 
-Migracje żyją w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Persistence/Migrations). `20261017131446_Initial_Casino` tworzy tabele konta żetonów i zakupów (z filtrowanym unikalnym indeksem na jeden zakup w locie) oraz tabele outboxa i inboxa, `20261017133312_Add_Casino_Roulette` dodaje tabelę spinów z posiadaną tabelą zakładów, a `20261017134452_Add_Casino_Blackjack` dodaje tabelę rozdań blackjacka z kartami gracza i krupiera jako kolumnami `integer[]`.
+Migracje żyją w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Persistence/Migrations). `20261017131446_Initial_Casino` tworzy tabele konta żetonów i zakupów (z filtrowanym unikalnym indeksem na jeden zakup w locie) oraz tabele outboxa i inboxa, `20261017133312_Add_Casino_Roulette` dodaje tabelę spinów z posiadaną tabelą zakładów, `20261017134452_Add_Casino_Blackjack` dodaje tabelę rozdań blackjacka z kartami gracza i krupiera jako kolumnami `integer[]`, `20261101143652_Add_Outbox_Lease` dodaje kolumnę dzierżawy do tabeli outboxa, a `20261205123108_Tune_Outbox_Autovacuum` surowym SQL-em ustawia parametry autovacuum tabeli `CasinoOutboxMessages` (zob. [messaging.md](messaging.md)).
 
 ## Konfiguracja
 
@@ -65,7 +65,7 @@ Cała sekcja `Casino` z `appsettings.json` binduje się do `CasinoOptions`, a br
 | `Amount` | `numeric(18,2)` | pełne żetony, równe pobranym pieniądzom z portfela |
 | `Status` | `integer` | `Pending = 0`, `Completed = 1`, `Rejected = 2`, `Expired = 3`. Z `RequestedOn` w złożonym indeksie dla keepera |
 | `RequestedOn`, `ResolvedOn?` | `timestamptz` | |
-| `RejectionReason` | `text(256)?` | z Wallets albo `Purchase timed out` od keepera, czyszczony przez spóźnione zakończenie |
+| `RejectionReason` | `varchar(256)?` | z Wallets albo `Purchase timed out` od keepera, czyszczony przez spóźnione zakończenie |
 | `Version` | `uuid` | token współbieżności |
 
 `CasinoRouletteSpins` (niezmienny, bez `Version`) trzyma `Id` (`bigint`), unikalny `PublicSpinId`, `UserId`, wygrywającą kieszeń `Pocket` (`smallint`, 0-36), `TotalStake`, `TotalPayout` i `PlacedOn` z indeksem (`UserId`, `PlacedOn`); jego zakłady to posiadana kolekcja w `CasinoRouletteBets` (`Type`, `Selection?` dla numeru, tuzinu lub kolumny, `Stake`, `Payout`). `CasinoBlackjackHands` trzyma `Id` (`bigint`), unikalny `PublicHandId`, `UserId` (unikalny, dopóki `Status = 0`, jedno aktywne rozdanie na gracza), `Status` (`InProgress = 0`, `Completed = 1`), `Stake` (podwajaną w miejscu przez double), `Doubled`, `PlayerCards` i `DealerCards` jako kody kart 0-51 w `integer[]` (precedens `text[]` to `OutboxMessage.Errors`), `Outcome?` (`Win`, `Lose`, `Push`, `Blackjack`), `Payout?`, `AutoStood`, `StartedOn`, `LastActionOn` (ze `Status` w złożonym indeksie dla keepera), `CompletedOn?` i `Version`. `DealerCards[1]` to zakryta karta: dopóki rozdanie trwa, każde DTO pokazuje wyłącznie `VisibleDealerCards`, które ucina listę do odkrytej karty.
@@ -74,17 +74,17 @@ Cała sekcja `Casino` z `appsettings.json` binduje się do `CasinoOptions`, a br
 
 ## API
 
-Wszystkie osiem tras wymaga JWT.
+Wszystkie osiem tras wymaga JWT. Gdy limiter jest włączony, pięć tras POST liczy się do bucketu `hot-writes` per użytkownik, a pusty bucket odpowiada 429.
 
 | Metoda i trasa | Żądanie | Odpowiedź | Handler |
 |---|---|---|---|
 | `GET /api/casino` | brak | 200 z saldem żetonów, oboma licznikami lifetime, ostatnim zakupem ze statusem i powodem, aktywnym rozdaniem blackjacka (zakryta karta ukryta, `autoStandOn` liczone jako `lastActionOn` plus `Casino:Blackjack:HandTimeout`, więc klient odlicza do terminu keepera, nie znając timeoutu) i limitami obu stołów. Gracz, który nigdy nie kupił żetonów, dostaje saldo 0, nie 404, bo wejście jest darmowe | `GetCasinoQueryHandler` |
-| `POST /api/casino/chips/purchases` | `{ amount }`, całkowite | 201 z `PublicPurchaseId` natychmiast; obciążenie portfela jest asynchroniczne, odrzucenie pojawia się w GET po dwóch odpytaniach outboxa. Drugi zakup w locie odpowiada 409 przez filtrowany unikalny indeks | `PurchaseChipsCommandHandler` |
-| `POST /api/casino/chips/cashouts` | `{ amount }`, do 2 miejsc | 202; żetony schodzą z konta natychmiast, uznanie portfela jest asynchroniczne. 400 ponad saldo, 404 bez konta | `CashOutChipsCommandHandler` |
-| `POST /api/casino/roulette/spins` | `{ bets: [{ type, selection?, stake }] }` | 200 z kieszenią, jej kolorem, wypłatami per zakład i nowym saldem; cały spin jest synchroniczny. 400 za zakłady poza limitami albo sumę stawek ponad saldo | `SpinRouletteCommandHandler` |
+| `POST /api/casino/chips/purchases` | `{ amount }`, całkowite | 201 z `PublicPurchaseId` natychmiast; obciążenie portfela jest asynchroniczne, odrzucenie pojawia się w GET po obiegu sagi, czyli po dwóch cyklach outboxa i dwóch cyklach doręczania. Drugi zakup w locie odpowiada 409 przez filtrowany unikalny indeks | `PurchaseChipsCommandHandler` |
+| `POST /api/casino/chips/cashouts` | `{ amount }`, do 2 miejsc | 202; żetony schodzą z konta natychmiast, uznanie portfela jest asynchroniczne. 400 ponad saldo, 404 bez konta żetonów | `CashOutChipsCommandHandler` |
+| `POST /api/casino/roulette/spins` | `{ bets: [{ type, selection?, stake }] }` | 200 z kieszenią, jej kolorem, wypłatami per zakład i nowym saldem; cały spin jest synchroniczny. 400 za zakłady poza limitami albo sumę stawek ponad saldo, 404 bez konta żetonów | `SpinRouletteCommandHandler` |
 | `GET /api/casino/roulette/spins` | brak | 200 z 20 ostatnimi spinami razem z zakładami | `GetRouletteSpinsQueryHandler` |
-| `POST /api/casino/blackjack/hands` | `{ stake }`, całkowita | 201 z rozdanym rozdaniem i jego `autoStandOn`, null po zakończeniu rozdania; natural rozlicza się natychmiast z już uznaną wypłatą. 409 za drugie aktywne rozdanie przez filtrowany unikalny indeks | `StartBlackjackHandCommandHandler` |
-| `POST /api/casino/blackjack/hands/{publicHandId}/actions` | `{ action }`: `Hit`, `Stand` albo `Double` | 200 z rozdaniem po akcji i `autoStandOn` przesuniętym na tę akcję albo null, gdy akcja zakończyła rozdanie; id rozdania siedzi w trasie, więc kliknięcie ze starej karty przeglądarki trafia w stare rozdanie i dostaje 409, zamiast zagrać w nowym. Cudze rozdanie odpowiada 404 dokładnie jak brakujące | `ActOnBlackjackHandCommandHandler` |
+| `POST /api/casino/blackjack/hands` | `{ stake }`, całkowita | 201 z rozdanym rozdaniem i jego `autoStandOn`, null po zakończeniu rozdania; natural rozlicza się natychmiast z już uznaną wypłatą. 400 za stawkę poza limitami stołu albo ponad saldo, 404 bez konta żetonów, 409 za drugie aktywne rozdanie przez filtrowany unikalny indeks | `StartBlackjackHandCommandHandler` |
+| `POST /api/casino/blackjack/hands/{publicHandId}/actions` | `{ action }`: `Hit`, `Stand` albo `Double` | 200 z rozdaniem po akcji i `autoStandOn` przesuniętym na tę akcję albo null, gdy akcja zakończyła rozdanie; id rozdania siedzi w trasie, więc kliknięcie ze starej karty przeglądarki trafia w stare rozdanie i dostaje 409, zamiast zagrać w nowym. Cudze rozdanie odpowiada 404 dokładnie jak brakujące, a 409 obejmuje też `Double` po pierwszych dwóch kartach (`InvalidBlackjackActionException`) | `ActOnBlackjackHandCommandHandler` |
 | `GET /api/casino/blackjack/hands` | brak | 200 z 20 ostatnimi zakończonymi rozdaniami, oba pełne układy odkryte | `GetBlackjackHandsQueryHandler` |
 
 ## Gry i przewaga kasyna
@@ -104,7 +104,9 @@ Przewaga blackjacka jest zmierzona, nie przepisana z podręczników, bo reguły 
 | konsumowane | `CasinoChipPurchaseRejectedEvent` | `CasinoChipPurchaseRejectedEventHandler` uruchamia `purchase.Reject` z powodem. Na zakupie `Expired` odrzucenie to cichy no-op, bo Wallets nie obciążyło, a keeper już zwolnił miejsce w indeksie |
 | publikowane | `CasinoCashOutEvent` | pisane przez `CashOutChipsCommandHandler` w tym samym zapisie co zejście żetonów. Konsumowane przez Wallets, które uznaje przez `Wallet.ReceiveCasinoCashOut`, więc wypłaty nigdy nie budują `LifetimeTurnover` |
 
-Rozgrywka niczego nie publikuje: spiny i akcje blackjacka to synchroniczne zapisy wewnątrz modułu, więc outbox obciążają tylko zakupy i wypłaty.
+Rozgrywka niczego nie publikuje. Spiny i akcje blackjacka to synchroniczne zapisy wewnątrz modułu, więc outbox obciążają tylko zakupy i wypłaty.
+
+Dwa zdarzenia wokół przepływu żetonów mają też trasę push w `PushRoutes` hosta, a każdy nudge wychodzi w chwili przekazania zdarzenia do doręczenia, zanim jakikolwiek konsument zadziała. `CasinoCashOutEvent` (pisane przez Casino) wysyła `CasinoChanged` do gracza. `CasinoChipPurchaseCompletedEvent` (pisane przez Wallets) wysyła `WalletChanged`. Żądanie zakupu i jego odrzucenie nie mają trasy. Mechanizm push opisuje [messaging.md](messaging.md).
 
 ## Keeper
 
@@ -117,7 +119,7 @@ Keeper nie ma testów zgodnie z konwencją repozytorium; `Expire` i `AutoStand` 
 
 ## Decyzje
 
-- Pieniądze płyną przez żetony, nie przez portfel per zakład. Obciążenie portfela per spin wciągałoby sagę zakupu z jej 3-9 s w każdy zakład; jednorazowe kupno żetonów robi z rozgrywki synchroniczny zapis na `ChipAccount.Balance` chroniony tokenem `Version`. Wymiana jest 1:1 bez opłaty, więc jedynym zlewem jest przewaga kasyna.
+- Pieniądze płyną przez żetony, nie przez portfel per zakład. Obciążenie portfela per spin wciągałoby w każdy zakład sagę zakupu, czyli dwa cykle outboxa i dwa cykle doręczania po 3 s. Jednorazowe kupno żetonów robi z rozgrywki synchroniczny zapis na `ChipAccount.Balance` chroniony tokenem `Version`. Wymiana jest 1:1 bez opłaty, więc jedynym zlewem jest przewaga kasyna.
 - Pieniądze z kasyna nigdy nie budują `LifetimeTurnover`. Gracz stawiający jednocześnie na czerwone i czarne traci średnio tylko 1/37 obrotu, więc wypłaty liczone do obrotu sprzedawałyby bramkę 1M lombardu za około 28 tysięcy. `Wallet.ReceiveCasinoCashOut` to lustro `ReceiveTransfer` przez prywatny punkt przewężenia `Credit(amount, countsTowardTurnover: false)`.
 - Spóźnione `CasinoChipPurchaseCompletedEvent` nadal uznaje żetony. To świadome odejście od lombardowej reguły "spóźnione odpowiedzi trafiają do martwych": zakupy to osobne wiersze `ChipPurchase` (wzór `Loan`), nie pola na koncie (wzór `Shop`), więc wiersz `Expired` zostaje dopasowywalny, a `Complete` go przyjmuje. W lombardzie spóźnione zakończenie kosztuje gracza, bo oczekujące id jest czyszczone; tu portfel gracza został już obciążony, a tolerowanie spóźnionej odpowiedzi to jedno dodatkowe legalne przejście stanu.
 - Tabele wypłat i liczba talii to stałe domeny. Konfiguracja ustawia tylko limity stołów; nie może sprawić, by zakład płacił więcej niż `36/n`, a natural więcej niż 3:2, ta sama myśl co `PayoutRate < 1` w lombardzie.
@@ -127,8 +129,8 @@ Keeper nie ma testów zgodnie z konwencją repozytorium; `Expire` i `AutoStand` 
 
 Zaakceptowane ryzyka, zapisane przez właściciela 2026-10-17:
 
-- Wariancja tworzy pieniądze. Średnio kasyno jest zlewem, ale pojedynczy zakład prosty zwraca 36 razy stawkę; limity stołów ograniczają jeden spin, a salda nie ogranicza nic. Na endpointach gier nie ma rate limitera, jak wszędzie w API.
-- Spam spinów kontra saga. Bot kręcący bez przerwy może wygrywać wyścig o `Version` z handlerem Completed przy każdej z jego 5 prób, posyłając zakup do martwych z obciążonym portfelem i bez żetonów. Naprawą jest wskrzeszenie martwego wiersza, co działa dokładnie dlatego, że spóźnione zakończenie jest tolerowane. Ten sam spam może wielokrotnie wywracać cykl zamiatania rozdań i opóźniać automatyczne pasowanie u innych graczy.
+- Wariancja tworzy pieniądze. Średnio kasyno jest zlewem, ale pojedynczy zakład prosty zwraca 36 razy stawkę. Limity stołów ograniczają jeden spin, a salda nie ogranicza nic. Jedynym hamulcem na endpointach gier jest bucket `hot-writes` per użytkownik z rate limitera, do którego wpada każdy POST kasyna i który domyślny `appsettings.json` zostawia wyłączony (Compose go włącza, zob. [infrastructure.md](../infrastructure.md#limity-per-użytkownik)).
+- Spam spinów kontra saga. Skrypt kręcący bez przerwy (boty rynkowe nie grają w kasyno) może wygrywać wyścig o `Version` z handlerem Completed przy każdej z jego 5 prób, posyłając zakup do martwych z obciążonym portfelem i bez żetonów. Naprawą jest wskrzeszenie martwego wiersza, co działa dokładnie dlatego, że spóźnione zakończenie jest tolerowane. Ten sam spam może wielokrotnie wywracać cykl zamiatania rozdań i opóźniać automatyczne pasowanie u innych graczy. Przy włączonym limiterze bucket `hot-writes` ogranicza tempo takiego skryptu, ale wyścig nadal jest możliwy.
 - Martwa wypłata gubi żetony. `CasinoCashOutEvent`, który trafi do martwych, zostawia żetony zdjęte i portfel nieuznany, widoczne tylko w `IsDead`; wypłaty lombardu dzielą to ryzyko.
 - Spiny, zakłady i rozdania zostają na zawsze, jak magazyn lombardu; endpointy GET tną historię do 20, a zamiatanie retencji jest odroczone. Rozgrywka nie pisze wierszy outboxa, więc przepustowość outboxa obciążają tylko zakupy i wypłaty.
 
