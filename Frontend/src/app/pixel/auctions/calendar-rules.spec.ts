@@ -41,8 +41,8 @@ describe('calendar rules', () => {
     expect(isDayAllowed(new Date(2027, 0, 6), NOW)).toBe(false);
   });
 
-  it('refuses today in the last minute of the day', () => {
-    const late = new Date(2026, 11, 6, 23, 59, 30);
+  it('refuses today when the lowest pickable moment falls on the next day', () => {
+    const late = new Date(2026, 11, 6, 23, 58, 30);
     expect(isDayAllowed(new Date(2026, 11, 6), late)).toBe(false);
     expect(isDayAllowed(new Date(2026, 11, 7), late)).toBe(true);
   });

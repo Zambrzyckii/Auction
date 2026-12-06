@@ -59,6 +59,7 @@ function pad(n: number): string {
   selector: 'app-date-picker',
   host: {
     '(keydown.escape)': 'close(true)',
+    '(focusout)': 'focusOut($event)',
     '(document:pointerdown)': 'outside($event)',
   },
   templateUrl: './date-picker.html',
@@ -127,6 +128,18 @@ export class DatePicker {
     }
   }
 
+  protected focusOut(event: FocusEvent): void {
+    if (!this.open()) return;
+    const next = event.relatedTarget as Node | null;
+    if (next !== null) {
+      if (!this.host.nativeElement.contains(next)) this.close(false);
+      return;
+    }
+    setTimeout(() => {
+      if (!this.host.nativeElement.contains(document.activeElement)) this.close(false);
+    });
+  }
+
   protected page(months: number): void {
     const next = addMonths(this.view(), months);
     this.view.set(next);
@@ -163,14 +176,16 @@ export class DatePicker {
   }
 
   protected stepHour(delta: number): void {
-    const time = this.timeSource();
-    this.emit(withTime(this.targetDay(), (time.getHours() + delta + 24) % 24, time.getMinutes()));
+    this.emit(new Date(this.stepBase().getTime() + delta * 60 * MINUTE_MS));
   }
 
   protected stepMinute(delta: number): void {
+    this.emit(new Date(this.stepBase().getTime() + delta * MINUTE_STEP * MINUTE_MS));
+  }
+
+  private stepBase(): Date {
     const time = this.timeSource();
-    const minute = (time.getMinutes() + delta * MINUTE_STEP + 60) % 60;
-    this.emit(withTime(this.targetDay(), time.getHours(), minute));
+    return withTime(this.targetDay(), time.getHours(), time.getMinutes());
   }
 
   private targetDay(): Date {

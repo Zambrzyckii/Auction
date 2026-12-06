@@ -3,6 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { InventoryItem } from '../../core/api/models';
+import { MAX_LEAD_MS, MIN_LEAD_MS } from '../../pixel/auctions/calendar-rules';
+import {
+  MAX_LEAD_MS as RULES_MAX_LEAD_MS,
+  MIN_LEAD_MS as RULES_MIN_LEAD_MS,
+} from './auction-rules';
 import { CreateAuction } from './create-auction';
 
 function toLocalInput(date: Date): string {
@@ -189,9 +194,9 @@ describe('CreateAuction', () => {
     it('follows the price stepper', async () => {
       pick('a');
       await fixture.whenStable();
-      el()
-        .querySelector('button[aria-label="Raise the price"]')!
-        .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+      const raise = el().querySelector('button[aria-label="Raise the price"]')!;
+      raise.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+      raise.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
       await fixture.whenStable();
       expect(priceInput().value).toBe('43');
     });
@@ -209,15 +214,14 @@ describe('CreateAuction', () => {
     it('takes the end from the calendar', async () => {
       http.expectOne('/api/inventory').flush([item({ publicItemId: 'a' })]);
       await fixture.whenStable();
+      fixture.componentInstance['now'].set(new Date(2026, 11, 6, 12, 0, 30));
       fixture.detectChanges();
       el().querySelector<HTMLButtonElement>('app-date-picker button.open')!.click();
       fixture.detectChanges();
       el().querySelector<HTMLButtonElement>('app-date-picker button.chip')!.click();
       await fixture.whenStable();
       const input = el().querySelector<HTMLInputElement>('input[type=datetime-local]')!;
-      const lead = new Date(input.value).getTime() - Date.now();
-      expect(lead).toBeGreaterThan(59 * 60_000);
-      expect(lead).toBeLessThanOrEqual(60 * 60_000);
+      expect(input.value).toBe('2026-12-06T13:00');
     });
   });
 
@@ -299,5 +303,12 @@ describe('CreateAuction', () => {
       http.expectNone('/api/auctions');
       expect(fixture.componentInstance['pending']()).toBe(false);
     });
+  });
+});
+
+describe('calendar window', () => {
+  it('keeps the calendar window equal to the auction rules', () => {
+    expect(MIN_LEAD_MS).toBe(RULES_MIN_LEAD_MS);
+    expect(MAX_LEAD_MS).toBe(RULES_MAX_LEAD_MS);
   });
 });

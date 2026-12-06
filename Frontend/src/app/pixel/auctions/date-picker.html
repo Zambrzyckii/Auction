@@ -9,7 +9,7 @@
   <i class="icon" aria-hidden="true"></i>
 </button>
 @if (open()) {
-  <div class="pop" role="dialog" aria-label="Pick the end of the auction">
+  <div class="pop" role="dialog" tabindex="-1" aria-label="Pick the end of the auction">
     <div class="head">
       <button type="button" class="nav" aria-label="Previous month" (click)="page(-1)">&lt;</button>
       <span class="month" aria-live="polite">{{ title() }}</span>
@@ -28,8 +28,7 @@
           [class.outside]="cell.outside"
           [class.today]="cell.today"
           [attr.aria-label]="cell.aria"
-          [attr.aria-pressed]="cell.selected"
-          [attr.aria-current]="cell.today ? 'date' : null"
+          [attr.aria-current]="cell.selected ? 'date' : null"
           [attr.aria-disabled]="cell.allowed ? null : 'true'"
           [tabindex]="cell.focus ? 0 : -1"
           (click)="pickDay(cell.day)"

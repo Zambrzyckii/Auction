@@ -97,7 +97,9 @@ describe('DatePicker', () => {
     fixture.componentRef.setInput('value', '2026-12-07T09:30');
     fixture.detectChanges();
     await open();
-    expect(day('Monday, 7 December').getAttribute('aria-pressed')).toBe('true');
+    expect(day('Monday, 7 December').getAttribute('aria-current')).toBe('date');
+    expect(days().filter((d) => d.hasAttribute('aria-pressed'))).toHaveLength(0);
+    expect(days().filter((d) => d.getAttribute('aria-current') === 'date')).toHaveLength(1);
     day('Wednesday, 9 December').click();
     expect(emitted).toEqual(['2026-12-09T09:30']);
   });
@@ -141,9 +143,29 @@ describe('DatePicker', () => {
     expect(emitted).toEqual([
       '2026-12-08T10:58',
       '2026-12-08T08:58',
-      '2026-12-08T09:03',
+      '2026-12-08T10:03',
       '2026-12-08T09:53',
     ]);
+  });
+
+  it('carries an hour step over midnight into the next day', async () => {
+    fixture.componentRef.setInput('value', '2026-12-08T23:30');
+    fixture.detectChanges();
+    await open();
+    byLabel('Later hour').click();
+    expect(emitted).toEqual(['2026-12-09T00:30']);
+  });
+
+  it('carries a minute step into the next hour and back', async () => {
+    fixture.componentRef.setInput('value', '2026-12-08T23:58');
+    fixture.detectChanges();
+    await open();
+    byLabel('Later minutes').click();
+    expect(emitted).toEqual(['2026-12-09T00:03']);
+    fixture.componentRef.setInput('value', '2026-12-09T00:02');
+    fixture.detectChanges();
+    byLabel('Earlier minutes').click();
+    expect(emitted).toEqual(['2026-12-09T00:03', '2026-12-08T23:57']);
   });
 
   it('moves the focused day with the arrow keys and picks it with Enter', async () => {
@@ -164,6 +186,18 @@ describe('DatePicker', () => {
     key(day('Tuesday, 8 December'), 'ArrowRight');
     key(day('Wednesday, 9 December'), 'Enter');
     expect(emitted).toEqual(['2026-12-09T09:30']);
+  });
+
+  it('stays open when a key move replaces the focused day button', async () => {
+    fixture.componentRef.setInput('value', '2026-12-31T09:30');
+    fixture.detectChanges();
+    await open();
+    const old = day('Thursday, 31 December');
+    key(old, 'ArrowRight');
+    old.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(pop()).not.toBeNull();
   });
 
   it('turns the page when a key move leaves the month', async () => {
@@ -202,6 +236,47 @@ describe('DatePicker', () => {
     fixture.detectChanges();
     expect(pop()).not.toBeNull();
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    fixture.detectChanges();
+    expect(pop()).toBeNull();
+  });
+
+  function focusOut(relatedTarget: Element | null): void {
+    day('Sunday, 6 December').dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, relatedTarget }),
+    );
+    fixture.detectChanges();
+  }
+
+  it('closes without moving focus when focus leaves for an outside element', async () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    await open();
+    focusOut(outside);
+    expect(pop()).toBeNull();
+    expect(document.activeElement).not.toBe(openButton());
+    outside.remove();
+  });
+
+  it('stays open when focus moves inside the host', async () => {
+    await open();
+    focusOut(byLabel('Next month'));
+    expect(pop()).not.toBeNull();
+  });
+
+  it('stays open on a null focus target while the active element is inside', async () => {
+    await open();
+    expect(root().contains(document.activeElement)).toBe(true);
+    focusOut(null);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(pop()).not.toBeNull();
+  });
+
+  it('closes on a null focus target when the active element is outside', async () => {
+    await open();
+    (document.activeElement as HTMLElement).blur();
+    focusOut(null);
+    await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     expect(pop()).toBeNull();
   });

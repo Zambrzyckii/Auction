@@ -64,10 +64,14 @@ export function monthGrid(month: Date): Date[] {
   return Array.from({ length: 42 }, (_, i) => addDays(first, i - offset));
 }
 
+function lowestMs(now: Date): number {
+  return Math.ceil((now.getTime() + CLAMP_LEAD_MS) / MINUTE_MS) * MINUTE_MS;
+}
+
 export function isDayAllowed(day: Date, now: Date): boolean {
   const start = startOfDay(day).getTime();
   const end = addDays(day, 1).getTime() - 1;
-  return end >= now.getTime() + MIN_LEAD_MS && start <= now.getTime() + MAX_LEAD_MS;
+  return end >= lowestMs(now) && start <= now.getTime() + MAX_LEAD_MS;
 }
 
 export function floorToMinute(ms: number): Date {
@@ -75,9 +79,8 @@ export function floorToMinute(ms: number): Date {
 }
 
 export function clampToWindow(moment: Date, now: Date): Date {
-  const lowest = Math.ceil((now.getTime() + CLAMP_LEAD_MS) / MINUTE_MS) * MINUTE_MS;
   const highest = floorToMinute(now.getTime() + MAX_LEAD_MS).getTime();
-  return new Date(Math.min(highest, Math.max(lowest, moment.getTime())));
+  return new Date(Math.min(highest, Math.max(lowestMs(now), moment.getTime())));
 }
 
 export function withTime(day: Date, hour: number, minute: number): Date {

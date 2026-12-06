@@ -99,6 +99,24 @@ describe('PriceStepper', () => {
     expect(emitted).toHaveLength(stopped);
   });
 
+  it('stops repeating on pointercancel', () => {
+    pointer('Raise the price', 'pointerdown');
+    vi.advanceTimersByTime(REPEAT_DELAY_MS);
+    pointer('Raise the price', 'pointercancel');
+    const stopped = emitted.length;
+    vi.advanceTimersByTime(2000);
+    expect(emitted).toHaveLength(stopped);
+  });
+
+  it('stops repeating when the component is destroyed during a hold', () => {
+    pointer('Raise the price', 'pointerdown');
+    vi.advanceTimersByTime(REPEAT_DELAY_MS + REPEAT_EVERY_MS);
+    const before = emitted.length;
+    fixture.destroy();
+    vi.advanceTimersByTime(3000);
+    expect(emitted).toHaveLength(before);
+  });
+
   it('never goes below the minimum', () => {
     fixture.componentRef.setInput('value', 3);
     fixture.componentRef.setInput('min', 2);
