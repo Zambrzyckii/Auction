@@ -8,7 +8,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 
 - Jedna długowieczna gałąź, `main`. Praca idzie na krótkich gałęziach funkcji nazwanych od zmiany (`outbox-factory`, `image-retag`) i trafia do `main` przez pull request na GitHubie, na którym przed mergem działa CI.
 - Komunikaty commitów to krótkie angielskie zdania opisujące zmianę (`Add inbox to Inventory Module`), bez prefiksów typu.
-- Sekrety nigdy nie trafiają do repozytorium. Compose generuje swoje hasła do ignorowanego przez git katalogu `Infrastructure/secrets/`, api czyta swoje sekrety aplikacyjne z OpenBao, a uruchomienie poza Compose bierze je z user secrets albo zmiennych środowiskowych.
+- Sekrety nigdy nie trafiają do repozytorium. Hasła dla stosu Compose generuje `Infrastructure/secrets/gen-secrets.sh`, uruchamiany raz ręcznie albo przez CI, do ignorowanego przez git katalogu `Infrastructure/secrets/`, api czyta swoje sekrety aplikacyjne z OpenBao, a uruchomienie poza Compose bierze je z user secrets albo zmiennych środowiskowych.
 - `bin/`, `obj/`, `.idea/`, `.env`, cache'e Pythona i wirtualne środowisko, wyniki k6 oraz wygenerowane pliki sekretów są ignorowane. Cztery pliki `CLAUDE.md` (korzeń repozytorium, `Backend/`, `Frontend/` i `Bots/`) oraz `Backend/AuctionServer.sln.DotSettings.user` są śledzone.
 
 ## 2. Dokumentacja
@@ -24,7 +24,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 ## 3. Konwencje kodu
 
 - Jeden moduł to jeden `.csproj` z `Presentation/`, `Application/`, `Domain/` i `Infrastructure/`; host podpina go przez `Add<Name>Module` i `Map<Name>Endpoints`.
-- Każdy moduł referencuje `AuctionServer.Shared.Integration` dla kontraktów oraz `AuctionServer.Shared.Infrastructure` dla implementacji outboxa, inboxa i dostarczania (Profiles używa go tylko dla inboxa). Moduły nigdy nie referencują się nawzajem i nigdy nie odpytują tabel innego modułu.
+- Każdy moduł referencuje `AuctionServer.Shared.Integration` dla kontraktów oraz `AuctionServer.Shared.Infrastructure` dla implementacji outboxa i inboxa (Profiles używa go tylko dla inboxa). Moduły nigdy nie referencują się nawzajem i nigdy nie odpytują tabel innego modułu.
 - Zdarzenia integracyjne to typy `record` z `Guid EventId` jako pierwszym parametrem, rejestrowane po nazwie w `IntegrationEventTypes`; `Id` wiersza outboxa to `EventId` zdarzenia.
 - Wyjątki domenowe to klasy zagnieżdżone w jednym statycznym kontenerze na moduł (`AuctionExceptions`, `WalletExceptions`, `InventoryException`, `IdentityException`) dziedziczącym po `AppException(message, statusCode)`; endpointy nie zawierają try/catch.
 - Walidatory leżą obok swojej komendy (`<Command>Validator : AbstractValidator<Command>`), używają przeciążeń z lambdą dla reguł zależnych od czasu i są wykonywane przez `ValidationBehaviour`.
