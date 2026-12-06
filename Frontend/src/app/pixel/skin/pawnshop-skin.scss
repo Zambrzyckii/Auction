@@ -1,0 +1,8 @@
+@use 'pawnshop';
+@use 'pawnshop-board';
+@use 'pawnshop-shop';
+@use 'pawnshop-stock';
+
+:root:not(.lazy-skin-failed) app-pawnshop {
+  visibility: visible;
+}

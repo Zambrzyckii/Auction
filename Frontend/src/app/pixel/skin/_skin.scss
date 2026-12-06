@@ -1,3 +1,4 @@
+@use 'lazy';
 @use 'base';
 @use 'strip';
 @use 'controls';
@@ -9,10 +10,6 @@
 @use 'bank';
 @use 'profiles';
 @use 'player-card';
-@use 'pawnshop';
-@use 'pawnshop-board';
-@use 'pawnshop-shop';
-@use 'pawnshop-stock';
 @use 'warehouses';
 @use 'war';
 @use 'hall';

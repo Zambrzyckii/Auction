@@ -260,7 +260,22 @@ rules bind every change it makes.
   `register.html` has.
 - The inner pages, everything but `/welcome`, `/login`, `/register` and `/hub`, get their look from
   the global skin in `src/app/pixel/skin/` (`_skin.scss` uses one partial per concern), which
-  `styles.scss` loads as its last line through `meta.load-css`. Every skin rule sits under
+  `styles.scss` loads as its last line through `meta.load-css`. A page skin that would push the
+  initial bundle over its 500 kB warning lives in its own entry instead, listed in `angular.json`
+  `styles` with `"inject": false` and a `bundleName`, so the build emits it under that plain name
+  (`outputHashing: all` leaves a `bundleName` entry unhashed, checked on the pawnshop skin) outside
+  the initial total. The page's own pixel component loads it with `loadSkin(doc, name)`
+  (`pixel/skin/lazy-skin.ts`), which appends one `<link rel="stylesheet" href="<name>.css">` per
+  name, never twice, resolves on load and on error and puts the class `lazy-skin-failed` on `html`
+  when the sheet fails. To avoid an unstyled flash the global skin hides the page host
+  (`_lazy.scss`, `:root:not(.lazy-skin-failed) app-pawnshop { visibility: hidden }`) and the lazy
+  sheet shows it again with the same selector as its last rule, so the page appears styled on the
+  first visit and a failed sheet still shows the page. The pawnshop is the first such page
+  (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
+  `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). A new lazy page skin needs its own
+  entry, its own hide rule and its own `loadSkin` call, and its rules come after every global
+  partial in the cascade. The entry compiles on its own, so what its partials `@use` and emit
+  (`panels` here) is emitted again in it. Every skin rule sits under
   `body:not(:has(app-welcome, app-door-page, app-hub))` through the `tools.inside` mixin, except two
   rules that sit on `:root` because the viewport scrollbar reads the root element. They are the
   `color-scheme` rule (`_base.scss:3-5`, for the scrollbar colours) and the wallet's
@@ -953,7 +968,7 @@ rules bind every change it makes.
     `app-own-profile > app-avatar-section` (`_profiles.scss:456`), because the bare
     `app-avatar-section` ties with the panel rule at `_profiles.scss:5-9`. The player table rule in
     the 760 query (`:219`) ties with the card back block (`:134`), so it must stay after it, and
-    `_skin.scss:10-11` loads `_profiles.scss` before `_player-card.scss`.
+    `_skin.scss:11-12` loads `_profiles.scss` before `_player-card.scss`.
 - `_warehouses.scss` dresses the war list and my wars as a storage yard, and its first block
   (`:3-21`) is older and lays out `p.invites` and `p.raises` of the war page. The yard block
   declares the `--y-*` colours and the two padlock SVGs on `app-warehouse-list` and
