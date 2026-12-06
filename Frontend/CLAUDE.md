@@ -361,7 +361,17 @@ rules bind every change it makes.
     position, so a reordered column breaks the card (name band, rarity chip, price tag, `Every`
     and `Payout` lines). A Legendary card gets the gold edge of `_hall.scss` with its own
     `pawn-edge` pulse. The `hire-card`, `pin` and `rarity-edges` mixins of that partial are the
-    card look the bot upgrades reuse.
+    card look the bot upgrades reuse, and `chunky` is the gold button of the fast bid family.
+    `_pawnshop-shop.scss` holds the rest of the premises and bot look. `app-pawnshop > h3` is a
+    wooden shop sign, `button.buy-premises` and `button.buy-bot` are `chunky` buttons (hover lift,
+    press, disabled look) and the notes `p.shop-active`, `p.payment-pending`, `p.shop-rejection`,
+    `p.shop-notice`, `p.bot-pending`, `p.bot-rejection`, `p.bot-notice` and `p.stock-notice` are
+    double framed stamps. `bot-section.html` gained spans so the badge can be styled. `p.bot-current`
+    holds `.bot-name`, a `.rarity` chip with `data-rarity`, `.bot-every` and `.bot-payout`, and each
+    upgrade `li` holds `.up-name`, a `.rarity` chip and `.up-price`. The loose words and
+    punctuation between those spans stay in the DOM and are hidden with `font-size: 0` on the
+    parent, the same trick `_links.scss` uses for the ` · ` separators, so the text content of
+    both is unchanged. The `.next-spawn` span is an LED line, and `p.bot-none` an empty badge slot.
   - `create-auction.html` has `app-item-preview` in the listing form and `<app-storeroom>` after the form, and after the `No available items` paragraph when there are none.
   - The listing form is one centred column. `_forms.scss` gives `app-create-auction form:has(app-item-preview)` a `max-width` of 440px with auto side margins, centres the preview in it and pulls a `p.error` up under its label, so an error appearing or clearing moves nothing sideways. The two-column rules of `_auction.scss` (`form > button[type='submit']` with `grid-column: 2`) sit under `app-auction-detail` and never reach this form.
   - `create-auction.html` has `(change)="onItemChange($event)"` on the item select. `onItemChange` reads the value from the event target and, for an item of `items()`, writes its `officialPrice` into the starting price. A typed price stays until the item changes again, and the empty option changes nothing. It is a handler and not an effect on purpose, because an effect would run after a price typed in the same tick and overwrite it.
