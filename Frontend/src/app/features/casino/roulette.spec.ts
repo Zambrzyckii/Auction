@@ -17,7 +17,7 @@ import { TokenStorage } from '../../core/auth/token-storage';
 import { PushClient } from '../../core/push/push-client';
 import { RouletteScene } from '../../pixel/casino/roulette-scene';
 import type { FeltBet, ToteSpin } from '../../pixel/casino/roulette-watch';
-import { RESULT_HOLD_MS } from './casino-rules';
+import { PENDING_HOLD_CAP_MS, RESULT_HOLD_MS } from './casino-rules';
 import { Roulette } from './roulette';
 
 const MY_ID = '26a451d4-dd74-4a58-859f-636aca258443';
@@ -557,6 +557,52 @@ describe('Roulette with a staging scene', () => {
     fixture.detectChanges();
     expect(lastSpinPocket()).toContain('7');
     expect(historyPockets()).toEqual(['7']);
+    drainPolls();
+  });
+
+  function flushPollsWithRow(row: RouletteSpin): void {
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 100 })));
+    http.match({ method: 'GET', url: SPINS_URL }).forEach((r) => r.flush([row]));
+    fixture.detectChanges();
+  }
+
+  it('keeps the hold while the spin answer is slower than RESULT_HOLD_MS', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    vi.advanceTimersByTime(RESULT_HOLD_MS + 500);
+    flushPollsWithRow(spin({ publicSpinId: 'spin-1', pocket: 7 }));
+    expect(historyPockets()).toEqual([]);
+
+    answerSpin('spin-1', 7, 90);
+    expect(historyPockets()).toEqual([]);
+    expect(el().querySelector('.last-spin')).toBeNull();
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(historyPockets()).toEqual(['7']);
+    drainPolls();
+  });
+
+  it('lets go of a spin that never answers after PENDING_HOLD_CAP_MS', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    vi.advanceTimersByTime(PENDING_HOLD_CAP_MS - 1);
+    flushPollsWithRow(spin({ publicSpinId: 'spin-1', pocket: 7 }));
+    expect(historyPockets()).toEqual([]);
+
+    vi.advanceTimersByTime(RESULT_HOLD_MS);
+    flushPollsWithRow(spin({ publicSpinId: 'spin-1', pocket: 7 }));
+    expect(historyPockets()).toEqual(['7']);
+
+    http
+      .expectOne({ method: 'POST', url: SPINS_URL })
+      .flush({ error: 'Gateway timeout' }, { status: 504, statusText: 'Gateway Timeout' });
     drainPolls();
   });
 });

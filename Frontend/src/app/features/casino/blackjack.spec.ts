@@ -527,8 +527,14 @@ describe('Blackjack with a staging scene', () => {
   }
 
   function drainPolls(): void {
-    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 90 })));
-    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([]));
+    http
+      .match(CASINO_URL)
+      .filter((r) => !r.cancelled)
+      .forEach((r) => r.flush(casino({ balance: 90 })));
+    http
+      .match({ method: 'GET', url: HANDS_URL })
+      .filter((r) => !r.cancelled)
+      .forEach((r) => r.flush([]));
   }
 
   it('keeps the balance when a poll lands before the deal answers', () => {
@@ -566,7 +572,10 @@ describe('Blackjack with a staging scene', () => {
     http
       .match(CASINO_URL)
       .forEach((r) => r.flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) })));
-    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([]));
+    http
+      .match({ method: 'GET', url: HANDS_URL })
+      .filter((r) => !r.cancelled)
+      .forEach((r) => r.flush([]));
   });
 
   it('releases the hold when the request fails', () => {
@@ -704,6 +713,67 @@ describe('Blackjack with a staging scene', () => {
     vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(el().querySelectorAll('table.history tr:has(> td)').length).toBe(1);
+    drainPolls();
+  });
+
+  it('keeps an auto-stood hand out of the history until its reveal ends', () => {
+    dealAndSettle();
+    const lost = historyDto({
+      publicHandId: 'hand-1',
+      outcome: 'Lose',
+      payout: 0,
+      autoStood: true,
+    });
+    const historyRows = (): number => el().querySelectorAll('table.history tr:has(> td)').length;
+
+    vi.advanceTimersByTime(10_000);
+    http
+      .match(CASINO_URL)
+      .forEach((r) => r.flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) })));
+    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([lost]));
+    fixture.detectChanges();
+    expect(historyRows()).toBe(0);
+    expect(button('button.stand')).not.toBeNull();
+
+    vi.advanceTimersByTime(5000);
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 110 })));
+    fixture.detectChanges();
+    stub().settled.emit(null);
+    http.match({ method: 'GET', url: HANDS_URL }).forEach((r) => r.flush([lost]));
+    fixture.detectChanges();
+    expect(historyRows()).toBe(0);
+    expect(el().querySelector('.outcome')).toBeNull();
+
+    settle();
+    expect(historyRows()).toBe(1);
+    expect(el().querySelector('.outcome')?.textContent).toContain('Lose');
+    drainPolls();
+  });
+
+  it('keeps the hold while a stand is slower than RESULT_HOLD_MS', () => {
+    dealAndSettle();
+    (el().querySelector('button.stand') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(RESULT_HOLD_MS + 500);
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 140 })));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Chip balance: 90');
+    expect(el().querySelector('.outcome')).toBeNull();
+
+    http.expectOne({ method: 'POST', url: `${HANDS_URL}/hand-1/actions` }).flush(
+      handDto({
+        status: 'Completed',
+        visibleDealerCards: [5, 18, 31],
+        dealerTotal: 19,
+        outcome: 'Lose',
+        payout: 0,
+        balance: 90,
+        completedOn: '2026-11-14T10:01:00Z',
+      }),
+    );
+    fixture.detectChanges();
+    expect(el().querySelector('.outcome')).toBeNull();
+    settle();
+    expect(el().querySelector('.outcome')?.textContent).toContain('Lose');
     drainPolls();
   });
 });

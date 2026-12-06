@@ -509,7 +509,9 @@ rules bind every change it makes.
     its `h3` and its form, so the windows sit side by side), and `a.door` with `a.roulette-door`
     or `a.blackjack-door` plus `span.door-name` around the link text on the two game links.
     `_casino-cage.scss` (lazy, under `app-casino`) styles them. `p.chip-balance` is a gold plaque
-    with the label at 27 px and the number at 54 px, both centred on its vertical middle, the two ledger paragraphs are brass plates with a lacquer label
+    with the label at 27 px and the number at 54 px, both centred on its vertical middle. The
+    number keeps `margin-left: auto`, so it stays on the right edge when a large balance wraps
+    below the label. The two ledger paragraphs are brass plates with a lacquer label
     (`Ledger`, `Account`), every `h3` is a gold riveted sign on black lacquer, and the two
     `cashier-window` are gold framed lacquer panels whose form is a dark teller opening with a
     brass label (`Cashier`, `Pay out`), a gold digit amount field (native spinners hidden) and a
@@ -585,7 +587,7 @@ rules bind every change it makes.
     (the `visibility: hidden` rules of `_casino.scss` are gone). The page keeps the result text
     back by holding the values instead (next bullet), so the left column stays on screen for the
     whole round.
-  - Both scenes have a `settled` output (`roulette-scene.ts:36`, `blackjack-scene.ts:34`) that
+  - Both scenes have a `settled` output (`roulette-scene.ts:38`, `blackjack-scene.ts:36`) that
     emits the spin or the hand (`TableHand | null` for blackjack) once the room has played it.
     `SpinStage` and `DealStage` own the contract. Every new value they see ends in exactly one
     report, at once when nothing is staged (no room yet, a hidden scene, reduced motion, and for
@@ -593,22 +595,29 @@ rules bind every change it makes.
     which is the room's settle or idle, a hidden scene or the watchdog. A newer value replaces the
     pending one, and nothing is reported after `stop`. The pages hold the result until that report.
     `Roulette` and `Blackjack` keep a `held` snapshot, set by `hold()` when the request is sent
-    (spin, deal, hit, stand and double, `roulette.ts:142`, `blackjack.ts:179`), so a casino poll
+    (spin, deal, hit, stand and double, `roulette.ts:153`, `blackjack.ts:205`), so a casino poll
     that lands before the POST answers cannot show the new balance. The success callback restarts
-    the `RESULT_HOLD_MS` timer (`roulette.ts:147`, `blackjack.ts:184`), so the cap counts from the
-    answer, and `release()` clears the snapshot. While it is set, `shownBalance` (and `shownHand` on
-    blackjack, `shownLastSpin` on roulette) and `shownHistory` return the snapshot, which also holds
-    the last spin (roulette) and the history value taken when the hold starts, so `Chip balance`,
-    the bet or deal form, the last spin, the history and the hand with its Hit, Stand and Double
-    stay as they were and the new values show on release, and the `holding` computed disables
-    Spin, Hit, Stand, Double and Deal. The scenes still get the live `balance()`, `hand()` and `lastSpin()`, because
-    the rooms keep their own rail and board. `onSettled` releases only for the value the page holds
+    the `RESULT_HOLD_MS` timer (`roulette.ts:158`, `blackjack.ts:210`), so the cap counts from the
+    answer, and `release()` clears the snapshot. While the POST is still pending, the timer
+    re-arms itself instead of releasing, up to `PENDING_HOLD_CAP_MS` (60000, in
+    `casino-rules.ts:4`) since the hold began, so a slow answer cannot expose a history that
+    already holds the new result. While the snapshot is set, `shownBalance` (and `shownHand` on
+    blackjack, `shownLastSpin` on roulette), `shownHistory` and `shownHistoryError` return it.
+    It also holds the last spin (roulette) and the history and its error, taken when the hold
+    starts, so `Chip balance`, the bet or deal form, the last spin, the history and the hand with
+    its Hit, Stand and Double stay as they were and the new values show on release, and the
+    `holding` computed disables Spin, Hit, Stand, Double and Deal. The scenes still get the live
+    `balance()`, `hand()` and `lastSpin()`, because the rooms keep their own rail and board.
+    `Blackjack.shownHistory` also drops every row whose `publicHandId` is the hand held, the hand
+    shown while holding, or a hand still in progress (`unrevealedHandIds`), because on an
+    auto-stand the backend sends no push and a history poll can bring the finished hand before the
+    casino poll sees it vanish. `onSettled` releases only for the value the page holds
     (`spin === lastSpin()`, or `hand === hand()` with no `lostHandId`), and a timer releases after
     `RESULT_HOLD_MS` (10000, in `casino-rules.ts:3`), so a scene that never reports cannot lock the
     page. A blackjack hand that vanishes from the casino poll (the auto-stand) takes the same hold
-    in the casino effect (`blackjack.ts:155`), with the balance that the page showed before that
+    in the casino effect (`blackjack.ts:181`), with the balance that the page showed before that
     poll (`balanceBeforeRun`), and stays held through the null settle until its history entry has
-    been fed and settled. A refused POST releases the hold (`roulette.ts:154`, `blackjack.ts:194`),
+    been fed and settled. A refused POST releases the hold (`roulette.ts:165`, `blackjack.ts:220`),
     and the restored in-progress hand does not hold. In jsdom no room boots, so the scene reports at
     once and the page releases in the same change detection.
   - The lazy casino skin (`casino-skin.scss`, loaded by `app-cage-scene`, `app-roulette-scene` and

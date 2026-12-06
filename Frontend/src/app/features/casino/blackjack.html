@@ -128,7 +128,7 @@
       }
     </table>
   }
-} @else if (historyPoller.error(); as error) {
+} @else if (shownHistoryError(); as error) {
   <p class="error">{{ error.message }}</p>
 } @else {
   <p>Loading the history…</p>
