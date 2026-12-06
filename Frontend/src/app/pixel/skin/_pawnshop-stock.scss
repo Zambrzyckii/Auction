@@ -1,4 +1,5 @@
 @use 'tools';
+@use 'counter-kit';
 
 @include tools.page('app-pawnshop') {
   table.stock {
@@ -72,13 +73,7 @@
   }
 
   table.stock tr:is([data-status='Sold'], [data-status='Withdrawn']) > td.stock-status {
-    padding: var(--u) calc(var(--u) * 3);
-    font: 27px/27px var(--m-head);
-    letter-spacing: var(--u);
-    border: var(--u) solid currentColor;
-    box-shadow: inset 0 0 0 var(--u) var(--m-paper);
-    rotate: -7deg;
-    opacity: 0.92;
+    @include counter-kit.stamp($spacing: var(--u), $rotate: -7deg, $opacity: 0.92);
   }
 
   table.stock tr[data-status='Sold'] > td.stock-status {

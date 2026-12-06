@@ -1,4 +1,5 @@
 @use 'tools';
+@use 'counter-kit';
 
 @include tools.page('app-bank') {
   app-bank-scene .room {
@@ -10,33 +11,4 @@
   }
 }
 
-@include tools.inside {
-  main:has(> app-bank) {
-    container: bank / inline-size;
-    overflow-x: clip;
-  }
-
-  @container bank (min-width: 1550px) {
-    main > app-bank:has(> app-bank-scene) {
-      grid-template-columns: minmax(0, 1fr) minmax(1008px, 1fr);
-      column-gap: calc(var(--u) * 8);
-      row-gap: 0;
-      align-items: start;
-
-      > :not(app-bank-scene) {
-        grid-column: 1;
-      }
-
-      > app-bank-scene {
-        grid-column: 2;
-        grid-row: 1 / span 24;
-        position: sticky;
-        top: max(0px, round(down, calc(50vh - 224px), 1px));
-      }
-
-      > :not(app-bank-scene) ~ :not(app-bank-scene) {
-        margin-top: calc(var(--u) * 4);
-      }
-    }
-  }
-}
+@include counter-kit.sticky-window('app-bank', 'app-bank-scene', bank);

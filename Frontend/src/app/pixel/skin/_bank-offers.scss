@@ -1,5 +1,5 @@
 @use 'tools';
-@use 'bank-kit';
+@use 'counter-kit';
 
 $mint: #cfe6d3;
 $mint-lo: #a8cdb0;
@@ -7,43 +7,20 @@ $mint-line: rgb(36 64 44 / 0.1);
 
 @include tools.page('app-bank') {
   > h3 {
-    position: relative;
-    justify-self: start;
-    padding: calc(var(--u) * 3) calc(var(--u) * 10);
-    color: #f8e080;
-    letter-spacing: var(--u);
-    text-shadow:
-      0 var(--u) 0 #5a3a10,
-      0 calc(var(--u) * 2) 0 #000;
-    background:
-      repeating-linear-gradient(
-        0deg,
-        transparent 0 calc(var(--u) * 4),
-        rgb(0 0 0 / 0.2) 0 calc(var(--u) * 5)
+    @include counter-kit.sign-plate(
+      #f8e080,
+      (0 var(--u) 0 #5a3a10, 0 calc(var(--u) * 2) 0 #000),
+      rgb(0 0 0 / 0.2),
+      #1d3324,
+      #a06a14,
+      (
+        inset 0 0 0 var(--u) #5a3a10,
+        inset 0 calc(var(--u) * 2) 0 rgb(255 255 255 / 0.1),
+        0 calc(var(--u) * 2) 0 #000
       ),
-      #1d3324;
-    border: calc(var(--u) * 2) solid #a06a14;
-    box-shadow:
-      inset 0 0 0 var(--u) #5a3a10,
-      inset 0 calc(var(--u) * 2) 0 rgb(255 255 255 / 0.1),
-      0 calc(var(--u) * 2) 0 #000;
-  }
-
-  > h3::before,
-  > h3::after {
-    content: '';
-    position: absolute;
-    top: calc(var(--u) * 6);
-    left: calc(var(--u) * 3);
-    width: calc(var(--u) * 3);
-    height: calc(var(--u) * 3);
-    background: #d9a520;
-    box-shadow: inset var(--u) var(--u) 0 #f8e080;
-  }
-
-  > h3::after {
-    left: auto;
-    right: calc(var(--u) * 3);
+      #d9a520,
+      #f8e080
+    );
   }
 
   p.funds {
@@ -83,7 +60,7 @@ $mint-line: rgb(36 64 44 / 0.1);
   }
 
   p.bank-notice {
-    @include bank-kit.stamped-note;
+    @include counter-kit.stamped-note;
   }
 
   p.bank-notice::before {
@@ -255,7 +232,7 @@ $mint-line: rgb(36 64 44 / 0.1);
   }
 
   table.offers button.request-loan {
-    @include bank-kit.chunky;
+    @include counter-kit.chunky($stretch: true);
   }
 
   table.offers td .offer-problem {
@@ -301,15 +278,15 @@ $mint-line: rgb(36 64 44 / 0.1);
     top: calc(var(--u) * 13);
     right: calc(var(--u) * 6);
     z-index: 2;
-    padding: var(--u) calc(var(--u) * 3);
-    font: 27px/27px var(--m-head);
-    text-transform: uppercase;
-    letter-spacing: calc(var(--u) * 2);
-    color: var(--m-red-lo);
-    border: calc(var(--u) * 2) solid currentColor;
-    box-shadow: inset 0 0 0 var(--u) #b3bdb5;
-    rotate: -12deg;
-    opacity: 0.75;
+    @include counter-kit.stamp(
+      $spacing: calc(var(--u) * 2),
+      $rotate: -12deg,
+      $color: var(--m-red-lo),
+      $transform: uppercase,
+      $opacity: 0.75,
+      $border: calc(var(--u) * 2),
+      $paper: #b3bdb5
+    );
     pointer-events: none;
   }
 }

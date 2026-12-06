@@ -1,11 +1,11 @@
 @use 'tools';
-@use 'bank-kit';
+@use 'counter-kit';
 
 $ruled: rgb(70 110 170 / 0.2);
 
 @include tools.page('app-bank') {
   p.loan-notice {
-    @include bank-kit.stamped-note;
+    @include counter-kit.stamped-note;
   }
 
   p.loan-notice::before {
@@ -116,14 +116,12 @@ $ruled: rgb(70 110 170 / 0.2);
   table.loans td.loan-status::before {
     content: 'Waiting' / '';
     display: block;
-    padding: var(--u) calc(var(--u) * 3);
-    font: 27px/27px var(--m-head);
-    text-transform: uppercase;
-    letter-spacing: var(--u);
-    color: #8a5a0c;
-    border: var(--u) solid currentColor;
-    box-shadow: inset 0 0 0 var(--u) var(--m-paper);
-    rotate: -8deg;
+    @include counter-kit.stamp(
+      $spacing: var(--u),
+      $rotate: -8deg,
+      $color: #8a5a0c,
+      $transform: uppercase
+    );
   }
 
   table.loans tr[data-status='Overdue'] > td.loan-status::before {
@@ -239,7 +237,7 @@ $ruled: rgb(70 110 170 / 0.2);
   }
 
   table.loans button.repay {
-    @include bank-kit.chunky;
+    @include counter-kit.chunky($stretch: true);
   }
 
   table.loans td .repay-hint {

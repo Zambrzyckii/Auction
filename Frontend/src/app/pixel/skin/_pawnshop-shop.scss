@@ -1,42 +1,22 @@
 @use 'tools';
+@use 'counter-kit';
 
 @include tools.page('app-pawnshop') {
   > h3 {
-    position: relative;
-    justify-self: start;
-    padding: calc(var(--u) * 3) calc(var(--u) * 10);
-    color: var(--m-taxi-hi);
-    letter-spacing: var(--u);
-    text-shadow: 0 var(--u) 0 var(--m-ink);
-    background:
-      repeating-linear-gradient(
-        0deg,
-        transparent 0 calc(var(--u) * 4),
-        rgb(0 0 0 / 0.18) 0 calc(var(--u) * 5)
+    @include counter-kit.sign-plate(
+      var(--m-taxi-hi),
+      0 var(--u) 0 var(--m-ink),
+      rgb(0 0 0 / 0.18),
+      #6b4c2e,
+      var(--m-ink),
+      (
+        inset 0 var(--u) 0 #8c6a45,
+        inset 0 calc(var(--u) * -2) 0 #4a3420,
+        0 calc(var(--u) * 2) 0 #000
       ),
-      #6b4c2e;
-    border: calc(var(--u) * 2) solid var(--m-ink);
-    box-shadow:
-      inset 0 var(--u) 0 #8c6a45,
-      inset 0 calc(var(--u) * -2) 0 #4a3420,
-      0 calc(var(--u) * 2) 0 #000;
-  }
-
-  > h3::before,
-  > h3::after {
-    content: '';
-    position: absolute;
-    top: calc(var(--u) * 6);
-    left: calc(var(--u) * 3);
-    width: calc(var(--u) * 3);
-    height: calc(var(--u) * 3);
-    background: var(--m-paper2);
-    box-shadow: inset var(--u) var(--u) 0 var(--m-slat);
-  }
-
-  > h3::after {
-    left: auto;
-    right: calc(var(--u) * 3);
+      var(--m-paper2),
+      var(--m-slat)
+    );
   }
 
   button.buy-premises {
@@ -54,15 +34,15 @@
   }
 
   :is(
-      p.shop-active,
-      p.payment-pending,
-      p.shop-rejection,
-      p.shop-notice,
-      p.bot-pending,
-      p.bot-rejection,
-      p.bot-notice,
-      p.stock-notice
-    ) {
+    p.shop-active,
+    p.payment-pending,
+    p.shop-rejection,
+    p.shop-notice,
+    p.bot-pending,
+    p.bot-rejection,
+    p.bot-notice,
+    p.stock-notice
+  ) {
     display: inline-block;
     justify-self: start;
     max-width: 100%;

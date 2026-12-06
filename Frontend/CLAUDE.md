@@ -274,10 +274,13 @@ rules bind every change it makes.
   first visit and a failed sheet still shows the page. The pawnshop is the first such page
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
-  (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, which
-  share the CSS-free kit `_bank-kit.scss` with the `chunky` button and `stamped-note` mixins, and
-  `app-bank-scene` loads it). That scene also sits on `/transfers`, so the sheet loads there too and
-  stays inert, because it hides and styles only `app-bank`, and `/transfers` keeps the global
+  (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, and
+  `app-bank-scene` loads it). Both pages share the CSS-free kit `_counter-kit.scss`, whose mixins
+  are `chunky` (the button, with a stretch flag and colour parameters), `stamp` (the rotated ink
+  stamp), `stamped-note`, `sign-plate` (the riveted `h3` sign) and `sticky-window` (the size
+  container and the two column sticky rule). The built `pawnshop-skin.css` and `bank-skin.css`
+  were byte-identical before and after the kit was extracted. The bank scene also sits on
+  `/transfers`, so the sheet loads there too and stays inert, because it hides and styles only `app-bank`, and `/transfers` keeps the global
   `_bank.scss` look. A new lazy page skin needs its own
   entry, its own hide rule and its own `loadSkin` call, and its rules come after every global
   partial in the cascade. The entry compiles on its own, so anything its partials `@use` that
