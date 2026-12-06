@@ -2,11 +2,21 @@ stateDiagram-v2
     [*] --> Pending: Auction.Create (POST /api/auctions)
     Pending --> Active: Activate(itemName, itemRarity, itemOfficialPrice) on ItemLockedEvent
     Pending --> Cancelled: Cancel(reason) on ItemLockRejectedEvent
-    Active --> Active: ApplyNewBid (POST /api/auctions/{id}/bid), EndsOn += 30 s inside the anti-sniping window
+    Pending --> Cancelled: Cancel(Activation timed out) by AuctionCloser after 10 minutes
+    Active --> Active: bids, see the note
     Active --> Closed: CloseAuction by AuctionCloser when EndsOn is in the past
     Closed --> [*]
     Cancelled --> [*]
     note right of Pending
-        any other transition throws
+        Activate, Cancel, CloseAuction and ConfirmPendingBid
+        from any other status throw
         InvalidAuctionStateTransitionException (409)
+    end note
+    note left of Active
+        RequestBid (POST /api/auctions/{id}/bid)
+        extends EndsOn by 30 s inside the anti-sniping window
+        ConfirmPendingBid on FundsLockedEvent
+        RejectPendingBid on FundsLockRejectedEvent
+        or by AuctionCloser after 1 minute
+        RejectPendingBid has no status guard
     end note

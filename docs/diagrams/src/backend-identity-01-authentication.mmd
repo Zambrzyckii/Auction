@@ -7,12 +7,14 @@ flowchart TB
     K{"X-Api-Key header?"}
     Key["ApiKeyAuthenticationHandler<br/>FixedTimeEquals against Bots:ApiKey"]:::host
     Prov["principal Name = bot-provisioner<br/>authentication type ApiKey"]:::identity
-    PAuth["RequireAuthorization()<br/>POST /api/auctions, POST /api/auctions/{id}/bid, /api/inventory group"]:::shared
+    PAuth["RequireAuthorization()<br/>all routes of Warehouses, Banking, Pawnshop, Casino, Inventory (group),<br/>Profiles except the avatar download, GET /api/push,<br/>Wallets except POST /api/wallets/funds,<br/>POST /api/auctions, POST /api/auctions/{id}/bid, GET /api/auctions/mine"]:::shared
+    Own["owner check in the endpoint<br/>caller id must equal {id}, otherwise 403 Forbid<br/>GET /api/wallets/{id}, GET /api/wallets/{id}/transfers"]:::wallets
     PBot["policy Bot = RequireRole(Bot)<br/>POST /api/wallets/funds, POST /api/inventory/items"]:::shared
     PProv["policy BotProvisioning = scheme ApiKey<br/>POST /api/users/bots"]:::shared
-    Anon["anonymous<br/>GET /api/auctions, GET /api/auctions/{id}, GET /api/wallets/{id},<br/>POST /api/users/register, POST /api/users/login,<br/>POST /api/users/refresh, POST /api/users/logout"]:::shared
+    Anon["anonymous<br/>GET /api/auctions, GET /api/auctions/{id}, GET /api/auctions/{id}/bids,<br/>GET /api/profiles/{id}/avatar, GET /health, /health/live, /health/ready,<br/>POST /api/users/register, POST /api/users/login,<br/>POST /api/users/refresh, POST /api/users/logout"]:::shared
 
     Req --> B -->|"yes"| Jwt --> Claims --> PAuth & PBot
+    PAuth --> Own
     Req --> K -->|"yes"| Key --> Prov --> PProv
     Req --> Anon
 
@@ -22,6 +24,12 @@ flowchart TB
     classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
     classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
     classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
     classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
     classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
     classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

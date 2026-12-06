@@ -8,13 +8,13 @@ flowchart LR
     Proc -->|"PublishAsync = hand-off,<br/>MarkAsProcessed on accept or broker confirm"| Pub["IIntegrationEventPublisher<br/>PushEventPublisher (nudge) around InstrumentedEventPublisher (metrics)<br/>around InProcessEventPublisher | RabbitEventPublisher"]:::host
     Pub -.->|"after a successful hand-off:<br/>PushRoutes, 18 of 38 event types"| Push["GET /api/push (SSE, host, ADR-016)<br/>PushConnections: one bounded channel per stream,<br/>connected first, ping after 15 s of silence, 4 streams per user"]:::host
     Pub -.->|"Rabbit: persistent message on auctionserver.events,<br/>publisher confirm awaited"| MQ["RabbitMQ queue auctionserver.deliveries<br/>RabbitDeliveryConsumer: manual ack, prefetch 20,<br/>requeue after 5 s on failure"]:::host
-    Pub -.->|"4 public auction events"| Market["auctionserver.market (topic)<br/>consume-only bot feed"]:::planned
+    Pub -.->|"Rabbit: 4 public auction events,<br/>routing key is the event type"| Market["RabbitMQ exchange auctionserver.market (topic)<br/>consumed by the bot fleet"]:::host
     MQ -.-> Disp
     Pub -->|"InProcess"| Disp["DeliveryDispatcher.AcceptAsync<br/>recipients and order from IntegrationEventRecipients (strict map);<br/>one DeliveryMessages row per recipient, PK (MessageId, Recipient)"]:::shared
     Disp --> DProc["DeliveryProcessor (host, one sequential instance)<br/>every 3 s DeliveryCourier.ClaimAsync: lease 30 s, ORDER BY CreatedOn, Position, max 20;<br/>IntegrationEventTypes.Deserialize, 38 registered event types;<br/>invokes that one recipient's handler; hourly cleanup"]:::shared
 
     subgraph Cn ["consuming module - ApplyOnceAsync, one SaveChangesAsync"]
-        Chk["inbox check<br/>EventId already recorded?"]:::wallets --> Dom["domain change<br/>e.g. Wallet.SpendLockedFunds"]:::wallets --> Inb["inbox row<br/>ProcessedMessage, EventId is the primary key"]:::wallets --- Reply["reply outbox row (optional)<br/>e.g. AuctionSettledEvent"]:::wallets
+        Chk["inbox check<br/>EventId already recorded?"]:::wallets --> Dom["domain change<br/>e.g. Wallet.ConsumeLock"]:::wallets --> Inb["inbox row<br/>ProcessedMessage, EventId is the primary key"]:::wallets --- Reply["reply outbox row (optional)<br/>e.g. AuctionSettledEvent"]:::wallets
     end
 
     DProc --> Chk
@@ -32,6 +32,12 @@ flowchart LR
     classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
     classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
     classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
     classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
     classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
     classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524
