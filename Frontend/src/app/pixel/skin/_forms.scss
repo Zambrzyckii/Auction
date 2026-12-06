@@ -92,12 +92,15 @@
   }
 
   app-create-auction form:has(app-item-preview) {
-    max-width: calc(var(--u) * 300);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--u) * 100)), 1fr));
-    align-items: start;
+    max-width: 440px;
+    margin-inline: auto;
   }
 
   app-create-auction form > app-item-preview {
-    grid-row: span 4;
+    justify-self: center;
+  }
+
+  app-create-auction form > label + .error {
+    margin-top: calc(var(--u) * -3);
   }
 }

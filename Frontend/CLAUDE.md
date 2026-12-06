@@ -348,6 +348,7 @@ rules bind every change it makes.
     host like the bank scene, a bordered `.room` that scrolls sideways inside itself around a
     pixelated `canvas.scene`.
   - `create-auction.html` has `app-item-preview` in the listing form and `<app-storeroom>` after the form, and after the `No available items` paragraph when there are none.
+  - The listing form is one centred column. `_forms.scss` gives `app-create-auction form:has(app-item-preview)` a `max-width` of 440px with auto side margins, centres the preview in it and pulls a `p.error` up under its label, so an error appearing or clearing moves nothing sideways. The two-column rules of `_auction.scss` (`form > button[type='submit']` with `grid-column: 2`) sit under `app-auction-detail` and never reach this form.
   - The quick list rules are `QUICK_LIST` (`shop-price` 100% for 60 min, `quick-flip` 80% for 15 min
     and `long-haul` 120% for 1440 min, each with `id`, `label`, `factor` and `minutes`) and the pure
     `quickListing(preset, officialPrice, now)` in `auction-rules.ts`, which returns the starting price
