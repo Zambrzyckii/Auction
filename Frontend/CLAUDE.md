@@ -273,7 +273,8 @@ rules bind every change it makes.
   first visit and a failed sheet still shows the page. The pawnshop is the first such page
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
-  (`bank-skin.scss` uses `_bank-window.scss`, and `app-bank-scene` loads it). That scene also sits on
+  (`bank-skin.scss` uses `_bank-window.scss` and `_bank-offers.scss`, which share the CSS-free kit
+  `_bank-kit.scss` with the `chunky` button and `stamped-note` mixins, and `app-bank-scene` loads it). That scene also sits on
   `/transfers`, so the sheet loads there too and stays inert, because it hides and styles only
   `app-bank`, and `/transfers` keeps the global `_bank.scss` look. A new lazy page skin needs its own
   entry, its own hide rule and its own `loadSkin` call, and its rules come after every global
@@ -301,7 +302,7 @@ rules bind every change it makes.
   tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
   `_pawnshop-shop.scss`, `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`,
   `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -547,7 +548,16 @@ rules bind every change it makes.
   - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
     right after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format`
     inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
-    `table.loans` on the loans table, and the offers table stays unmarked. `transfers.html` has
+    `table.loans` on the loans table, `table.offers` on the offers table and `p.funds` on the funds
+    paragraph, and the offer cells have the classes `offer-name`, `offer-principal`, `offer-rate`,
+    `offer-total`, `offer-term`, `offer-turnover` and `offer-act`. `_bank-offers.scss` (lazy, under
+    `app-bank`) turns `table.offers` into a grid of mint cheques (a crosshatch of CSS gradients for
+    the security paper, a `Checks Cashed` header band, the name as the payee line, the principal in
+    a 54 px amount box and the other four values as labelled fields, the labels are CSS `content`
+    with alt text). The header row is clipped to 1 px. An offer with an `.offer-problem` is a grey
+    cheque with a `VOID` stamp and dimmed fields, and its button is the disabled chunky button.
+    `p.funds` is a green LCD cash machine panel, the two `h3` are gold lettered signs and
+    `p.bank-notice` is a stamped note. `transfers.html` has
     `table.history` on the history table. `_bank.scss` frames the scene host like the casino scenes,
     a bordered `.room` that scrolls sideways inside itself around a pixelated `canvas.scene`. On
     `/bank` the lazy `_bank-window.scss` turns that border into a gold window frame. The `.room` is

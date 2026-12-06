@@ -240,11 +240,26 @@ describe('Bank', () => {
     expect(next?.localName).toBe('app-bank-scene');
   });
 
-  it('marks only the loans table as table.loans', () => {
+  it('marks the loans and offers tables', () => {
     flushAll([loan({})]);
     const loans = el().querySelectorAll('table.loans');
     expect(loans).toHaveLength(1);
     expect(loans[0].textContent).toContain('Active');
-    expect(el().querySelector('table')?.className).toBe('');
+    expect(el().querySelector('table')?.className).toBe('offers');
+  });
+
+  it('classes the offer cells and the funds paragraph', () => {
+    flushAll([]);
+    const cells = Array.from(el().querySelectorAll('table.offers tr:has(> td) > td'));
+    expect(cells.map((cell) => cell.className)).toEqual([
+      'offer-name',
+      'offer-principal',
+      'offer-rate',
+      'offer-total',
+      'offer-term',
+      'offer-turnover',
+      'offer-act',
+    ]);
+    expect(el().querySelector('p.funds')?.textContent).toContain('Available funds');
   });
 });

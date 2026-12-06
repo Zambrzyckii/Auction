@@ -1,0 +1,296 @@
+@use 'tools';
+@use 'bank-kit';
+
+$mint: #cfe6d3;
+$mint-lo: #a8cdb0;
+$mint-line: rgb(36 64 44 / 0.1);
+
+@include tools.page('app-bank') {
+  > h3 {
+    position: relative;
+    justify-self: start;
+    padding: calc(var(--u) * 3) calc(var(--u) * 10);
+    color: #f8e080;
+    letter-spacing: var(--u);
+    text-shadow:
+      0 var(--u) 0 #5a3a10,
+      0 calc(var(--u) * 2) 0 #000;
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 calc(var(--u) * 4),
+        rgb(0 0 0 / 0.2) 0 calc(var(--u) * 5)
+      ),
+      #1d3324;
+    border: calc(var(--u) * 2) solid #a06a14;
+    box-shadow:
+      inset 0 0 0 var(--u) #5a3a10,
+      inset 0 calc(var(--u) * 2) 0 rgb(255 255 255 / 0.1),
+      0 calc(var(--u) * 2) 0 #000;
+  }
+
+  > h3::before,
+  > h3::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--u) * 6);
+    left: calc(var(--u) * 3);
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 3);
+    background: #d9a520;
+    box-shadow: inset var(--u) var(--u) 0 #f8e080;
+  }
+
+  > h3::after {
+    left: auto;
+    right: calc(var(--u) * 3);
+  }
+
+  p.funds {
+    position: relative;
+    padding: calc(var(--u) * 9) calc(var(--u) * 5) calc(var(--u) * 4);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    color: var(--m-green);
+    text-shadow: 0 0 calc(var(--u) * 2) rgb(140 192 99 / 0.55);
+    background:
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.28) 0 var(--u), transparent 0 calc(var(--u) * 2)),
+      #0f2314;
+    border: calc(var(--u) * 2) solid var(--m-slat);
+    box-shadow:
+      inset 0 0 0 var(--u) var(--m-ink),
+      inset 0 calc(var(--u) * 3) 0 rgb(0 0 0 / 0.45),
+      0 0 0 var(--u) var(--m-ink),
+      0 calc(var(--u) * 2) 0 #000;
+    overflow-wrap: anywhere;
+  }
+
+  p.funds::before {
+    content: 'Cash machine' / '';
+    position: absolute;
+    top: calc(var(--u) * 2);
+    left: calc(var(--u) * 5);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    text-shadow: none;
+    color: #4f8a52;
+    background: none;
+  }
+
+  p.bank-notice {
+    @include bank-kit.stamped-note;
+  }
+
+  p.bank-notice::before {
+    content: 'Noted' / '';
+  }
+
+  table.offers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: calc(var(--u) * 5) calc(var(--u) * 4);
+  }
+
+  table.offers tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.offers tr:has(> td) {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'head head'
+      'name name'
+      'amount amount'
+      'rate total'
+      'term turn'
+      'act act';
+    align-content: start;
+    padding: 0 0 calc(var(--u) * 4);
+    color: var(--m-ink);
+    background:
+      repeating-linear-gradient(45deg, $mint-line 0 var(--u), transparent 0 calc(var(--u) * 2)),
+      repeating-linear-gradient(-45deg, $mint-line 0 var(--u), transparent 0 calc(var(--u) * 2)),
+      $mint;
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 $mint-lo,
+      0 var(--u) 0 #0b1a0f;
+  }
+
+  table.offers tr:has(> td)::before {
+    content: 'Checks Cashed' / '';
+    grid-area: head;
+    padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: var(--m-taxi-hi);
+    background: var(--m-felt);
+    border-bottom: var(--u) solid var(--m-ink);
+  }
+
+  table.offers tr:has(> td) > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-ink);
+    background: none;
+  }
+
+  table.offers td.offer-name {
+    grid-area: name;
+    margin: calc(var(--u) * 4) calc(var(--u) * 4) 0;
+    padding-bottom: var(--u);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    border-bottom: var(--u) solid var(--m-ink);
+    overflow-wrap: anywhere;
+  }
+
+  table.offers td.offer-name::before {
+    content: 'Pay to the order of' / '';
+    display: block;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-felt);
+  }
+
+  table.offers td.offer-principal {
+    grid-area: amount;
+    position: relative;
+    margin: calc(var(--u) * 4) calc(var(--u) * 4) 0;
+    padding: calc(var(--u) * 7) calc(var(--u) * 4) calc(var(--u) * 2) calc(var(--u) * 12);
+    font: 54px/54px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    background: #f4f8f2;
+    border: calc(var(--u) * 2) solid var(--m-ink);
+    box-shadow: inset var(--u) var(--u) 0 $mint-lo;
+    overflow-wrap: anywhere;
+  }
+
+  table.offers td.offer-principal::before {
+    content: 'Amount' / '';
+    position: absolute;
+    top: calc(var(--u) * 2);
+    left: calc(var(--u) * 3);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-felt);
+  }
+
+  table.offers td.offer-principal::after {
+    content: '$' / '';
+    position: absolute;
+    left: calc(var(--u) * 4);
+    bottom: calc(var(--u) * 2);
+    font: 54px/54px var(--m-head);
+    color: var(--m-felt);
+  }
+
+  :is(td.offer-rate, td.offer-total, td.offer-term, td.offer-turnover) {
+    margin: calc(var(--u) * 3) calc(var(--u) * 4) 0;
+    padding-bottom: var(--u);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    border-bottom: var(--u) dotted var(--m-felt);
+    overflow-wrap: anywhere;
+  }
+
+  :is(td.offer-rate, td.offer-total, td.offer-term, td.offer-turnover)::before {
+    display: block;
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-felt);
+  }
+
+  table.offers td.offer-rate {
+    grid-area: rate;
+  }
+
+  table.offers td.offer-total {
+    grid-area: total;
+  }
+
+  table.offers td.offer-term {
+    grid-area: term;
+  }
+
+  table.offers td.offer-turnover {
+    grid-area: turn;
+  }
+
+  table.offers td.offer-rate::before {
+    content: 'Rate' / '';
+  }
+
+  table.offers td.offer-total::before {
+    content: 'Total due' / '';
+  }
+
+  table.offers td.offer-term::before {
+    content: 'Term' / '';
+  }
+
+  table.offers td.offer-turnover::before {
+    content: 'Turnover' / '';
+  }
+
+  table.offers td.offer-act {
+    grid-area: act;
+    display: grid;
+    gap: calc(var(--u) * 2);
+    margin: calc(var(--u) * 4) calc(var(--u) * 4) 0;
+  }
+
+  table.offers button.request-loan {
+    @include bank-kit.chunky;
+  }
+
+  table.offers td .offer-problem {
+    margin: 0;
+    padding: var(--u) calc(var(--u) * 2);
+    font: 16px/20px var(--m-pixel);
+    color: var(--m-red-lo);
+    background: #f4f8f2;
+    border-left: calc(var(--u) * 2) solid var(--m-red-lo);
+  }
+
+  table.offers tr:has(.offer-problem) {
+    background:
+      repeating-linear-gradient(45deg, rgb(0 0 0 / 0.06) 0 var(--u), transparent 0 calc(var(--u) * 2)),
+      #b3bdb5;
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 #8d978f,
+      0 var(--u) 0 #0b1a0f;
+  }
+
+  table.offers tr:has(.offer-problem) > td:not(.offer-act) {
+    opacity: 0.55;
+  }
+
+  table.offers tr:has(.offer-problem)::after {
+    content: 'Void' / '';
+    position: absolute;
+    top: calc(var(--u) * 13);
+    right: calc(var(--u) * 6);
+    z-index: 2;
+    padding: var(--u) calc(var(--u) * 3);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: calc(var(--u) * 2);
+    color: var(--m-red-lo);
+    border: calc(var(--u) * 2) solid currentColor;
+    box-shadow: inset 0 0 0 var(--u) #b3bdb5;
+    rotate: -12deg;
+    opacity: 0.75;
+    pointer-events: none;
+  }
+}

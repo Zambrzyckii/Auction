@@ -1,4 +1,5 @@
 @use 'bank-window';
+@use 'bank-offers';
 
 :root:not(.lazy-skin-failed) app-bank {
   visibility: visible;
