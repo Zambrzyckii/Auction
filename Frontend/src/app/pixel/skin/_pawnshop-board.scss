@@ -101,6 +101,25 @@ $cork: "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsv
   }
 }
 
+@mixin spec-line {
+  flex: 1 0 calc(100% - var(--u) * 8);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 3);
+  margin: calc(var(--u) * 3) calc(var(--u) * 4) 0;
+  padding-bottom: var(--u);
+  font: 27px/27px var(--m-head);
+  font-variant-numeric: tabular-nums;
+  border-bottom: var(--u) dotted var(--m-paper3);
+
+  &::before {
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-slat);
+  }
+}
+
 @mixin chunky {
   position: relative;
   display: inline-flex;
@@ -307,16 +326,7 @@ $cork: "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsv
 
   table.tiers td:nth-child(4),
   table.tiers td:nth-child(5) {
-    flex: 1 0 calc(100% - var(--u) * 8);
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: calc(var(--u) * 3);
-    margin: calc(var(--u) * 3) calc(var(--u) * 4) 0;
-    padding-bottom: var(--u);
-    font: 27px/27px var(--m-head);
-    font-variant-numeric: tabular-nums;
-    border-bottom: var(--u) dotted var(--m-paper3);
+    @include spec-line;
   }
 
   table.tiers td:nth-child(4) {
@@ -325,13 +335,6 @@ $cork: "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsv
 
   table.tiers td:nth-child(5) {
     order: 5;
-  }
-
-  table.tiers td:nth-child(4)::before,
-  table.tiers td:nth-child(5)::before {
-    font: 16px/16px var(--m-pixel);
-    text-transform: uppercase;
-    color: var(--m-slat);
   }
 
   table.tiers td:nth-child(4)::before {

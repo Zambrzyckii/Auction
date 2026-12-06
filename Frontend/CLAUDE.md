@@ -372,6 +372,14 @@ rules bind every change it makes.
     punctuation between those spans stay in the DOM and are hidden with `font-size: 0` on the
     parent, the same trick `_links.scss` uses for the ` · ` separators, so the text content of
     both is unchanged. The `.next-spawn` span is an LED line, and `p.bot-none` an empty badge slot.
+    `stock-section.html` gained `[attr.data-status]="item.status"` on each `tr`.
+    `_pawnshop-stock.scss` turns `table.stock` into a grid of pawn tickets (240 px, header row
+    clipped to 1 px), cells read by position like the offers. The item tile and name sit on a band
+    in the rarity colour under a perforated top edge and a string hole, `InStock` reads as an
+    `Open ticket` chip (the cell text is hidden with `font-size: 0`), `Sold` and `Withdrawn` keep
+    their text as a tilted stamp, the sells cell is a countdown line (a date line labelled
+    `Closed` once resolved) and `button.withdraw` is a `chunky` button with `span.withdraw-problem`
+    as a small note under it.
   - `create-auction.html` has `app-item-preview` in the listing form and `<app-storeroom>` after the form, and after the `No available items` paragraph when there are none.
   - The listing form is one centred column. `_forms.scss` gives `app-create-auction form:has(app-item-preview)` a `max-width` of 440px with auto side margins, centres the preview in it and pulls a `p.error` up under its label, so an error appearing or clearing moves nothing sideways. The two-column rules of `_auction.scss` (`form > button[type='submit']` with `grid-column: 2`) sit under `app-auction-detail` and never reach this form.
   - `create-auction.html` has `(change)="onItemChange($event)"` on the item select. `onItemChange` reads the value from the event target and, for an item of `items()`, writes its `officialPrice` into the starting price. A typed price stays until the item changes again, and the empty option changes nothing. It is a handler and not an effect on purpose, because an effect would run after a price typed in the same tick and overwrite it.

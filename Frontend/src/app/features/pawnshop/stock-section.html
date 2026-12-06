@@ -13,7 +13,7 @@
       <th></th>
     </tr>
     @for (item of stock(); track item.publicStockItemId) {
-      <tr>
+      <tr [attr.data-status]="item.status">
         <td class="lot">
           <span class="lot-row"
             ><app-item-tile [name]="item.name" [rarity]="item.rarity" />{{ item.name }}</span

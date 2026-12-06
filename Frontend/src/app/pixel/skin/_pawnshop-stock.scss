@@ -1,0 +1,230 @@
+@use 'tools';
+@use 'pawnshop-board' as board;
+
+@include tools.inside {
+  table.stock {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: calc(var(--u) * 5) calc(var(--u) * 4);
+  }
+
+  table.stock tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.stock tr:has(> td) {
+    @include board.rarity-edges;
+    @include board.hire-card;
+    padding-bottom: calc(var(--u) * 4);
+  }
+
+  table.stock tr:has(> td)::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    height: calc(var(--u) * 2);
+    background: repeating-linear-gradient(
+      90deg,
+      var(--m-panel) 0 calc(var(--u) * 2),
+      transparent 0 calc(var(--u) * 4)
+    );
+    pointer-events: none;
+  }
+
+  table.stock tr:has(> td)::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--u) * 4);
+    left: 50%;
+    z-index: 2;
+    width: calc(var(--u) * 4);
+    height: calc(var(--u) * 4);
+    translate: -50% 0;
+    background: var(--m-panel);
+    box-shadow:
+      inset 0 var(--u) 0 #000,
+      0 0 0 var(--u) var(--m-ink);
+    pointer-events: none;
+  }
+
+  table.stock tr:has(> td):hover > td {
+    background: none;
+  }
+
+  table.stock tr:has(> td) > td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-ink);
+  }
+
+  table.stock tr:has(> td) > td.lot,
+  table.stock tr:has(> td):hover > td.lot {
+    flex: 1 0 100%;
+    order: 1;
+    padding: calc(var(--u) * 8) calc(var(--u) * 4) calc(var(--u) * 3);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    background: var(--pawn-edge);
+    border-bottom: var(--u) solid var(--m-ink);
+    overflow-wrap: anywhere;
+  }
+
+  table.stock td.lot .lot-row {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 3);
+  }
+
+  table.stock td.lot app-item-tile {
+    flex: none;
+    margin-right: 0;
+  }
+
+  table.stock td:nth-child(2) {
+    order: 2;
+    margin: calc(var(--u) * 4) 0 0 calc(var(--u) * 4);
+  }
+
+  table.stock td:nth-child(3),
+  table.stock td:nth-child(4) {
+    @include board.spec-line;
+  }
+
+  table.stock td:nth-child(3) {
+    order: 4;
+  }
+
+  table.stock td:nth-child(4) {
+    order: 5;
+  }
+
+  table.stock td:nth-child(3)::before {
+    content: 'Price';
+  }
+
+  table.stock td:nth-child(4)::before {
+    content: 'Payout';
+  }
+
+  table.stock td:nth-child(5) {
+    order: 3;
+    margin: calc(var(--u) * 4) calc(var(--u) * 4) 0 auto;
+    text-transform: uppercase;
+  }
+
+  table.stock tr[data-status='InStock'] > td:nth-child(5) {
+    font-size: 0;
+    line-height: 0;
+  }
+
+  table.stock tr[data-status='InStock'] > td:nth-child(5)::before {
+    content: 'Open ticket';
+    display: block;
+    padding: var(--u) calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    background: var(--m-green);
+    @include tools.cut-corners;
+  }
+
+  table.stock tr:is([data-status='Sold'], [data-status='Withdrawn']) > td:nth-child(5) {
+    padding: var(--u) calc(var(--u) * 3);
+    font: 27px/27px var(--m-head);
+    letter-spacing: var(--u);
+    border: var(--u) solid currentColor;
+    box-shadow: inset 0 0 0 var(--u) var(--m-paper);
+    rotate: -7deg;
+    opacity: 0.92;
+  }
+
+  table.stock tr[data-status='Sold'] > td:nth-child(5) {
+    color: var(--m-felt);
+  }
+
+  table.stock tr[data-status='Withdrawn'] > td:nth-child(5) {
+    color: var(--m-red-lo);
+  }
+
+  table.stock tr:has(> td) > td:nth-child(6) {
+    order: 6;
+    flex: 1 0 calc(100% - var(--u) * 8);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--u) * 3);
+    margin: calc(var(--u) * 3) calc(var(--u) * 4) 0;
+    padding: calc(var(--u) * 2) calc(var(--u) * 3);
+    font: 16px/24px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-ink);
+    background: var(--m-paper2);
+    border: var(--u) solid var(--m-ink);
+  }
+
+  table.stock tr:has(> td) > td:nth-child(6):not(:has(*)):empty {
+    display: none;
+  }
+
+  table.stock tr[data-status='InStock'] > td:nth-child(6) {
+    color: var(--m-taxi-hi);
+    text-shadow: 0 0 8px rgb(246 220 106 / 0.55);
+    background:
+      repeating-linear-gradient(0deg, transparent 0 calc(var(--u) * 2), rgb(0 0 0 / 0.35) 0 calc(var(--u) * 3)),
+      var(--m-field-lo);
+  }
+
+  table.stock tr:has(> td) > td:nth-child(6)::before {
+    content: 'Closed';
+    color: var(--m-slat);
+  }
+
+  table.stock tr[data-status='InStock'] > td:nth-child(6)::before {
+    content: 'Sells';
+    color: var(--m-mute);
+    text-shadow: none;
+  }
+
+  table.stock tr:has(> td) > td:nth-child(7) {
+    order: 7;
+    flex: 1 0 calc(100% - var(--u) * 8);
+    display: grid;
+    gap: calc(var(--u) * 2);
+    margin: calc(var(--u) * 4) calc(var(--u) * 4) 0;
+  }
+
+  table.stock tr:has(> td) > td:nth-child(7):not(:has(> button)) {
+    display: none;
+  }
+
+  table.stock button.withdraw {
+    @include board.chunky;
+    justify-self: stretch;
+    min-height: 48px;
+    font-size: 20px;
+    line-height: 20px;
+  }
+
+  table.stock td .withdraw-problem {
+    margin: 0;
+    padding: var(--u) calc(var(--u) * 2);
+    font: 16px/20px var(--m-pixel);
+    color: var(--m-red-lo);
+    background: var(--m-paper2);
+    border-left: calc(var(--u) * 2) solid var(--m-red-lo);
+  }
+
+  table.stock tr:has(.rarity[data-rarity='Legendary']) {
+    border-color: var(--m-taxi-hi);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+      inset 0 0 0 var(--u) var(--m-taxi-hi),
+      0 0 0 var(--u) var(--m-ink),
+      0 0 18px 2px rgb(245 181 46 / 0.45);
+  }
+}
