@@ -15,6 +15,7 @@ import { toApiError } from '../../core/api/api-error';
 import { InventoryItem } from '../../core/api/models';
 import { DatePicker } from '../../pixel/auctions/date-picker';
 import { HallNav } from '../../pixel/auctions/hall-nav';
+import { ItemPicker, PickerItem } from '../../pixel/auctions/item-picker';
 import { PriceStepper } from '../../pixel/auctions/price-stepper';
 import { ItemPreview } from '../../pixel/items/item-preview';
 import { Storeroom, StoreroomItem, StoreroomPick } from '../../pixel/storeroom/storeroom';
@@ -24,7 +25,16 @@ const NOW_REFRESH_MS = 15_000;
 
 @Component({
   selector: 'app-create-auction',
-  imports: [DatePicker, FormField, ItemPreview, HallNav, PriceStepper, RouterLink, Storeroom],
+  imports: [
+    DatePicker,
+    FormField,
+    ItemPicker,
+    ItemPreview,
+    HallNav,
+    PriceStepper,
+    RouterLink,
+    Storeroom,
+  ],
   templateUrl: './create-auction.html',
 })
 export class CreateAuction {
@@ -50,6 +60,15 @@ export class CreateAuction {
     })),
   );
 
+  protected readonly pickerItems = computed<PickerItem[]>(() =>
+    (this.items() ?? []).map((item) => ({
+      itemId: item.publicItemId,
+      name: item.name,
+      rarity: item.rarity,
+      officialPrice: item.officialPrice,
+    })),
+  );
+
   private readonly model = signal({ itemId: '', startingPrice: 1, endsOn: '' });
   protected readonly createForm = form(this.model, (path) => {
     required(path.itemId);
@@ -70,11 +89,16 @@ export class CreateAuction {
   }
 
   protected onItemChange(event: Event): void {
-    const itemId = (event.target as HTMLSelectElement).value;
-    const item = this.items()?.find((i) => i.publicItemId === itemId);
-    if (item !== undefined) {
-      this.createForm.startingPrice().value.set(item.officialPrice);
-    }
+    this.applyOfficialPrice((event.target as HTMLSelectElement).value);
+  }
+
+  protected pickItem(itemId: string): void {
+    this.createForm.itemId().value.set(itemId);
+    this.applyOfficialPrice(itemId);
+  }
+
+  protected touchItem(): void {
+    this.createForm.itemId().markAsTouched();
   }
 
   protected setEnds(value: string): void {
@@ -134,5 +158,12 @@ export class CreateAuction {
         this.pending.set(false);
       }
     });
+  }
+
+  private applyOfficialPrice(itemId: string): void {
+    const item = this.items()?.find((i) => i.publicItemId === itemId);
+    if (item !== undefined) {
+      this.createForm.startingPrice().value.set(item.officialPrice);
+    }
   }
 }

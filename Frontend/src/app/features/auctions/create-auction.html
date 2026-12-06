@@ -15,7 +15,12 @@
       <app-item-preview [items]="available" [picked]="createForm.itemId().value()" />
       <label>
         Item
-        <select [formField]="createForm.itemId" (change)="onItemChange($event)">
+        <select
+          [formField]="createForm.itemId"
+          tabindex="-1"
+          aria-hidden="true"
+          (change)="onItemChange($event)"
+        >
           <option value="">Choose an item</option>
           @for (item of available; track item.publicItemId) {
             <option [value]="item.publicItemId">
@@ -24,6 +29,12 @@
           }
         </select>
       </label>
+      <app-item-picker
+        [items]="pickerItems()"
+        [value]="createForm.itemId().value()"
+        (change)="pickItem($event)"
+        (closed)="touchItem()"
+      />
       @if (createForm.itemId().touched() && createForm.itemId().invalid()) {
         <p class="error">Pick an item to list.</p>
       }

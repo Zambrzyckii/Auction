@@ -225,6 +225,86 @@ describe('CreateAuction', () => {
     });
   });
 
+  describe('item picker', () => {
+    function priceInput(): HTMLInputElement {
+      return el().querySelector<HTMLInputElement>('input[type=number]')!;
+    }
+
+    function bar(): HTMLButtonElement {
+      return el().querySelector<HTMLButtonElement>('app-item-picker button.bar')!;
+    }
+
+    function rows(): HTMLElement[] {
+      return [...el().querySelectorAll<HTMLElement>('app-item-picker [role="option"]')];
+    }
+
+    beforeEach(async () => {
+      http
+        .expectOne('/api/inventory')
+        .flush([
+          item({ publicItemId: 'a', officialPrice: 42 }),
+          item({ publicItemId: 'b', name: 'Old Shield', rarity: 'Rare', officialPrice: 120 }),
+          item({ publicItemId: 'c', name: 'Locked', status: 'LockedForAuction' }),
+        ]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    it('lists the available items and hides the native select from assistive tech', () => {
+      bar().click();
+      fixture.detectChanges();
+      expect(rows().map((r) => r.querySelector('.name')?.textContent)).toEqual([
+        'Rusty Sword',
+        'Old Shield',
+      ]);
+      const select = el().querySelector('select')!;
+      expect(select.getAttribute('tabindex')).toBe('-1');
+      expect(select.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('sets the item and the official price on a pick', async () => {
+      bar().click();
+      fixture.detectChanges();
+      rows()[1].click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.componentInstance['createForm'].itemId().value()).toBe('b');
+      expect(el().querySelector('select')!.value).toBe('b');
+      expect(priceInput().value).toBe('120');
+      expect(bar().querySelector('.name')?.textContent).toBe('Old Shield');
+      expect(el().querySelector('form p.error')).toBeNull();
+    });
+
+    it('keeps the picker in step with the native select', async () => {
+      const select = el().querySelector('select')!;
+      select.value = 'a';
+      select.dispatchEvent(new Event('change'));
+      select.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(bar().querySelector('.name')?.textContent).toBe('Rusty Sword');
+    });
+
+    it('shows the error after the list closes without a pick', async () => {
+      expect(el().textContent).not.toContain('Pick an item to list.');
+      bar().click();
+      fixture.detectChanges();
+      bar().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el().querySelector('form p.error')?.textContent).toBe('Pick an item to list.');
+    });
+
+    it('shows no error after a pick closes the list', async () => {
+      bar().click();
+      fixture.detectChanges();
+      rows()[0].click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el().textContent).not.toContain('Pick an item to list.');
+    });
+  });
+
   describe('quick list', () => {
     function quickList(itemId: string, presetId: string): Promise<void> {
       return fixture.componentInstance['quickList'](itemId, presetId);
