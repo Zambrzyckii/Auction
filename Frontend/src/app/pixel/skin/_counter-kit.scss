@@ -1,0 +1,178 @@
+@use 'tools';
+
+@mixin chunky(
+  $stretch: false,
+  $hi: var(--m-taxi-hi),
+  $face: var(--m-taxi),
+  $lo: var(--m-taxi-lo),
+  $lit: #fff3b0,
+  $ring: var(--m-ink)
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  @if $stretch {
+    justify-self: stretch;
+  }
+  min-height: 56px;
+  padding: calc(var(--u) * 3) calc(var(--u) * 6) calc(var(--u) * 4);
+  font: 27px/27px var(--m-head);
+  text-transform: uppercase;
+  background: linear-gradient($hi 0 var(--u), $face var(--u));
+  box-shadow:
+    inset 0 var(--u) 0 $lit,
+    inset 0 calc(var(--u) * -3) 0 $lo,
+    inset 0 calc(var(--u) * -4) 0 var(--m-ink);
+
+  &::before {
+    content: none;
+  }
+
+  &:hover {
+    transform: translateY(calc(var(--u) * -1));
+    filter: brightness(1.08);
+  }
+
+  &:active {
+    transform: translateY(var(--u));
+    filter: none;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 $lo,
+      inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+  }
+
+  &:focus-visible {
+    outline: var(--u) solid $ring;
+    outline-offset: var(--u);
+    box-shadow:
+      inset 0 var(--u) 0 $lit,
+      inset 0 calc(var(--u) * -3) 0 $lo,
+      inset 0 calc(var(--u) * -4) 0 var(--m-ink),
+      0 0 0 calc(var(--u) * 2) $hi;
+  }
+
+  &:disabled {
+    color: var(--m-mute);
+    background: var(--m-panel2);
+    filter: none;
+    transform: none;
+    cursor: not-allowed;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel-hi),
+      inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+  }
+}
+
+@mixin stamped-note {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 3) calc(var(--u) * 4);
+  font: 16px/20px var(--m-pixel);
+  color: var(--m-ink);
+  background: var(--m-paper);
+  border: var(--u) solid var(--m-ink);
+  border-left-width: calc(var(--u) * 2);
+  box-shadow:
+    inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+    0 var(--u) 0 #000;
+  overflow-wrap: anywhere;
+
+  &::before {
+    content: '';
+    flex: none;
+    @include stamp(
+      $spacing: var(--u),
+      $rotate: -6deg,
+      $color: var(--m-red-lo),
+      $transform: uppercase,
+      $opacity: 0.9
+    );
+  }
+}
+
+@mixin stamp(
+  $spacing,
+  $rotate,
+  $color: null,
+  $transform: null,
+  $opacity: null,
+  $border: var(--u),
+  $paper: var(--m-paper)
+) {
+  padding: var(--u) calc(var(--u) * 3);
+  font: 27px/27px var(--m-head);
+  text-transform: $transform;
+  letter-spacing: $spacing;
+  color: $color;
+  border: $border solid currentColor;
+  box-shadow: inset 0 0 0 var(--u) $paper;
+  rotate: $rotate;
+  opacity: $opacity;
+}
+
+@mixin sign-plate($color, $text-shadow, $line, $base, $border, $shadow, $rivet, $shine) {
+  position: relative;
+  justify-self: start;
+  padding: calc(var(--u) * 3) calc(var(--u) * 10);
+  color: $color;
+  letter-spacing: var(--u);
+  text-shadow: $text-shadow;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 calc(var(--u) * 4), $line 0 calc(var(--u) * 5)),
+    $base;
+  border: calc(var(--u) * 2) solid $border;
+  box-shadow: $shadow;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--u) * 6);
+    left: calc(var(--u) * 3);
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 3);
+    background: $rivet;
+    box-shadow: inset var(--u) var(--u) 0 $shine;
+  }
+
+  &::after {
+    left: auto;
+    right: calc(var(--u) * 3);
+  }
+}
+
+@mixin sticky-window($host, $scene, $name) {
+  @include tools.inside {
+    main:has(> #{$host}) {
+      container: $name / inline-size;
+      overflow-x: clip;
+    }
+
+    @container #{$name} (min-width: 1550px) {
+      main > #{$host}:has(> #{$scene}) {
+        grid-template-columns: minmax(0, 1fr) minmax(1008px, 1fr);
+        column-gap: calc(var(--u) * 8);
+        row-gap: 0;
+        align-items: start;
+
+        > :not(#{$scene}) {
+          grid-column: 1;
+        }
+
+        > #{$scene} {
+          grid-column: 2;
+          grid-row: 1 / span 24;
+          position: sticky;
+          top: max(0px, round(down, calc(50vh - 224px), 1px));
+        }
+
+        > :not(#{$scene}) ~ :not(#{$scene}) {
+          margin-top: calc(var(--u) * 4);
+        }
+      }
+    }
+  }
+}

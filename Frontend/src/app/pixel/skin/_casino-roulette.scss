@@ -1,0 +1,422 @@
+@use 'tools';
+@use 'counter-kit';
+@use 'casino-kit' as kit;
+
+@include tools.page('app-roulette') {
+  @include kit.table-basics('form.bet-form', 'Betting slip');
+
+  form.bet-form select {
+    padding-right: calc(var(--u) * 12);
+    background-image: url('/pixel/casino/chevron.png');
+    background-repeat: no-repeat;
+    background-position: right calc(var(--u) * 4) center;
+    background-size: calc(var(--u) * 7) calc(var(--u) * 4);
+    image-rendering: pixelated;
+    appearance: none;
+    -moz-appearance: none;
+    cursor: pointer;
+  }
+
+  button.add-bet {
+    @include counter-kit.chunky(
+      $stretch: true,
+      $hi: #2f9c6e,
+      $face: #14684a,
+      $lo: #0b4733,
+      $lit: #6fcf9f,
+      $ring: kit.$gold-hi
+    );
+    color: kit.$gold-hi;
+  }
+
+  :is(p.bet-problem, p.spin-problem) {
+    @include kit.note;
+  }
+
+  p.spin-error {
+    @include kit.note(var(--m-red-hi));
+  }
+
+  table.bets {
+    display: grid;
+    gap: calc(var(--u) * 3);
+    padding: calc(var(--u) * 5);
+    border: calc(var(--u) * 3) solid #5a1a2a;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-lo,
+      0 calc(var(--u) * 2) 0 #000;
+    @include kit.felt;
+  }
+
+  :is(table.bets, table.history) tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.bets tr:has(> td) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: calc(var(--u) * 3);
+    padding: calc(var(--u) * 2) calc(var(--u) * 3);
+    background: kit.$lacquer;
+    border: var(--u) solid #000;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-dark,
+      0 var(--u) 0 rgb(0 0 0 / 0.5);
+  }
+
+  table.bets tr:has(> td):hover > * {
+    background: none;
+  }
+
+  table.bets td {
+    padding: 0;
+    border: 0;
+  }
+
+  table.bets td.bet-type {
+    grid-column: 1;
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    color: kit.$gold-hi;
+  }
+
+  table.bets td.bet-selection {
+    grid-column: 2;
+    font: 27px/27px var(--m-head);
+    color: kit.$ivory;
+  }
+
+  table.bets td.bet-selection:empty {
+    display: none;
+  }
+
+  table.bets td.bet-stake {
+    grid-column: 3;
+    @include kit.chip-face;
+  }
+
+  table.bets td.bet-act {
+    grid-column: 4;
+  }
+
+  table.bets button.remove-bet {
+    padding: var(--u) calc(var(--u) * 3);
+    font: 16px/16px var(--m-pixel);
+    color: kit.$ivory;
+    background: kit.$velvet;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-lo,
+      inset 0 calc(var(--u) * -2) 0 #2e0b16;
+  }
+
+  p.total-stake {
+    justify-self: end;
+    margin-top: calc(var(--u) * -4);
+    padding: var(--u) calc(var(--u) * 5) calc(var(--u) * 2);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    color: kit.$gold-hi;
+    background: #5a1a2a;
+    border: var(--u) solid #000;
+    border-top: 0;
+    box-shadow: inset 0 calc(var(--u) * -1) 0 kit.$gold-lo;
+  }
+
+  button.spin {
+    @include kit.premium(kit.$gold-hi, kit.$gold, kit.$gold-lo, #fff3b0);
+    min-height: calc(var(--u) * 26);
+    font-size: 40px;
+    line-height: 40px;
+    letter-spacing: calc(var(--u) * 2);
+    color: #1d1408;
+  }
+
+  section.last-spin {
+    display: grid;
+    gap: calc(var(--u) * 4);
+    padding: calc(var(--u) * 5);
+    background: kit.$lacquer;
+    border: calc(var(--u) * 2) solid kit.$gold-lo;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-dark,
+      inset 0 0 0 calc(var(--u) * 2) kit.$lacquer,
+      inset 0 0 0 calc(var(--u) * 3) kit.$gold-lo,
+      0 calc(var(--u) * 2) 0 #000;
+  }
+
+  :is(p.pocket, table.history tr)[data-color='Red'] {
+    --disc: #b0383a;
+  }
+
+  :is(p.pocket, table.history tr)[data-color='Black'] {
+    --disc: #2c2735;
+  }
+
+  :is(p.pocket, table.history tr)[data-color='Green'] {
+    --disc: #1f5f2e;
+  }
+
+  p.pocket {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 4);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    color: kit.$ivory;
+  }
+
+  p.pocket::before {
+    content: '';
+    flex: none;
+    width: calc(var(--u) * 14);
+    height: calc(var(--u) * 14);
+    background: var(--disc, kit.$well);
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold,
+      inset 0 0 0 calc(var(--u) * 2) #000,
+      inset calc(var(--u) * 3) calc(var(--u) * 3) 0 rgb(255 255 255 / 0.12);
+    @include kit.disc;
+  }
+
+  section.last-spin table {
+    display: grid;
+    gap: 0;
+    padding: calc(var(--u) * 3) calc(var(--u) * 4);
+    color: #1d1408;
+    background: var(--m-paper);
+    border: var(--u) solid #000;
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+      0 var(--u) 0 #000;
+  }
+
+  section.last-spin tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+    gap: calc(var(--u) * 2);
+    border-bottom: var(--u) dashed #8a7d68;
+  }
+
+  section.last-spin tr.won {
+    color: #1d1408;
+  }
+
+  section.last-spin tr:last-child {
+    border-bottom: 0;
+  }
+
+  section.last-spin tr:hover > * {
+    background: none;
+  }
+
+  section.last-spin :is(th, td) {
+    padding: calc(var(--u) * 2) 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  section.last-spin th {
+    overflow-wrap: normal;
+    color: #5a4a38;
+  }
+
+  section.last-spin td.bet-type {
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+
+  section.last-spin td.bet-payout {
+    color: #5a4a38;
+  }
+
+  section.last-spin tr.won td.bet-payout {
+    color: #1f5a2a;
+  }
+
+  p.net {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 4);
+    padding: calc(var(--u) * 3) calc(var(--u) * 5);
+    font: 40px/40px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    color: kit.$ivory;
+    background: kit.$well;
+    border: var(--u) solid kit.$gold-dark;
+  }
+
+  p.net.won {
+    color: kit.$gold-hi;
+    background: #14684a;
+    border-color: kit.$gold;
+  }
+
+  p.net.lost {
+    color: kit.$ivory;
+    background: #6b1a2e;
+  }
+
+  :is(p.net.won, p.net.lost)::before {
+    @include counter-kit.stamp(
+      $spacing: var(--u),
+      $rotate: -6deg,
+      $color: currentColor,
+      $transform: uppercase
+    );
+  }
+
+  p.net.won::before {
+    content: 'Won' / '';
+  }
+
+  p.net.lost::before {
+    content: 'Lost' / '';
+  }
+
+  table.history {
+    container: history / inline-size;
+    display: grid;
+    gap: calc(var(--u) * 3);
+  }
+
+  table.history tr:has(> td) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(calc(var(--u) * 24), auto);
+    grid-template-areas:
+      'disc placed placed'
+      'disc color color'
+      'stake stake payout';
+    gap: calc(var(--u) * 1) calc(var(--u) * 4);
+    align-items: center;
+    padding: calc(var(--u) * 3) calc(var(--u) * 4);
+    color: kit.$ivory;
+    background: kit.$lacquer;
+    border: var(--u) solid #000;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-dark,
+      0 var(--u) 0 rgb(0 0 0 / 0.5);
+  }
+
+  table.history tr.won:has(> td) {
+    background: linear-gradient(90deg, rgb(140 192 99 / 0.2), transparent 70%), kit.$lacquer;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold,
+      0 var(--u) 0 rgb(0 0 0 / 0.5);
+  }
+
+  table.history tr:has(> td):hover > * {
+    background: none;
+  }
+
+  table.history td {
+    padding: 0;
+    border: 0;
+  }
+
+  table.history td.spin-placed {
+    grid-area: placed;
+    color: var(--m-mute);
+  }
+
+  table.history td.spin-pocket {
+    grid-area: disc;
+    display: grid;
+    place-items: center;
+    width: calc(var(--u) * 15);
+    height: calc(var(--u) * 15);
+    font: 27px/27px var(--m-head);
+    color: #fff;
+    background: var(--disc, kit.$well);
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold,
+      inset 0 0 0 calc(var(--u) * 2) #000;
+    @include kit.disc;
+  }
+
+  table.history td.spin-color {
+    grid-area: color;
+    text-transform: uppercase;
+    color: kit.$gold-hi;
+  }
+
+  table.history :is(td.spin-stake, td.spin-payout) {
+    font: 27px/27px var(--m-head);
+    color: kit.$ivory;
+  }
+
+  table.history td.spin-stake {
+    grid-area: stake;
+    margin-top: calc(var(--u) * 2);
+  }
+
+  table.history td.spin-payout {
+    grid-area: payout;
+    margin-top: calc(var(--u) * 2);
+    text-align: right;
+    color: var(--m-mute);
+  }
+
+  table.history tr.won td.spin-payout {
+    color: var(--m-green);
+  }
+
+  table.history td.spin-stake::before {
+    content: 'Stake ' / '';
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  table.history td.spin-payout::before {
+    content: 'Payout ' / '';
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  @container history (min-width: 700px) {
+    table.history tr:has(> td) {
+      grid-template-columns:
+        calc(var(--u) * 11)
+        minmax(0, 1fr)
+        minmax(calc(var(--u) * 22), auto)
+        minmax(calc(var(--u) * 40), auto)
+        minmax(calc(var(--u) * 44), auto);
+      grid-template-areas: none;
+      padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    }
+
+    table.history td.spin-pocket {
+      grid-area: 1 / 1;
+      width: calc(var(--u) * 11);
+      height: calc(var(--u) * 11);
+      font-size: 20px;
+      line-height: 20px;
+    }
+
+    table.history td.spin-placed {
+      grid-area: 1 / 2;
+    }
+
+    table.history td.spin-color {
+      grid-area: 1 / 3;
+    }
+
+    table.history td.spin-stake {
+      grid-area: 1 / 4;
+      margin-top: 0;
+      text-align: left;
+    }
+
+    table.history td.spin-payout {
+      grid-area: 1 / 5;
+      margin-top: 0;
+      text-align: left;
+    }
+  }
+}

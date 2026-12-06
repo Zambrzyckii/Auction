@@ -83,6 +83,10 @@
     overflow-x: clip;
   }
 
+  app-warehouse-detail > h2 {
+    font: 27px/27px var(--m-head);
+  }
+
   app-warehouse-detail p.stake {
     display: flex;
     flex-wrap: wrap;

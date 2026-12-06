@@ -1,0 +1,59 @@
+<div
+  class="room"
+  #room
+  role="region"
+  aria-label="Storeroom"
+  [attr.data-off]="off() ? 'true' : null"
+>
+  <canvas
+    class="wall"
+    #wall
+    aria-hidden="true"
+    [style.width.px]="layout().widthArt * layout().scale"
+    [style.height.px]="layout().heightArt * layout().scale"
+  ></canvas>
+  <canvas class="lamp" #lamp aria-hidden="true"></canvas>
+  <canvas class="mote one" #moteOne aria-hidden="true"></canvas>
+  <canvas class="mote two" #moteTwo aria-hidden="true"></canvas>
+  @if (message(); as text) {
+    <p class="error note" role="alert">{{ text }}</p>
+  }
+  @if (items().length === 0) {
+    <p class="sr">The shelves are empty.</p>
+  }
+  <ul
+    class="shelves"
+    [style.--per-row]="measured() ? layout().perRow : null"
+    [style.--slot-w]="measured() ? layout().slotArt * layout().scale + 'px' : null"
+    [style.--pad-top]="layout().padTop"
+    [style.--rows]="measured() ? layout().rows : null"
+    [style.--row-h]="layout().rowArt * layout().scale + 'px'"
+    [style.padding-inline]="measured() ? layout().sideArt * layout().scale + 'px' : null"
+  >
+    @for (item of items(); track item.itemId) {
+      <li class="slot">
+        <div class="plank">
+          <app-item-tile size="lot" [name]="item.name" [rarity]="item.rarity" />
+        </div>
+        <div class="board">
+          <span class="name">{{ item.name }}</span>
+          <span class="tags">
+            <span class="rarity" [attr.data-rarity]="item.rarity">{{ item.rarity }}</span>
+            <span class="price">Official ${{ item.officialPrice | number }}</span>
+          </span>
+          <p class="hold-note" [id]="'hold-note-' + item.itemId">Hold to list</p>
+          @for (preset of presets(); track preset.id) {
+            <app-hold-button
+              [describedBy]="'hold-note-' + item.itemId"
+              [label]="preset.label"
+              [detail]="'$' + (item.prices[preset.id] | number)"
+              [disabled]="pending()"
+              [pending]="isChosen(item.itemId, preset.id)"
+              (fire)="choose(item.itemId, preset.id)"
+            />
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</div>

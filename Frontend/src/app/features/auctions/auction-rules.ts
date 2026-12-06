@@ -39,6 +39,34 @@ export function endsOnUtc(local: string): string | null {
   return date.toISOString();
 }
 
+export interface QuickListPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly factor: number;
+  readonly minutes: number;
+}
+
+export const QUICK_LIST: readonly QuickListPreset[] = [
+  { id: 'shop-price', label: 'Shop price · 1 h', factor: 1, minutes: 60 },
+  { id: 'quick-flip', label: 'Quick flip · 15 min', factor: 0.8, minutes: 15 },
+  { id: 'long-haul', label: 'Long haul · 24 h', factor: 1.2, minutes: 1440 },
+];
+
+export function quickPrice(preset: QuickListPreset, officialPrice: number): number {
+  return Math.max(1, Math.round(officialPrice * preset.factor));
+}
+
+export function quickListing(
+  preset: QuickListPreset,
+  officialPrice: number,
+  now: Date,
+): { readonly startingPrice: number; readonly endsOn: string } {
+  return {
+    startingPrice: quickPrice(preset, officialPrice),
+    endsOn: new Date(now.getTime() + preset.minutes * 60_000).toISOString(),
+  };
+}
+
 export function fastBidAmount(price: number): number {
   return Math.max(Math.ceil((Math.round(price * 100) * 105) / 10000), Math.floor(price) + 1);
 }

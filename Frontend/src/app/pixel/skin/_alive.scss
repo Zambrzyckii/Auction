@@ -1,20 +1,6 @@
 @use 'tools';
 
 @include tools.inside {
-  main h2 {
-    justify-self: start;
-    color: var(--m-neon);
-    text-shadow:
-      3px 0 0 var(--m-neon-glow),
-      -3px 0 0 var(--m-neon-glow),
-      0 3px 0 var(--m-neon-glow),
-      0 -3px 0 var(--m-neon-glow),
-      6px 0 0 var(--m-neon-haze),
-      -6px 0 0 var(--m-neon-haze),
-      0 6px 0 var(--m-neon-haze),
-      0 -6px 0 var(--m-neon-haze);
-  }
-
   ul.shelf:not(.picking) > li.card:hover,
   app-wallet tr:hover {
     translate: 0 calc(var(--u) * -1);
@@ -24,10 +10,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    main h2 {
-      animation: x-neon 7s steps(1, end) infinite;
-    }
-
     :is(ul.shelf > li:not(.dropped), main table tr:has(> td), app-wallet tr) {
       animation: x-drop 0.28s var(--m-ease) backwards;
     }
@@ -90,26 +72,6 @@
 
     :is(.notice, .error, .stock-notice) {
       animation: x-stamp 0.34s steps(1, end) both;
-    }
-
-    @keyframes x-neon {
-      0%,
-      90%,
-      100% {
-        opacity: 1;
-      }
-      91% {
-        opacity: 0.4;
-      }
-      92% {
-        opacity: 1;
-      }
-      94% {
-        opacity: 0.6;
-      }
-      95% {
-        opacity: 1;
-      }
     }
 
     @keyframes x-drop {

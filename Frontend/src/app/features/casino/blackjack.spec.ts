@@ -155,6 +155,7 @@ describe('Blackjack', () => {
   it('tells a player without chips to buy them first', () => {
     flushAll(casino({ balance: 0, lifetimeBought: 0 }));
     expect(el().textContent).toContain('Buy chips first');
+    expect(el().querySelector('.buy-first a.chip-link[href="/casino"]')).not.toBeNull();
     expect(el().querySelector('.deal-form')).toBeNull();
   });
 
@@ -171,6 +172,44 @@ describe('Blackjack', () => {
     expect(el().querySelector('button.double')).not.toBeNull();
     expect(el().textContent).toContain('Chip balance: 90');
     http.expectOne(CASINO_URL).flush(casino({ balance: 90, activeBlackjackHand: activeDto({}) }));
+  });
+
+  it('marks the cards, the outcome and the history rows for the lazy casino skin', () => {
+    flushAll(casino({}), [
+      historyDto({ publicHandId: 'h-1', outcome: 'Lose', payout: 0 }),
+      historyDto({ publicHandId: 'h-2', outcome: 'Push', autoStood: true }),
+    ]);
+    dealWith(
+      handDto({
+        status: 'Completed',
+        playerCards: [0, 22],
+        visibleDealerCards: [5, 18],
+        outcome: 'Win',
+        payout: 20,
+        balance: 110,
+        completedOn: '2026-11-14T10:00:01Z',
+      }),
+    );
+    expect(el().querySelector('.chip-balance .chip-count')?.textContent).toBe('110');
+    expect(el().querySelector('.player .seat')?.textContent).toBe('You:');
+    const suits = Array.from(el().querySelectorAll('.player .card')).map((card) =>
+      card.getAttribute('data-suit'),
+    );
+    expect(suits).toEqual(['♣', '♦']);
+    expect(el().querySelector('.outcome')?.getAttribute('data-outcome')).toBe('Win');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 110 }));
+    http
+      .expectOne({ method: 'GET', url: HANDS_URL })
+      .flush([
+        historyDto({ publicHandId: 'h-1', outcome: 'Lose', payout: 0 }),
+        historyDto({ publicHandId: 'h-2', outcome: 'Push', autoStood: true }),
+      ]);
+    fixture.detectChanges();
+    const rows = el().querySelectorAll('table.history tr:has(> td)');
+    expect(rows[0].getAttribute('data-outcome')).toBe('Lose');
+    expect(rows[1].getAttribute('data-outcome')).toBe('Push');
+    expect(rows[1].querySelector('td.log-outcome')?.textContent).toBe('Push (auto-stood)');
+    expect(rows[0].querySelector('td.log-payout')?.textContent).toBe('0');
   });
 
   it('enables the double on the first two cards and disables it after a hit', () => {

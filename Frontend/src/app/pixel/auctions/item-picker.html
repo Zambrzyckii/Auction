@@ -1,0 +1,62 @@
+<button
+  type="button"
+  class="bar"
+  role="combobox"
+  aria-haspopup="listbox"
+  [attr.aria-label]="label()"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? listId : null"
+  [attr.aria-activedescendant]="activeId()"
+  (click)="toggle()"
+  (keydown)="keyDown($event)"
+  (keyup)="keyUp($event)"
+>
+  @if (picked(); as item) {
+    <app-item-tile size="row" [name]="item.name" [rarity]="item.rarity" />
+    <span class="text">
+      <span class="name">{{ item.name }}</span>
+      <span class="tags">
+        <span class="rarity" [attr.data-rarity]="item.rarity">{{ item.rarity }}</span>
+        <span class="price">${{ item.officialPrice | number }}</span>
+      </span>
+    </span>
+  } @else {
+    <span class="empty" aria-hidden="true"></span>
+    <span class="text"><span class="name hint">Choose an item</span></span>
+  }
+  <svg class="chevron" viewBox="0 0 7 4" aria-hidden="true" focusable="false">
+    <path d="M0 0h2v1H0zM5 0h2v1H5zM1 1h2v1H1zM4 1h2v1H4zM2 2h3v1H2zM3 3h1v1H3z" />
+  </svg>
+</button>
+@if (open()) {
+  <div
+    class="pop"
+    role="listbox"
+    [id]="listId"
+    [attr.aria-label]="label()"
+    (mousedown)="holdFocus($event)"
+  >
+    @for (option of options(); track option.item.itemId) {
+      <div
+        class="row"
+        role="option"
+        [id]="option.id"
+        [class.active]="option.active"
+        [attr.aria-selected]="option.selected"
+        (click)="pick($index)"
+        (pointermove)="hover($index)"
+      >
+        <app-item-tile size="row" [name]="option.item.name" [rarity]="option.item.rarity" />
+        <span class="text">
+          <span class="name">{{ option.item.name }}</span>
+          <span class="tags">
+            <span class="rarity" [attr.data-rarity]="option.item.rarity">{{
+              option.item.rarity
+            }}</span>
+            <span class="price">${{ option.item.officialPrice | number }}</span>
+          </span>
+        </span>
+      </div>
+    }
+  </div>
+}

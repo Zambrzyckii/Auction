@@ -65,6 +65,13 @@ describe('BlackjackScene', () => {
     expect(scene.classList.contains('dealing')).toBe(false);
   });
 
+  it('loads the lazy casino skin once', async () => {
+    await create();
+    fixture.destroy();
+    await create();
+    expect(document.head.querySelectorAll('link[href="casino-skin.css"]')).toHaveLength(1);
+  });
+
   it('never throws on input changes without a scene', async () => {
     await create();
     expect(() => {

@@ -30,7 +30,22 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              {
+                "input": "src/app/pixel/skin/pawnshop-skin.scss",
+                "bundleName": "pawnshop-skin",
+                "inject": false
+              },
+              {
+                "input": "src/app/pixel/skin/bank-skin.scss",
+                "bundleName": "bank-skin",
+                "inject": false
+              },
+              {
+                "input": "src/app/pixel/skin/casino-skin.scss",
+                "bundleName": "casino-skin",
+                "inject": false
+              }
             ]
           },
           "configurations": {

@@ -1,0 +1,67 @@
+<button
+  type="button"
+  class="open"
+  aria-label="Open calendar"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  (click)="toggle()"
+>
+  <i class="icon" aria-hidden="true"></i>
+</button>
+@if (open()) {
+  <div class="pop" role="dialog" tabindex="-1" aria-label="Pick the end of the auction">
+    <div class="head">
+      <button type="button" class="nav" aria-label="Previous month" (click)="page(-1)">&lt;</button>
+      <span class="month" aria-live="polite">{{ title() }}</span>
+      <button type="button" class="nav" aria-label="Next month" (click)="page(1)">&gt;</button>
+    </div>
+    <div class="weekdays" aria-hidden="true">
+      @for (name of weekdays; track name) {
+        <span>{{ name }}</span>
+      }
+    </div>
+    <div class="days" role="group" aria-label="Days">
+      @for (cell of cells(); track cell.time) {
+        <button
+          type="button"
+          class="day"
+          [class.outside]="cell.outside"
+          [class.today]="cell.today"
+          [attr.aria-label]="cell.aria"
+          [attr.aria-current]="cell.selected ? 'date' : null"
+          [attr.aria-disabled]="cell.allowed ? null : 'true'"
+          [tabindex]="cell.focus ? 0 : -1"
+          (click)="pickDay(cell.day)"
+          (keydown)="dayKey($event)"
+        >
+          {{ cell.label }}
+        </button>
+      }
+    </div>
+    <div class="time">
+      <div class="part" role="group" aria-label="Hour">
+        <button type="button" class="nav" aria-label="Earlier hour" (click)="stepHour(-1)">
+          -
+        </button>
+        <output class="value">{{ hourText() }}</output>
+        <button type="button" class="nav" aria-label="Later hour" (click)="stepHour(1)">+</button>
+      </div>
+      <span class="colon" aria-hidden="true">:</span>
+      <div class="part" role="group" aria-label="Minutes">
+        <button type="button" class="nav" aria-label="Earlier minutes" (click)="stepMinute(-1)">
+          -
+        </button>
+        <output class="value">{{ minuteText() }}</output>
+        <button type="button" class="nav" aria-label="Later minutes" (click)="stepMinute(1)">
+          +
+        </button>
+      </div>
+    </div>
+    <div class="quick">
+      @for (end of quickEnds; track end.label) {
+        <button type="button" class="chip" (click)="quick(end.offsetMs)">{{ end.label }}</button>
+      }
+    </div>
+    <button type="button" class="done" (click)="close(true)">Done</button>
+  </div>
+}

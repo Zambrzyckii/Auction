@@ -3,35 +3,66 @@
 @include tools.inside {
   app-hall-nav {
     display: block;
+    container-type: inline-size;
   }
 
   .hall-nav {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: calc(var(--u) * 2);
-    border-bottom: var(--u) solid var(--m-panel2);
   }
 
   .hall-nav a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    min-height: 45px;
-    padding: 0 calc(var(--u) * 2);
+    justify-content: center;
+    min-height: 56px;
+    padding: calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 4);
     font: 16px/16px var(--m-pixel);
+    text-align: center;
     text-transform: uppercase;
     text-decoration: none;
     color: var(--m-text);
-    border-bottom: var(--u) solid transparent;
-    margin-bottom: calc(var(--u) * -1);
+    background: var(--m-panel2);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-panel-hi),
+      inset 0 calc(var(--u) * -3) 0 var(--m-panel),
+      inset 0 calc(var(--u) * -4) 0 var(--m-ink);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   .hall-nav a:hover {
-    color: var(--m-taxi-hi);
+    transform: translateY(calc(var(--u) * -1));
+    filter: brightness(1.15);
   }
 
-  .hall-nav a.active {
-    color: var(--m-taxi-hi);
-    border-bottom-color: var(--m-taxi-hi);
+  .hall-nav a:active,
+  .hall-nav a.active,
+  .hall-nav a.active:hover {
+    transform: translateY(var(--u));
+    filter: none;
+    padding-bottom: calc(var(--u) * 3);
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-ink),
+      inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+  }
+
+  .hall-nav a.active,
+  .hall-nav a.active:hover {
+    color: var(--m-ink);
+    background: linear-gradient(var(--m-taxi-hi) 0 var(--u), var(--m-taxi) var(--u));
+    box-shadow:
+      inset 0 var(--u) 0 var(--m-taxi-lo),
+      inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+  }
+
+  @container (max-width: 339px) {
+    .hall-nav {
+      grid-auto-flow: row;
+    }
   }
 
   :is(app-auction-detail, app-create-auction) > p.back {
@@ -41,18 +72,8 @@
     justify-self: start;
   }
 
-  :is(app-auction-detail, app-create-auction) > p.back a {
-    text-decoration: none;
-  }
-
   :is(app-auction-detail, app-create-auction) > p.back a::before {
     content: '< ';
-  }
-
-  :is(app-auction-detail, app-create-auction) > p.back a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: var(--u);
-    text-underline-offset: calc(var(--u) * 2);
   }
 
   app-auction-list > h2 + p {
@@ -186,6 +207,10 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .hall-nav a {
+      transition: transform 0.14s var(--m-ease);
+    }
+
     app-fast-bid[data-holding] .fb-fill {
       animation: lots-hold 450ms linear both;
     }

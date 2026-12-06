@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -13,6 +14,7 @@ import {
 import type { CageRoom, CageState } from './cage-room';
 import { CageCasino, CageSnap, cageMove, cageSnap } from './cage-watch';
 import { prefersReducedMotion, RoomHost, roomDeps } from './room-host';
+import { loadSkin } from '../skin/lazy-skin';
 import type { StreetBootDeps } from '../street/street-boot';
 import type { RoomOpts } from './room';
 
@@ -51,6 +53,7 @@ export class CageScene {
   private fed: CageRoom | null = null;
 
   constructor() {
+    void loadSkin(inject(DOCUMENT), 'casino-skin');
     effect(() => {
       const casino = this.casino();
       const cash = this.cash();

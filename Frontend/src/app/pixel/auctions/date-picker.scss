@@ -1,0 +1,201 @@
+:host {
+  --cell: calc(var(--u) * 11);
+  display: block;
+  position: relative;
+}
+
+button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.open {
+  position: absolute;
+  right: var(--u);
+  bottom: calc(var(--u) * 2);
+  display: grid;
+  place-items: center;
+  width: max(36px, calc(var(--u) * 14));
+  height: calc(27px + var(--u) * 2);
+  padding: 0;
+  background: var(--m-panel2);
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-panel-hi),
+    inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+}
+
+.open[aria-expanded='true'] {
+  background: var(--m-panel);
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-ink),
+    inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+}
+
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  background: url('/street/door/calendar.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(var(--u) * 2);
+  right: 0;
+  display: grid;
+  gap: calc(var(--u) * 3);
+  padding: calc(var(--u) * 4);
+  background: var(--m-panel);
+  border: var(--u) solid var(--m-ink);
+  box-shadow: inset 0 var(--u) 0 var(--m-panel-hi);
+}
+
+.head,
+.time,
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--u);
+}
+
+.time {
+  justify-content: center;
+  gap: calc(var(--u) * 2);
+}
+
+.month,
+.colon {
+  font: 16px/16px var(--m-pixel);
+  text-transform: uppercase;
+  color: var(--m-text);
+}
+
+.nav,
+.chip {
+  color: var(--m-taxi-hi);
+  background: var(--m-panel2);
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-panel-hi),
+    inset 0 calc(var(--u) * -2) 0 var(--m-ink);
+}
+
+.nav:active,
+.chip:active {
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-ink),
+    inset 0 calc(var(--u) * -1) 0 var(--m-ink);
+}
+
+.nav {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 9);
+  height: calc(var(--u) * 9);
+  padding: 0 0 var(--u);
+  font: 27px/27px var(--m-head);
+}
+
+.chip {
+  padding: var(--u) calc(var(--u) * 3);
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, var(--cell));
+  gap: var(--u);
+}
+
+.weekdays span {
+  text-align: center;
+  font: 16px/16px var(--m-pixel);
+  text-transform: uppercase;
+  color: var(--m-mute);
+}
+
+.pop:focus {
+  outline: none;
+}
+
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: calc(var(--u) * 10);
+  padding: 0;
+  clip-path: none;
+  color: var(--m-text);
+  background: var(--m-panel2);
+  box-shadow: inset 0 var(--u) 0 var(--m-panel-hi);
+}
+
+.day:hover {
+  transform: none;
+  filter: brightness(1.2);
+}
+
+.day:active {
+  transform: none;
+  box-shadow: inset 0 var(--u) 0 var(--m-ink);
+}
+
+.day.outside {
+  color: var(--m-mute);
+}
+
+.day.today {
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-panel-hi),
+    inset 0 0 0 var(--u) var(--m-taxi-hi);
+}
+
+.day[aria-current='date'] {
+  color: var(--m-ink);
+  background: var(--m-taxi);
+  box-shadow:
+    inset 0 var(--u) 0 var(--m-taxi-hi),
+    inset 0 calc(var(--u) * -2) 0 var(--m-taxi-lo);
+}
+
+.day[aria-disabled='true'],
+.day[aria-disabled='true']:hover,
+.day[aria-disabled='true']:active {
+  color: var(--m-line);
+  background: var(--m-night);
+  box-shadow: none;
+  filter: none;
+  cursor: not-allowed;
+}
+
+.day:focus-visible {
+  z-index: 1;
+  outline: calc(var(--u) * 2) solid var(--m-text);
+  outline-offset: var(--u);
+}
+
+.value {
+  min-width: calc(var(--u) * 14);
+  padding: var(--u) calc(var(--u) * 2);
+  text-align: center;
+  font: 27px/27px var(--m-head);
+  color: var(--m-text);
+  background: var(--m-night);
+  border: var(--u) solid var(--m-ink);
+  box-shadow: inset 0 var(--u) 0 var(--m-field-lo);
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+}
+
+.done {
+  justify-self: stretch;
+}

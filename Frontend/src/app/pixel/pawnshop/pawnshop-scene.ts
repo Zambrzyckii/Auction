@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -14,6 +15,7 @@ import type { PawnshopRoom, PawnshopRoomOpts } from './pawnshop-room';
 import { PawnshopStage } from './pawnshop-stage';
 import type { PawnOffers, PawnState, PawnTier } from './pawnshop-watch';
 import { prefersReducedMotion, RoomHost, roomDeps } from '../casino/room-host';
+import { loadSkin } from '../skin/lazy-skin';
 import type { StreetBootDeps } from '../street/street-boot';
 
 export function pawnshopRoomDeps(): StreetBootDeps<PawnshopRoomOpts, PawnshopRoom> {
@@ -49,6 +51,7 @@ export class PawnshopScene {
   });
 
   constructor() {
+    void loadSkin(inject(DOCUMENT), 'pawnshop-skin');
     effect(() => {
       const shop = this.shop();
       untracked(() => this.stage.see(shop, this.host.visible));

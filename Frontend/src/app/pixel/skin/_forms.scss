@@ -92,12 +92,70 @@
   }
 
   app-create-auction form:has(app-item-preview) {
-    max-width: calc(var(--u) * 300);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--u) * 100)), 1fr));
-    align-items: start;
+    max-width: 440px;
+    margin-inline: auto;
   }
 
   app-create-auction form > app-item-preview {
-    grid-row: span 4;
+    justify-self: center;
+  }
+
+  app-create-auction
+    form
+    > :is(label, app-item-picker, app-price-stepper, app-date-picker)
+    + .error {
+    margin-top: calc(var(--u) * -3);
+  }
+
+  app-create-auction form > label:has(+ app-item-picker),
+  app-create-auction form > label:has(+ style + app-item-picker) {
+    position: relative;
+    margin-bottom: calc(var(--u) * -3);
+    pointer-events: none;
+
+    > select {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  app-create-auction form input[type='number'] {
+    padding-right: calc(var(--u) * 24);
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  app-create-auction form input[type='number']::-webkit-inner-spin-button,
+  app-create-auction form input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  app-create-auction form > app-price-stepper {
+    align-items: flex-end;
+    justify-self: end;
+    height: 0;
+    margin-right: calc(var(--u) * 2);
+    transform: translateY(calc(var(--u) * -2));
+  }
+
+  app-create-auction form input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
+  app-create-auction form > app-date-picker {
+    height: 0;
+  }
+
+  app-create-auction form > label:has(+ :is(app-price-stepper, app-date-picker)),
+  app-create-auction form > label:has(+ style + :is(app-price-stepper, app-date-picker)) {
+    margin-bottom: calc(var(--u) * -5);
   }
 }

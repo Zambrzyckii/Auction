@@ -13,26 +13,26 @@
       <th></th>
     </tr>
     @for (item of stock(); track item.publicStockItemId) {
-      <tr>
+      <tr [attr.data-status]="item.status">
         <td class="lot">
           <span class="lot-row"
             ><app-item-tile [name]="item.name" [rarity]="item.rarity" />{{ item.name }}</span
           >
         </td>
-        <td>
+        <td class="stock-rarity">
           <span class="rarity" [attr.data-rarity]="item.rarity">{{ item.rarity }}</span>
         </td>
-        <td>{{ item.price | number }}</td>
-        <td>{{ stockPayout(item) | number }}</td>
-        <td>{{ item.status }}</td>
-        <td>
+        <td class="stock-price">{{ item.price | number }}</td>
+        <td class="stock-payout">{{ stockPayout(item) | number }}</td>
+        <td class="stock-status">{{ item.status }}</td>
+        <td class="stock-sells">
           @if (item.status === 'InStock') {
             in {{ timeLeft(item.sellAfter, now()) }}
           } @else if (item.resolvedOn !== null) {
             {{ item.resolvedOn | date: 'medium' }}
           }
         </td>
-        <td>
+        <td class="stock-act">
           @if (item.status === 'InStock') {
             <button
               type="button"
