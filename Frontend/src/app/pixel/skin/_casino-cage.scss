@@ -1,5 +1,4 @@
 @use 'tools';
-@use 'counter-kit';
 @use 'casino-kit' as kit;
 
 @include tools.page('app-casino') {
@@ -91,7 +90,7 @@
     @include kit.note;
   }
 
-  :is(p.buy-error) {
+  p.buy-error {
     @include kit.note(var(--m-red-hi));
   }
 
@@ -194,17 +193,17 @@
   nav.games a.door .door-name::after {
     content: '';
     position: absolute;
-    inset: calc(var(--u) * -3) 0 auto;
+    inset: calc(var(--u) * -3) calc(var(--u) * 3) auto;
     height: calc(var(--u) * 2);
     background: repeating-linear-gradient(
       90deg,
       var(--bulb, #8a6a24) 0 calc(var(--u) * 2),
-      transparent 0 calc(var(--u) * 5)
+      transparent 0 calc(var(--u) * 6)
     );
   }
 
   nav.games a.door .door-name::after {
-    inset: auto 0 calc(var(--u) * -3);
+    inset: auto calc(var(--u) * 3) calc(var(--u) * -3);
   }
 
   nav.games a.door:is(:hover, :focus-visible) .door-name {
@@ -222,7 +221,7 @@
 
     @keyframes casino-bulbs {
       50% {
-        transform: translateX(calc(var(--u) * 2.5));
+        transform: translateX(calc(var(--u) * 3));
       }
     }
   }

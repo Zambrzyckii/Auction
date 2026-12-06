@@ -276,10 +276,12 @@ rules bind every change it makes.
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
   (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, and
   `app-bank-scene` loads it). The casino is the third one (`casino-skin.scss` uses
-  `_casino-window.scss`, `_casino-cage.scss`, `_casino-roulette.scss` and `_casino-blackjack.scss`, and the three casino scenes load it). The pages share the CSS-free kit `_counter-kit.scss`, whose mixins
-  are `chunky` (the button, with a stretch flag and colour parameters), `stamp` (the rotated ink
-  stamp), `stamped-note`, `sign-plate` (the riveted `h3` sign) and `sticky-window` (the size
-  container and the two column sticky rule). The built `pawnshop-skin.css` and `bank-skin.css`
+  `_casino-window.scss`, `_casino-cage.scss`, `_casino-roulette.scss` and
+  `_casino-blackjack.scss`, and the three casino scenes load it). The pages share the CSS-free kit
+  `_counter-kit.scss`, whose mixins are `chunky` (the button, with a stretch flag, colour
+  parameters and a focus ring colour), `stamp` (the rotated ink stamp), `stamped-note`,
+  `sign-plate` (the riveted `h3` sign) and `sticky-window` (the size container and the two column
+  sticky rule). The built `pawnshop-skin.css` and `bank-skin.css`
   were byte-identical before and after the kit was extracted. The bank scene also sits on
   `/transfers`, so the sheet loads there too and stays inert, because it hides and styles only `app-bank`, and `/transfers` keeps the global
   `_bank.scss` look. A new lazy page skin needs its own
@@ -310,7 +312,8 @@ rules bind every change it makes.
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
   `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`,
-  `_bank-loans.scss`, `_casino-window.scss`, `_casino-cage.scss`, `_casino-roulette.scss`, `_casino-blackjack.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
+  `_bank-loans.scss`, `_casino-window.scss`, `_casino-cage.scss`, `_casino-roulette.scss`,
+  `_casino-blackjack.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
   `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`, `_profiles.scss`, `_player-card.scss`,
   `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -497,8 +500,8 @@ rules bind every change it makes.
   - `casino.html`, `roulette.html` and `blackjack.html` have five additions between them.
     `casino.html` has `<app-cage-scene>` under the heading. `roulette.html` and `blackjack.html`
     have `<app-roulette-scene>` and `<app-blackjack-scene>` after the back link, and
-    `p.chip-balance` on their chip balance paragraph, which keeps its text. The balance paragraph
-    of `casino.html` gets no hook. `_casino.scss` styles the three scene hosts as a bordered
+    `p.chip-balance` on their chip balance paragraph, which keeps its text. `casino.html` has its
+    own `p.chip-balance` (next bullet). `_casino.scss` styles the three scene hosts as a bordered
     `.room` frame that scrolls sideways inside itself around a pixelated `canvas.scene`.
   - `casino.html` has more additions for the lazy casino skin. `p.chip-balance` on the chip balance
     paragraph with `span.chip-count` around the number, `p.ledger-totals` and `p.ledger-funds` on the
@@ -515,10 +518,13 @@ rules bind every change it makes.
     kit's grey face with a grey icon. `nav.games` holds two tall door cards with a painted icon
     (`door-roulette.png`, `door-blackjack.png`, 32 art px at 3 css px) above the game name in a
     sign with two bulb rows. A hover or focus lights the bulbs, and inside
-    `prefers-reduced-motion: no-preference` the two rows chase with a `transform` animation. The
+    `prefers-reduced-motion: no-preference` the two rows chase with a `transform` animation (a 6u
+    bulb period shifted by 3u, so the bulbs stay on whole pixels and inside the sign). The
     icons come from the one-off script `.superpowers/ui/fixes-2026-12-06/casino/icons.mjs`.
     `_casino-kit.scss` is the CSS-free kit of the casino skin (plaque, brass plate, field, note,
-    premium button and the Art Deco `h3` sign over `sign-plate`).
+    premium button and the Art Deco `h3` sign over `sign-plate`). The premium button and
+    `button.add-bet` pass a light gold `$ring` to `chunky`, because the default ink focus ring
+    vanishes on lacquer and felt.
   - `roulette.html` has more additions for the lazy casino skin. `p.chip-balance` wraps its number in
     `span.chip-count`. The link in `p.buy-first` is `a.chip-link`. The bets table cells are
     `td.bet-type`, `td.bet-selection`, `td.bet-stake` and `td.bet-act`, and the paragraph under it
@@ -538,7 +544,8 @@ rules bind every change it makes.
     stepped `clip-path`), the payout card on ivory paper and a `p.net` that reads `Won` (emerald)
     or `Lost` (burgundy) beside a rotated `stamp`. The history is a column of lacquer cards with
     the pocket disc, the date, the colour word, the stake and the payout, and a won row has a gold
-    edge and a green payout. The header rows of `table.bets` and `table.history` are clipped to
+    edge and a green payout. `table.history` is a size container (`history`), and from 700 px of
+    table width each card turns into one row with the five cells side by side. The header rows of `table.bets` and `table.history` are clipped to
     1 px. `.won` also exists globally (`_feedback.scss`, green text), so the skin sets the text
     colour of a `tr.won` itself.
   - `blackjack.html` has more additions for the lazy casino skin. `p.chip-balance` wraps its number in
@@ -559,7 +566,8 @@ rules bind every change it makes.
     gold). `p.outcome` is a result plaque that follows `data-outcome` (emerald, gold, burgundy or
     slate), and `button.new-hand` and `button.deal` are the big gold button. The history is a
     column of lacquer log cards with an outcome chip, the payout, the date and the stake with both
-    totals. The header row is clipped to 1 px. The `dealing` hide rule of `_casino.scss` still
+    totals (the chip never wraps). `table.history` is a size container (`history`), and from 780 px
+    of table width each card turns into one row, the date first. The header row is clipped to 1 px. The `dealing` hide rule of `_casino.scss` still
     hides `p.chip-balance`, `p.dealer`, `p.player`, `p.outcome`, `p.auto-stood` and `table.history`.
   - The skin keys on two host classes. `app-roulette-scene` gets `rolling` while its room stages a
     spin and `app-blackjack-scene` gets `dealing` while its room plays the steps of a deal. Roulette
@@ -579,7 +587,7 @@ rules bind every change it makes.
     `visibility: hidden` while a class is set.
     That is `p.chip-balance`, `section.last-spin` and `table.history` on the roulette page, and
     `p.chip-balance`, `p.dealer`, `p.player`, `p.outcome`, `p.auto-stood` and `table.history` on
-    the blackjack page (`_casino.scss:43-52`). The three selectors that hid text the page itself
+    the blackjack page (`_casino.scss:46-56`). The three selectors that hid text the page itself
     changes, `p.spin-problem`, `p.buy-first` and `button.new-hand`, are gone, because the page
     now holds those values (next bullet).
   - Both scenes have a `settled` output (`roulette-scene.ts:36`, `blackjack-scene.ts:34`) that
@@ -616,8 +624,9 @@ rules bind every change it makes.
     the page grid has two columns, the controls on the left and the scene on the right across 24
     rows, sticky at `top: max(0px, round(down, calc(50vh - 224px), 1px))`, so the window sits in the
     vertical middle of the right column for the whole scroll. These rules moved out of
-    `_casino.scss`, which keeps only the `.room` frame fallback, the `rolling` and `dealing` hide
-    rules and the card spans. `_lazy.scss` hides `app-casino`, `app-roulette` and `app-blackjack`
+    `_casino.scss`, which keeps the scene host and canvas rules, the `.room` frame fallback, the
+    flex fallback of `section.table`, the `rolling` and `dealing` hide rules and the dealer and
+    player rows with the card spans. `_lazy.scss` hides `app-casino`, `app-roulette` and `app-blackjack`
     until the sheet loads, and the sheet shows them again as its last rule. The three frames are
     36 by 36 art px 9-slice PNGs in `public/pixel/casino/` (`cage-frame.png`,
     `roulette-frame.png`, `blackjack-frame.png`), black lacquer between gold lines with dentil

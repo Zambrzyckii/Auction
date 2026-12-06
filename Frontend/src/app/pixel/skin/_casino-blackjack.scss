@@ -1,5 +1,4 @@
 @use 'tools';
-@use 'counter-kit';
 @use 'casino-kit' as kit;
 
 @include tools.page('app-blackjack') {
@@ -159,6 +158,7 @@
   }
 
   table.history {
+    container: history / inline-size;
     display: grid;
     gap: calc(var(--u) * 3);
   }
@@ -173,11 +173,11 @@
 
   table.history tr:has(> td) {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-areas:
-      'outcome outcome outcome outcome payout payout'
-      'started started started started started started'
-      'stake stake player player dealer dealer';
+      'outcome outcome outcome outcome'
+      'started started started started'
+      'stake player dealer payout';
     gap: calc(var(--u) * 2) calc(var(--u) * 3);
     align-items: center;
     padding: calc(var(--u) * 3) calc(var(--u) * 4);
@@ -207,6 +207,7 @@
     grid-area: outcome;
     justify-self: start;
     padding: var(--u) calc(var(--u) * 4);
+    white-space: nowrap;
     font: 27px/27px var(--m-head);
     text-transform: uppercase;
     letter-spacing: var(--u);
@@ -283,5 +284,45 @@
   table.history td.log-payout::before {
     content: 'Payout' / '';
     text-align: right;
+  }
+
+  @container history (min-width: 780px) {
+    table.history tr:has(> td) {
+      grid-template-columns:
+        calc(var(--u) * 70)
+        minmax(0, 1fr)
+        minmax(calc(var(--u) * 20), auto)
+        minmax(calc(var(--u) * 20), auto)
+        minmax(calc(var(--u) * 20), auto)
+        minmax(calc(var(--u) * 24), auto);
+      grid-template-areas: none;
+      padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    }
+
+    table.history td.log-started {
+      grid-area: 1 / 1;
+    }
+
+    table.history td.log-outcome {
+      grid-area: 1 / 2;
+      font-size: 20px;
+      line-height: 20px;
+    }
+
+    table.history td.log-stake {
+      grid-area: 1 / 3;
+    }
+
+    table.history td.log-player {
+      grid-area: 1 / 4;
+    }
+
+    table.history td.log-dealer {
+      grid-area: 1 / 5;
+    }
+
+    table.history td.log-payout {
+      grid-area: 1 / 6;
+    }
   }
 }

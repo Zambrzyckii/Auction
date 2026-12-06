@@ -155,6 +155,7 @@ describe('Blackjack', () => {
   it('tells a player without chips to buy them first', () => {
     flushAll(casino({ balance: 0, lifetimeBought: 0 }));
     expect(el().textContent).toContain('Buy chips first');
+    expect(el().querySelector('.buy-first a.chip-link[href="/casino"]')).not.toBeNull();
     expect(el().querySelector('.deal-form')).toBeNull();
   });
 

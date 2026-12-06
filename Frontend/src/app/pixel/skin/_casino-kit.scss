@@ -55,7 +55,7 @@ $ivory: #f2e6d8;
   &::after {
     content: '';
     position: absolute;
-    top: calc(50% - var(--u) * 1.5);
+    top: round(down, calc(50% - var(--u) * 1.5), 1px);
     left: calc(var(--u) * 2);
     width: calc(var(--u) * 3);
     height: calc(var(--u) * 3);
@@ -98,6 +98,8 @@ $ivory: #f2e6d8;
   &::before {
     content: $label / '';
     flex: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
     display: grid;
     place-items: center;
     margin-right: calc(var(--u) * 4);
@@ -142,7 +144,14 @@ $ivory: #f2e6d8;
 }
 
 @mixin premium($hi, $face, $lo, $lit) {
-  @include counter-kit.chunky($stretch: true, $hi: $hi, $face: $face, $lo: $lo, $lit: $lit);
+  @include counter-kit.chunky(
+    $stretch: true,
+    $hi: $hi,
+    $face: $face,
+    $lo: $lo,
+    $lit: $lit,
+    $ring: $gold-hi
+  );
   gap: calc(var(--u) * 3);
   min-height: calc(var(--u) * 22);
   font-size: 32px;

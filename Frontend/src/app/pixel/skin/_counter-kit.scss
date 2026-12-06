@@ -5,7 +5,8 @@
   $hi: var(--m-taxi-hi),
   $face: var(--m-taxi),
   $lo: var(--m-taxi-lo),
-  $lit: #fff3b0
+  $lit: #fff3b0,
+  $ring: var(--m-ink)
 ) {
   display: inline-flex;
   align-items: center;
@@ -42,7 +43,7 @@
   }
 
   &:focus-visible {
-    outline: var(--u) solid var(--m-ink);
+    outline: var(--u) solid $ring;
     outline-offset: var(--u);
     box-shadow:
       inset 0 var(--u) 0 $lit,
