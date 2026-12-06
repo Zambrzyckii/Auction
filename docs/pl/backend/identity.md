@@ -25,7 +25,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Identity --startup
 dotnet test tests/AuctionServer.Modules.Identity.Tests
 ```
 
-Migracje leżą w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Identity/Infrastructure/Persistence/Migrations): `20260815123208_Initial_Identity`, `20260816103415_Add_Outbox_DeadLetter_And_Backoff`, `20261101143634_Add_Outbox_Lease`, `20261114123053_Add_Unique_Username` oraz `20261115180018_Add_Identity_Refresh_Tokens`. `BotProvisioningApiTests` i `SessionApiTests` współdzielą jeden host podniesiony przez [`CustomApi`](../../../Backend/tests/AuctionServer.Modules.Identity.Tests/IntegrationTests/CustomApi.cs) (kolekcja `HostIntegration`) z testowym kluczem JWT i testowym kluczem API, więc jak każdy test integracyjny potrzebują Dockera.
+Migracje leżą w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Identity/Infrastructure/Persistence/Migrations): `20260815123208_Initial_Identity`, `20260816103415_Add_Outbox_DeadLetter_And_Backoff`, `20261101143634_Add_Outbox_Lease`, `20261114123053_Add_Unique_Username`, `20261115180018_Add_Identity_Refresh_Tokens` oraz `20261205123013_Tune_Outbox_Autovacuum`, która surowym SQL-em ustawia parametry autovacuum tabeli `IdentityOutboxMessages` (zob. [messaging.md](messaging.md)). `BotProvisioningApiTests` i `SessionApiTests` współdzielą jeden host podniesiony przez [`CustomApi`](../../../Backend/tests/AuctionServer.Modules.Identity.Tests/IntegrationTests/CustomApi.cs) (kolekcja `HostIntegration`) z testowym kluczem JWT i testowym kluczem API, więc jak każdy test integracyjny potrzebują Dockera.
 
 ## Konfiguracja
 
@@ -75,6 +75,8 @@ Diagram pokazuje, jak host uwierzytelnia żądanie i jakiej polityki wymaga każ
   <img alt="Diagram: uwierzytelnianie" src="../../diagrams/backend-identity-01-authentication.svg">
 </picture>
 
+Handler JWT bearer uwierzytelnia domyślnie każde żądanie, a schemat `ApiKey` bierze udział tylko w polityce `BotProvisioning`. Trasy anonimowe to cztery trasy sesji tego modułu (rejestracja, logowanie, odświeżenie i wylogowanie), `GET /api/auctions`, `GET /api/auctions/{id}`, `GET /api/auctions/{id}/bids`, `GET /api/profiles/{id}/avatar` i trzy trasy health. Dokument OpenAPI pod `/openapi/v1.json` też jest anonimowy, a diagram go pomija. Każda inna trasa wymaga poprawnego JWT, w tym `GET /api/push` i wszystkie trasy Warehouses, Banking, Pawnshop, Casino i Inventory. `GET /api/wallets/{id}` i `GET /api/wallets/{id}/transfers` dokładają sprawdzenie właściciela wewnątrz endpointu i odpowiadają 403, o ile `{id}` nie jest równe `NameIdentifier` wołającego. `POST /api/wallets/funds` i `POST /api/inventory/items` wymagają dodatkowo roli `Bot`, a `POST /api/users/bots` przyjmuje wyłącznie schemat `ApiKey`.
+
 | Metoda i trasa | Auth | Żądanie | Odpowiedź | Handler |
 |---|---|---|---|---|
 | `POST /api/users/register` | anonimowy | `{ email, password, username, name, surname, birthday }` | 201 z pustym ciałem | `RegisterCommandHandler` |
@@ -105,12 +107,12 @@ Token wystawiany przez `JwtTokenFactory` to JWT podpisany `HmacSha256Signature`,
 |---|---|---|
 | publikowane | `UserRegisteredEvent(EventId, PublicUserId, Email, Username?)` | `RegisterCommandHandler` i `RegisterBotCommandHandler`, przez `AddUserWithOutboxAsync` w tym samym `SaveChangesAsync` co wiersz użytkownika. `Username` to parametr z wartością domyślną dodany dla snapshotu w Profiles, więc payloady sprzed pola deserializują się do null, a Profiles daje fallback `Player` |
 
-Wallets konsumuje zdarzenie i tworzy portfel ze `Wallets:StartingFunds`; ponieważ zdarzenie nie niesie roli, konto bota dostaje te same środki startowe co gracz.
+Zdarzenie konsumują trzy moduły, jak pokazuje mapa adresatów w [`IntegrationEventRecipients`](../../../Backend/src/AuctionServer.Api/Infrastructure/Messaging/IntegrationEventRecipients.cs). Wallets tworzy portfel ze `Wallets:StartingFunds`, Inventory przyznaje paczkę startową, a Profiles tworzy profil z `Username`. Ponieważ zdarzenie nie niesie roli, konto bota dostaje te same środki i przedmioty startowe co gracz.
 
 ## Decyzje
 
 - Hasła są hashowane BCryptem i weryfikowane przez `BCrypt.Net.BCrypt.Verify`; hash nigdy nie jest zwracany.
-- E-mail jest nazwą logowania i jedyną kolumną unikalną; `PublicUserId` to to, co opuszcza moduł, więc całkowitoliczbowe `Id` nigdy nie pojawia się w tokenie ani zdarzeniu.
+- E-mail jest nazwą logowania i, razem z username, jedną z dwóch kolumn unikalnych. `PublicUserId` to to, co opuszcza moduł, więc całkowitoliczbowe `Id` nigdy nie pojawia się w tokenie ani zdarzeniu.
 - Usunięci użytkownicy są ukrywani globalnym filtrem zapytań, a nie usuwani, co utrzymuje rezerwację unikalnego e-maila.
 - Provisioning botów używa osobnego schematu uwierzytelniania opartego na `X-Api-Key`; JWT z rolą `Bot` nie spełnia polityki `BotProvisioning`, co przypina `RegisterBot_WhenOnlyBotJwtIsPresented_ShouldReturnUnauthorized`.
 - Logowanie odpowiada na nieznany e-mail i złe hasło tym samym komunikatem 400, więc odpowiedź nie zdradza, czy konto istnieje.

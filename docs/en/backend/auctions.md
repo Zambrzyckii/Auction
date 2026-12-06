@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/backend/auctions.md](../../pl/backend/auctions.md)
 
-`AuctionServer.Modules.Auctions` owns auctions and bids: it creates an auction as `Pending`, asks Inventory to lock the item, accepts bids with an anti-sniping window, closes expired auctions from a background service and announces the result to Wallets and Inventory. Writes go through EF Core, reads through Dapper, and the module exposes six endpoints under `/api/auctions`.
+`AuctionServer.Modules.Auctions` owns auctions and bids. It creates an auction as `Pending`, asks Inventory to lock the item, holds each bid as pending until Wallets confirms the funds, extends the end time with an anti-sniping window, closes expired auctions from a background service and announces the result to Wallets and Inventory. Writes go through EF Core, reads through Dapper, and the module exposes six endpoints under `/api/auctions`.
 
 ## Overview
 
@@ -12,9 +12,9 @@
 | Commands | `Application/Commands/CreateAuction/` and `Application/Commands/PlaceBid/` (command, handler, validator each) |
 | Queries | `Application/Queries/GetActiveAuctions/`, `GetAuctionById/`, `GetAuctionBids/` and `GetMyAuctions/` (query, Dapper handler, DTO each); the three anonymous queries implement `ICachedQuery`, the own list does not |
 | Read cache | `Application/Caching/` (`IAuctionReadCache`, `ICachedQuery`, `CachingBehavior`), `Infrastructure/Caching/` (`HybridAuctionReadCache`, `PassThroughAuctionReadCache`, `AuctionCacheMetrics`) |
-| Event handlers | `Application/Handlers/ItemLockedEventHandler.cs`, `Application/Handlers/ItemLockRejectedEventHandler.cs` |
+| Event handlers | `Application/Handlers/ItemLockedEventHandler.cs`, `ItemLockRejectedEventHandler.cs`, `FundsLockedEventHandler.cs` and `FundsLockRejectedEventHandler.cs` |
 | Domain | [`Domain/Entities/Auction.cs`](../../../Backend/src/AuctionServer.Modules.Auctions/Domain/Entities/Auction.cs), `Domain/Enums/AuctionStatus.cs`, [`Domain/Exceptions/AuctionExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Auctions/Domain/Exceptions/AuctionExceptions.cs) |
-| Infrastructure | `Persistence/` (`AuctionDbContext`, `AuctionRepository`, `SqlConnectionFactory`), `Configurations/`, `Inbox/`, `Background/` (`AuctionCloser`), `Infrastructure/Migrations/` plus the top-level `Migrations/` |
+| Infrastructure | `Persistence/` (`AuctionDbContext`, `AuctionRepository`, `SqlConnectionFactory`), `Configurations/` (the entity, bid, outbox and inbox mappings, the inbox one in `ProcessedMessageConfiguration`), `Background/` (`AuctionCloser`), `Infrastructure/Migrations/` plus the top-level `Migrations/` |
 
 [`AuctionModuleExtensions.AddAuctionModule`](../../../Backend/src/AuctionServer.Modules.Auctions/AuctionModuleExtensions.cs) registers `AuctionDbContext` with Npgsql, `ISqlConnectionFactory` as a singleton, `IAuctionRepository` as scoped, the two hosted services `OutboxProcessor<AuctionDbContext>` (through `AddOutboxProcessor`) and `AuctionCloser`, the open-generic `CachingBehavior` and the read-cache seam: `HybridAuctionReadCache` with its metrics when the host enables the cache, `PassThroughAuctionReadCache` otherwise; `MapAuctionEndpoints` maps the route group.
 
@@ -28,7 +28,7 @@ dotnet test tests/AuctionServer.Modules.Auctions.Tests                          
 dotnet test tests/AuctionServer.Modules.Auctions.Tests --filter "FullyQualifiedName!~IntegrationTests"   # offline only, as in the CI unit-tests job
 ```
 
-The migrations are split between two folders: [`Migrations/`](../../../Backend/src/AuctionServer.Modules.Auctions/Migrations) holds `20260707073128_InitialAuctions` and the model snapshot `AppDbContextModelSnapshot.cs`, while [`Infrastructure/Migrations/`](../../../Backend/src/AuctionServer.Modules.Auctions/Infrastructure/Migrations) holds the eleven later ones: `Sync_Auctions_Fix`, `Align_Auctions_With_Configuration`, `Add_EndsOn_And_ItemId_Index`, `Add_Auction_Version`, `Add_Outbox_DeadLetter_And_Backoff`, `Add_Auction_Status_And_Item_Snapshot` (hand-edited, contains a `migrationBuilder.Sql` call) , `Add_Auctions_Inbox`, `Add_Auction_CreatedOn`, `Add_Auction_Pending_Bid`, `Add_Auctions_Bids`, `Add_Auction_Pending_Bid_Request`, `Add_Outbox_Lease` and `Add_Auction_Seller_Index`. New migrations must be created with `--output-dir Infrastructure/Migrations` to land next to the others.
+The migrations are split between two folders. [`Migrations/`](../../../Backend/src/AuctionServer.Modules.Auctions/Migrations) holds `20260707073128_InitialAuctions` and the model snapshot `AppDbContextModelSnapshot.cs`, while [`Infrastructure/Migrations/`](../../../Backend/src/AuctionServer.Modules.Auctions/Infrastructure/Migrations) holds the fourteen later ones, `Sync_Auctions_Fix`, `Align_Auctions_With_Configuration`, `Add_EndsOn_And_ItemId_Index`, `Add_Auction_Version`, `Add_Outbox_DeadLetter_And_Backoff`, `Add_Auction_Status_And_Item_Snapshot`, `Add_Auctions_Inbox`, `Add_Auction_CreatedOn`, `Add_Auction_Pending_Bid`, `Add_Auctions_Bids`, `Add_Auction_Pending_Bid_Request`, `Add_Outbox_Lease`, `Add_Auction_Seller_Index` and `Tune_Outbox_Autovacuum`. Two of them contain raw SQL. `Add_Auction_Status_And_Item_Snapshot` is hand-edited to backfill `Status` from the old `IsClosed` flag, and `Tune_Outbox_Autovacuum` sets the autovacuum storage parameters of `OutboxMessages` (see [messaging.md](messaging.md)). New migrations must be created with `--output-dir Infrastructure/Migrations` to land next to the others.
 
 ## Configuration
 
@@ -39,6 +39,7 @@ The module receives the connection string, the read-cache TTLs and the cache swi
 | anti-sniping window | 30 s (`AntiSnipingWindow`) | `Auction.RequestBid` |
 | closer interval and batch | every 3 s, up to 20 auctions | `AuctionCloser` |
 | pending bid timeout | 1 min (`PendingBidTimeout`) | `AuctionCloser` |
+| pending activation timeout | 10 min (`PendingActivationTimeout`) | `AuctionCloser` |
 | outbox poll interval and batch | every 3 s, up to 20 rows | `OutboxProcessor` |
 | `EndsOn` accepted by the validator | later than now and earlier than now + 30 days | `CreateAuctionCommandValidator` |
 | `EndsOn` accepted by the entity | at least now + 1 minute | `Auction.Create` |
@@ -46,7 +47,7 @@ The module receives the connection string, the read-cache TTLs and the cache swi
 | `limit` of `GET /api/auctions` | 1 to 100 | `AuctionEndpoints` |
 | rows of `GET /api/auctions/mine` | at most 50 (`MaxRows`) | `GetMyAuctionsQueryHandler` |
 | read-cache TTLs (`ListTtl`, `DetailTtl`, `BidsTtl`) | 2 s each by default, validated 1 to 60 s at startup | `Auctions:ReadCache` bound in the host, `ValidateReadCacheOptions` |
-| cache on, L1 only or L1 plus Redis L2 | off by default; Compose sets `Cache:Enabled=true` and `Cache:Redis:ConnectionString=redis:6379` | the host's `Cache` section (`CacheOptions.Load`), passed into `AddAuctionModule` |
+| cache on, L1 only or L1 plus Redis L2 | off by default. Compose sets only `Cache__Enabled`, and the Redis connection string (host, port and password) comes from the OpenBao seed `Infrastructure/vault/vault-init.sh` | the host's `Cache` section (`CacheOptions.Load`), passed into `AddAuctionModule` |
 
 ## Data model
 
@@ -57,7 +58,7 @@ The diagram shows the four statuses of an auction and the methods that move betw
   <img alt="Auction status lifecycle diagram" src="../../diagrams/backend-auctions-01-auction-status-lifecycle.svg">
 </picture>
 
-Every transition method calls `EnsureStatus` first, so an unexpected status throws `InvalidAuctionStateTransitionException` (409) instead of silently overwriting data; `RequestBid` and `ConfirmPendingBid` have their own checks and leave the status at `Active`. The enum values are stored as integers and are part of the filtered unique index `"Status" IN (0, 1)` (`Pending` and `Active`), so renumbering `AuctionStatus` would change which auctions count as open.
+`Activate`, `Cancel` and `CloseAuction` call `EnsureStatus` first, and so does `ConfirmPendingBid`, so an unexpected status throws `InvalidAuctionStateTransitionException` (409) instead of silently overwriting data. The bid path never changes the status and has three steps. `RequestBid` runs on `POST /bid`, stores the pending bidder, amount and request id, and extends `EndsOn` by 30 s when it falls inside the anti-sniping window. `ConfirmPendingBid` runs on `FundsLockedEvent`, moves the pending bid into `CurrentWinningUserId` and `CurrentPrice`, and throws `NoPendingBidException` (409) when nothing is pending. `RejectPendingBid` runs on `FundsLockRejectedEvent` or in the closer after one minute, and it has no status check, only the pending one. `RequestBid` has its own guards. A `Pending` auction throws `AuctionNotActiveException`, any other status than `Active` or an `EndsOn` in the past throws `AuctionClosedException`, and then come the price, seller, leader and pending-bid checks. The closer also cancels an auction that stays `Pending` for 10 minutes. The enum values are stored as integers and are part of the filtered unique index `"Status" IN (0, 1)` (`Pending` and `Active`), so renumbering `AuctionStatus` would change which auctions count as open.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -69,10 +70,10 @@ Every transition method calls `EnsureStatus` first, so an unexpected status thro
 | `CurrentPrice` | `numeric(18,2)` | starts as `StartingPrice`, then the highest bid |
 | `Status` | `integer` | `Pending = 0`, `Active = 1`, `Closed = 2`, `Cancelled = 3` |
 | `ItemName`, `ItemRarity`, `ItemOfficialPrice` | `text`, `text`, `numeric(18,2)`, all nullable | the item snapshot copied by `Activate` from `ItemLockedEvent` |
-| `CancellationReason` | `text`, nullable | the `Reason` of `ItemLockRejectedEvent` |
+| `CancellationReason` | `text`, nullable | the `Reason` of `ItemLockRejectedEvent`, or `Activation timed out` when the closer cancels the auction |
 | `EndsOn` | `timestamptz` | extended by 30 s by late bids |
-| `CreatedOn` | `timestamptz` | set on creation; `AuctionCloser` cancels auctions `Pending` longer than 10 minutes |
-| `PendingBidderId`, `PendingBidAmount`, `PendingBidRequestId`, `PendingBidRequestedOn` | `uuid`, `numeric(18,2)`, `uuid`, `timestamptz`, all nullable | the in-flight bid of the funds-reservation saga with its request id (the `EventId` of `FundsLockRequestedEvent`) and timestamp; cleared on confirm, reject or the closer's timeout |
+| `CreatedOn` | `timestamptz` | set on creation, and `AuctionCloser` cancels auctions that stay `Pending` for more than 10 minutes |
+| `PendingBidderId`, `PendingBidAmount`, `PendingBidRequestId`, `PendingBidRequestedOn` | `uuid`, `numeric`, `uuid`, `timestamptz`, all nullable | the in-flight bid of the funds-reservation saga with its request id (the `EventId` of `FundsLockRequestedEvent`) and timestamp, cleared on confirm, reject or the closer's timeout. `PendingBidAmount` has no precision, unlike `CurrentPrice` |
 | `Version` | `uuid` | concurrency token, regenerated by every mutating method |
 
 The module also owns `AuctionsBids` — the append-only bid history (`Id`, `PublicAuctionId` indexed, `BidderUserId`, `Amount`, `PlacedOn`); a row is appended by `FundsLockedEventHandler` in the same `SaveChangesAsync` as `ConfirmPendingBid`, so only confirmed bids are recorded — plus `OutboxMessages` (its outbox, the only table without a module prefix) and `AuctionsProcessedMessages` (its inbox); the last two are described in [messaging.md](messaging.md).
@@ -101,6 +102,7 @@ The two anonymous DTOs carry the same ten fields, `PublicAuctionId`, `SellerUser
 | `AuctionNotActiveException` | 400 | `Auction is not active, current status: {status}` |
 | `AuctionNotFoundException` | 404 | `Auction {id} not found` |
 | `BidInProgressException` | 409 | `Another bid is already being processed` |
+| `NoPendingBidException` | 409 | `Auction has no pending bid` |
 | `AuctionAlreadyExistException` | 409 | `Auction already exist` (unique violation on insert, in practice the open-auction-per-item index) |
 | `InvalidAuctionStateTransitionException` | 409 | `Cannot {action} an auction in status {status}` |
 
@@ -114,18 +116,25 @@ The consistency promise this buys: the three anonymous reads may be up to one TT
 
 ## Background services
 
-[`AuctionCloser`](../../../Backend/src/AuctionServer.Modules.Auctions/Infrastructure/Background/AuctionCloser.cs) is a `BackgroundService` that every 3 s loads up to 20 auctions with `Status = Active` and `EndsOn` in the past, calls `CloseAuction()` on each and adds an `AuctionFinishedEvent` outbox row whose `WinnerUserId` and `FinalPrice` are null when nobody bid; the whole batch is one `SaveChangesAsync`. A `DbUpdateConcurrencyException` (a bid saved between the load and the save) fails the cycle, which is logged as `Auction closing cycle failed` and repeated 3 s later with a fresh load. A third sweep rejects pending bids older than `PendingBidTimeout` (1 minute): the pending fields are cleared and a `FundsUnlockRequestedEvent` row releases the funds that may have been locked; a funds reply arriving later no longer matches the stored `PendingBidRequestId`, so it is answered with another unlock instead of confirming someone else's bid. The module's `OutboxProcessor` is the shared implementation described in [messaging.md](messaging.md).
+[`AuctionCloser`](../../../Backend/src/AuctionServer.Modules.Auctions/Infrastructure/Background/AuctionCloser.cs) is a `BackgroundService` that runs three sweeps one after another every 3 s, each loading up to 20 auctions and saving once. The first closes auctions with `Status = Active` and `EndsOn` in the past. It calls `CloseAuction()` on each and adds an `AuctionFinishedEvent` outbox row whose `WinnerUserId` and `FinalPrice` are null when nobody bid. The second cancels auctions that stayed `Pending` for more than `PendingActivationTimeout` (10 minutes) because Inventory never answered the lock request. It calls `Cancel` with the reason `Activation timed out` and adds an `AuctionCancelledEvent` row, which lets Inventory release an item that may have been locked after all. The third rejects pending bids older than `PendingBidTimeout` (1 minute). It clears the pending fields with `RejectPendingBid` and adds a `FundsUnlockRequestedEvent` row that releases the funds that may have been locked, and a funds reply arriving later no longer matches the stored `PendingBidRequestId`, so it is answered with another unlock instead of confirming someone else's bid. An exception in one sweep, such as a `DbUpdateConcurrencyException` from a bid saved between the load and the save, fails the cycle. It is logged as `Auction closing cycle failed`, the remaining sweeps of that cycle are skipped, and everything repeats 3 s later with a fresh load. The module's `OutboxProcessor` is the shared implementation described in [messaging.md](messaging.md).
 
 ## Events
 
 | Direction | Event | Where |
 |---|---|---|
 | published | `ItemLockRequestedEvent` | `CreateAuctionCommandHandler`, in the same `SaveChangesAsync` as the new auction |
+| published | `FundsLockRequestedEvent` | `PlaceBidCommandHandler`, in the same `SaveChangesAsync` as the pending bid, with the request id as the `EventId` |
 | published | `BidPlacedEvent` | `FundsLockedEventHandler`, once the funds are locked, with the previous winner and price for the unlock |
-| published | `AuctionActivatedEvent` | `ItemLockedEventHandler`; registered but consumed by nobody |
+| published | `FundsUnlockRequestedEvent` | `FundsLockedEventHandler` when the reply does not match the pending bid or the auction is no longer `Active`, and `AuctionCloser` for a timed-out pending bid |
+| published | `AuctionActivatedEvent` | `ItemLockedEventHandler`, with no recipient in the delivery map, only a push nudge and the market exchange |
 | published | `AuctionFinishedEvent` | `AuctionCloser` |
+| published | `AuctionCancelledEvent` | `AuctionCloser`, for an auction that stayed `Pending` too long |
 | consumed | `ItemLockedEvent` | `ItemLockedEventHandler`, inbox `AuctionsProcessedMessages`, calls `Activate` |
 | consumed | `ItemLockRejectedEvent` | `ItemLockRejectedEventHandler`, inbox `AuctionsProcessedMessages`, calls `Cancel` |
+| consumed | `FundsLockedEvent` | `FundsLockedEventHandler`, inbox `AuctionsProcessedMessages`, compares `RequestId` with `PendingBidRequestId`. A mismatch only requests an unlock, an `Active` auction confirms the bid and appends the `AuctionsBids` row, and any other status rejects the pending bid and requests an unlock |
+| consumed | `FundsLockRejectedEvent` | `FundsLockRejectedEventHandler`, inbox `AuctionsProcessedMessages`, calls `RejectPendingBid` only when `RequestId` matches |
+
+`AuctionActivatedEvent` has an empty recipient list in `IntegrationEventRecipients`, so no module consumes it, but it is not unused. The host's push routes turn `AuctionActivatedEvent`, `AuctionFinishedEvent`, `BidPlacedEvent` and `AuctionCancelledEvent` into `AuctionChanged` nudges for every connected browser, and the first two also send `AuctionListChanged`. With the Rabbit transport the same four events are also published on the topic exchange `auctionserver.market`, which the market bots read ([messaging.md](messaging.md), [../bots.md](../bots.md)).
 
 ## Decisions
 
@@ -134,8 +143,8 @@ The consistency promise this buys: the three anonymous reads may be up to one TT
 - Reads use Dapper and raw SQL while writes stay on EF Core; the trade-off is recorded in [ADR-004](../adr/004-dapper-read-path-in-auctions.md).
 - `Version` is regenerated by every mutating method, so the closer and a late bidder cannot both win: one of them gets `DbUpdateConcurrencyException`, surfaced as 409 or as a repeated closer cycle.
 - A funds reply is matched to the pending bid by the request id (the `EventId` of `FundsLockRequestedEvent`, echoed back as `RequestId`), and the closer rejects pending bids older than one minute, so a dead or late funds-lock request can neither freeze the auction until `EndsOn` nor confirm a different bid.
-- A bid is accepted before Wallets confirms the funds; the consequences and the planned pessimistic bid are described in [../ARCHITECTURE.md](../ARCHITECTURE.md#known-limitations).
-- The read cache is TTL-only cache-aside behind the module-owned seam: nothing invalidates on write, freshness is bounded by the 2 s TTLs, and the k6 `visibility_lag` threshold was raised to 8 s to price the bids TTL in. The alternatives and the off-against-on measurement are recorded in [ADR-009](../adr/009-hybrid-read-cache-in-auctions.md) and [../performance.md](../performance.md).
+- A bid is held as a pending bid until Wallets confirms the funds, so an uncovered bid never becomes the leader and only one bid per auction can be in flight (`BidInProgressException`). The price is that a bid becomes visible only after the whole saga, described step by step in [../ARCHITECTURE.md](../ARCHITECTURE.md#bidding-and-locking-funds).
+- The read cache is TTL-only cache-aside behind the module-owned seam. Nothing invalidates on write, freshness is bounded by the 2 s TTLs, and the k6 `visibility_lag` threshold was raised to 8 s to price the bids TTL in and later to 9 s (`p(95)<9000` in `Infrastructure/k6/mixed.js`). The alternatives and the off-against-on measurement are recorded in [ADR-009](../adr/009-hybrid-read-cache-in-auctions.md) and [../performance.md](../performance.md).
 
 ## Related documents
 
