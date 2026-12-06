@@ -509,7 +509,7 @@ rules bind every change it makes.
     its `h3` and its form, so the windows sit side by side), and `a.door` with `a.roulette-door`
     or `a.blackjack-door` plus `span.door-name` around the link text on the two game links.
     `_casino-cage.scss` (lazy, under `app-casino`) styles them. `p.chip-balance` is a gold plaque
-    with the number at 54 px, the two ledger paragraphs are brass plates with a lacquer label
+    with the label at 27 px and the number at 54 px, both centred on its vertical middle, the two ledger paragraphs are brass plates with a lacquer label
     (`Ledger`, `Account`), every `h3` is a gold riveted sign on black lacquer, and the two
     `cashier-window` are gold framed lacquer panels whose form is a dark teller opening with a
     brass label (`Cashier`, `Pay out`), a gold digit amount field (native spinners hidden) and a
