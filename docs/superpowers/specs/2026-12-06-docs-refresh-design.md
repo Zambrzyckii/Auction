@@ -14,8 +14,11 @@ the entire system at high level and only then drills down, and it gives the fron
 the bot fleet the same chapter-folder treatment the backend already has.
 
 Four read-only research agents collected the facts on 2026-12-06 against branch `ui-ux`
-at `90f0baf`. Their findings are the input to this design. Every number they reported
-must be re-verified at write time, because the branch keeps moving.
+at `90f0baf`. Their reports are transcribed in `2026-12-06-docs-refresh-research/`
+(`backend.md`, `frontend.md`, `bots.md`, `top-level.md`) and are the input to this
+design. Goal 3 is done when every finding in those four files is either fixed or
+rejected at write time with a stated reason. Every number they reported must be
+re-verified at write time, because the branch keeps moving.
 
 ## Goals
 
@@ -35,10 +38,14 @@ must be re-verified at write time, because the branch keeps moving.
   in `FundsLockedEventHandler`, the bots' missing proactive re-login, the duplicated
   `MAX_LEVEL`, dead code in the fleet) are reported to the owner separately and stay
   untouched. The docs describe current behavior, gaps included.
-- No ADR rewrites. ADRs are historical records. Only their line-3 style pointers to
-  moved pages change.
-- No CHANGELOG rewriting. Existing entries stay as written. Only new entries are added.
-- performance.md stays untouched. The audit found no staleness there.
+- No ADR rewrites. ADRs are historical records. Only link targets change, wherever in
+  an ADR body a link to a moved page sits (the audit found such links in ADR 008, 013,
+  015, 016, 017 and 018, each with its PL twin).
+- No CHANGELOG rewriting. Existing entries keep their prose. Two mechanical edits are
+  allowed inside them, repointing links to moved pages and correcting the broken
+  "limitation 17" cross-reference. New entries are added normally.
+- performance.md gets no content work. The audit found no staleness there. Its one link
+  to `bots.md` is repointed like every other inbound link.
 - `Frontend/CLAUDE.md` keeps the per-template hook lists and pixel pass rules. The new
   frontend chapters link there instead of absorbing roughly 1200 lines.
 
@@ -220,6 +227,31 @@ plus root `CLAUDE.md`, `README.md`, `README.pl.md`, `Backend/CLAUDE.md`,
 `Bots/CLAUDE.md`, `Frontend/CLAUDE.md`, `Frontend/README.md` and the line-3 pointers of
 ADR-015 and ADR-016. The builder greps for both old paths and both old anchors before
 closing.
+
+## Builder-check resolutions (2026-12-06)
+
+A fresh reviewer read this document as a builder. Four questions came back. The
+resolutions, all the author's calls except where noted.
+
+1. Research reports. Committed next to this spec (see Intent). Goal 3's definition of
+   done now points at them.
+2. Historical links. Repointing a link is maintenance, not rewriting history. ADR
+   bodies, old CHANGELOG entries and performance.md get their links repointed, nothing
+   else. The Non-goals section states this.
+3. Branch and moving target. The checkout's `ui-ux` keeps moving under the pixel pass,
+   so the docs work happens in a dedicated worktree on `docs-refresh`. The branch is
+   rebased onto `ui-ux` right before the final verification pass, and the PR targets
+   `ui-ux`, so the docs land together with the code they describe and flow to `main`
+   with the next pixel-pass PR. The two commits `origin/main` has beyond `ui-ux` are
+   merge commits of PRs #76 and #77 from `ui-ux` itself, so no content is missing on
+   this side. Features such as fast bid and quick list are described as live, because
+   on the rebased tree they are.
+4. Facts that live outside the repository (the edge Caddy config, the Backblaze B2
+   account). They are cited from what the repo does hold, `compose.production.yaml`,
+   the comments in `Infrastructure/gateway/server-edge.conf` and
+   `Infrastructure/README.md`, and deployment.md's own record, and the page says
+   explicitly that the artifact itself sits outside the repository. Their nodes in
+   deployment-01 use the `external` class.
 
 ## Verification
 
