@@ -11,7 +11,7 @@ flowchart TB
     R6{{"opening floor?<br/>human seller, no leader or a human<br/>leader, price at or below official"}}:::client
     Floor{{"wallet below max(official, current + 1)?"}}:::client
     Raise["bid = max(bid, floor)<br/>value = max(value, floor)"]:::client
-    Cap["cap = value<br/>if a human leads outside the floor or the seller is not human<br/>cap = min(cap, round(official x buy_cap) - 1)"]:::client
+    Cap["cap = value<br/>if a human leads outside the floor or the seller is not human<br/>cap = min(cap, floor(official x buy_cap) - 1)"]:::client
     Amount["amount = min(bid, cap, wallet available)"]:::client
     R7{{"amount below current price + 1?"}}:::client
 
