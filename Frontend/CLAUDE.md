@@ -347,7 +347,7 @@ rules bind every change it makes.
     with the `shop`, `offers`, `upgrades` and `canBuy` inputs. `_pawnshop.scss` frames the scene
     host like the bank scene, a bordered `.room` that scrolls sideways inside itself around a
     pixelated `canvas.scene`.
-  - `create-auction.html` has `app-item-preview` in the listing form.
+  - `create-auction.html` has `app-item-preview` in the listing form and `<app-storeroom>` after the form, and after the `No available items` paragraph when there are none.
   - The quick list rules are `QUICK_LIST` (`shop-price` 100% for 60 min, `quick-flip` 80% for 15 min
     and `long-haul` 120% for 1440 min, each with `id`, `label`, `factor` and `minutes`) and the pure
     `quickListing(preset, officialPrice, now)` in `auction-rules.ts`, which returns the starting price
@@ -363,6 +363,25 @@ rules bind every change it makes.
     `fire` after `HOLD_MS` and imports `HOLD_MS` and `HINT_MS` from `pixel/auctions/fast-bid.ts`. An
     early release shows `Keep holding` in the label for `HINT_MS`, and a `pending` or `disabled`
     button is `aria-disabled` and never starts a hold.
+  - `pixel/storeroom/` holds `app-storeroom` (`storeroom.*`), the back room under the listing form. It
+    takes `items` (`StoreroomItem` with the preset prices the page computes through `quickPrice`),
+    `presets`, `pending` and `message`, emits `pick` with `{ itemId, presetId }` and injects nothing.
+    `CreateAuction` maps its items to `shelf()` and calls `quickList` from `onPick`. The `message`
+    is the page's `error` signal, so a failed quick list shows twice, in the form and as `p.note` on
+    the room. The room is a `div[role=region]` and not a `section`, because the skin pads every
+    `main section` as a panel. `storeroom-layout.ts` (`roomLayout`) is the pure geometry in art px,
+    where `--u` is the scale. It gives the slots per row (slots at least `SLOT_MIN_PX` 248 wide),
+    the rows (the item rows, or enough empty rows to reach the viewport bottom from the room's
+    top) and a taller top band under `NARROW_ART` (170) art px, and the DOM grid reads the same
+    numbers through `--per-row`, `--slot-w`, `--row-h` and `--pad-top`, so the slots land on the
+    planks. `storeroom-art.ts` paints the brick wall, the steel shelving, the pegboard, the floor,
+    the crates, the hand truck, the tag gun and the sign (`STOREROOM`, or `NOTHING TO SELL` with no
+    items) with `pix.ts`, plus the lamp and the dust mote sprites. It is loaded with a dynamic
+    import after `matchMedia`, `IntersectionObserver`, `ResizeObserver` and a 2d context are
+    found, so jsdom paints nothing and the grid falls back to `auto-fill`. The lamp sways and two
+    motes drift only under `prefers-reduced-motion: no-preference`, and `data-off` on the room pauses
+    them while it is off screen. Only the pressed button shows `Listing` while a quick list is
+    pending, the others are `aria-disabled`.
   - `inventory.html` has `app-workshop`, `app-shelf-sort` and `ul.shelf` (with `.picking` while the
     workshop is in picking mode) of `li.card` (with `.fresh` on the crafted card). A card holds `.pick`, `.name`,
     `.rarity`, `.price`, `.cue`, `.status`, `.fit` and `.sell`. Its checkbox is `[disabled]` while a

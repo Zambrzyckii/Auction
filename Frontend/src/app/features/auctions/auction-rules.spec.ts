@@ -11,6 +11,7 @@ import {
   leaderIds,
   outbidBetween,
   quickListing,
+  quickPrice,
   settleFastBid,
 } from './auction-rules';
 
@@ -272,5 +273,13 @@ describe('quickListing', () => {
   it('never goes below one', () => {
     expect(quickListing(preset('quick-flip'), 1, now).startingPrice).toBe(1);
     expect(quickListing(preset('shop-price'), 0, now).startingPrice).toBe(1);
+  });
+});
+
+describe('quickPrice', () => {
+  it('matches the starting price of the listing', () => {
+    for (const preset of QUICK_LIST) {
+      expect(quickPrice(preset, 33)).toBe(quickListing(preset, 33, new Date()).startingPrice);
+    }
   });
 });

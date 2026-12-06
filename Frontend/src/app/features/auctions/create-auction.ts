@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   FormField,
@@ -15,11 +15,12 @@ import { toApiError } from '../../core/api/api-error';
 import { InventoryItem } from '../../core/api/models';
 import { HallNav } from '../../pixel/auctions/hall-nav';
 import { ItemPreview } from '../../pixel/items/item-preview';
-import { QUICK_LIST, endsOnUtc, quickListing } from './auction-rules';
+import { Storeroom, StoreroomItem, StoreroomPick } from '../../pixel/storeroom/storeroom';
+import { QUICK_LIST, endsOnUtc, quickListing, quickPrice } from './auction-rules';
 
 @Component({
   selector: 'app-create-auction',
-  imports: [FormField, ItemPreview, HallNav, RouterLink],
+  imports: [FormField, ItemPreview, HallNav, RouterLink, Storeroom],
   templateUrl: './create-auction.html',
 })
 export class CreateAuction {
@@ -29,6 +30,19 @@ export class CreateAuction {
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
   protected readonly items = signal<InventoryItem[] | null>(null);
+
+  protected readonly presets = QUICK_LIST;
+  protected readonly shelf = computed<StoreroomItem[]>(() =>
+    (this.items() ?? []).map((item) => ({
+      itemId: item.publicItemId,
+      name: item.name,
+      rarity: item.rarity,
+      officialPrice: item.officialPrice,
+      prices: Object.fromEntries(
+        QUICK_LIST.map((preset) => [preset.id, quickPrice(preset, item.officialPrice)]),
+      ),
+    })),
+  );
 
   private readonly model = signal({ itemId: '', startingPrice: 1, endsOn: '' });
   protected readonly createForm = form(this.model, (path) => {
@@ -45,6 +59,10 @@ export class CreateAuction {
       next: (all) => this.items.set(all.filter((i) => i.status === 'Available')),
       error: (err: unknown) => this.error.set(toApiError(err).message),
     });
+  }
+
+  protected onPick(pick: StoreroomPick): void {
+    void this.quickList(pick.itemId, pick.presetId);
   }
 
   protected async quickList(itemId: string, presetId: string): Promise<void> {

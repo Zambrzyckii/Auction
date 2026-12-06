@@ -52,13 +52,17 @@ export const QUICK_LIST: readonly QuickListPreset[] = [
   { id: 'long-haul', label: 'Long haul · 24 h', factor: 1.2, minutes: 1440 },
 ];
 
+export function quickPrice(preset: QuickListPreset, officialPrice: number): number {
+  return Math.max(1, Math.round(officialPrice * preset.factor));
+}
+
 export function quickListing(
   preset: QuickListPreset,
   officialPrice: number,
   now: Date,
 ): { readonly startingPrice: number; readonly endsOn: string } {
   return {
-    startingPrice: Math.max(1, Math.round(officialPrice * preset.factor)),
+    startingPrice: quickPrice(preset, officialPrice),
     endsOn: new Date(now.getTime() + preset.minutes * 60_000).toISOString(),
   };
 }

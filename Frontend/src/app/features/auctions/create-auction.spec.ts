@@ -107,6 +107,26 @@ describe('CreateAuction', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/auctions', 'new-id']));
   });
 
+  it('shows the storeroom with every preset under each item', async () => {
+    http
+      .expectOne('/api/inventory')
+      .flush([item({ publicItemId: 'a', officialPrice: 100 }), item({ publicItemId: 'b' })]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el().querySelectorAll('app-storeroom li.slot')).toHaveLength(2);
+    expect(el().querySelectorAll('app-storeroom app-hold-button')).toHaveLength(6);
+    expect(el().querySelector('form + app-storeroom')).not.toBeNull();
+  });
+
+  it('shows the empty storeroom next to the no items text', async () => {
+    http.expectOne('/api/inventory').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('No available items to list.');
+    expect(el().querySelector('app-storeroom')).not.toBeNull();
+    expect(el().querySelectorAll('app-storeroom li.slot')).toHaveLength(0);
+  });
+
   describe('quick list', () => {
     function quickList(itemId: string, presetId: string): Promise<void> {
       return fixture.componentInstance['quickList'](itemId, presetId);
