@@ -348,7 +348,12 @@ rules bind every change it makes.
   - `pawnshop.html` has `.rarity` on the tier table and `<app-pawnshop-scene>` right after the `h2`,
     with the `shop`, `offers`, `upgrades` and `canBuy` inputs. `_pawnshop.scss` frames the scene
     host like the bank scene, a bordered `.room` that scrolls sideways inside itself around a
-    pixelated `canvas.scene`.
+    pixelated `canvas.scene`. The `.room` is at most `960px + var(--u) * 2` wide and centred, so the
+    room runs at scale 2 (400 px tall) and never larger. The `main` holding `app-pawnshop` is the size
+    container `pawnshop`, and from 1550 px `app-pawnshop` becomes two columns like roulette, the
+    panels on the left and the scene on the right, sticky at `calc(var(--u) * 4)` while the left
+    column scrolls. That `main` gets `overflow-x: clip`, because `main:has(table)` in `_tables.scss`
+    would otherwise make it a scrolling ancestor and switch the stickiness off, as on the war page.
   - `create-auction.html` has `app-item-preview` in the listing form and `<app-storeroom>` after the form, and after the `No available items` paragraph when there are none.
   - The listing form is one centred column. `_forms.scss` gives `app-create-auction form:has(app-item-preview)` a `max-width` of 440px with auto side margins, centres the preview in it and pulls a `p.error` up under its label, so an error appearing or clearing moves nothing sideways. The two-column rules of `_auction.scss` (`form > button[type='submit']` with `grid-column: 2`) sit under `app-auction-detail` and never reach this form.
   - `create-auction.html` has `(change)="onItemChange($event)"` on the item select. `onItemChange` reads the value from the event target and, for an item of `items()`, writes its `officialPrice` into the starting price. A typed price stays until the item changes again, and the empty option changes nothing. It is a handler and not an effect on purpose, because an effect would run after a price typed in the same tick and overwrite it.

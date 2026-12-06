@@ -13,9 +13,40 @@
     background: var(--m-field-lo);
     border: var(--u) solid var(--m-ink);
     scrollbar-width: none;
+    max-width: calc(960px + var(--u) * 2);
+    margin-inline: auto;
 
     &::-webkit-scrollbar {
       display: none;
+    }
+  }
+
+  main:has(> app-pawnshop) {
+    container: pawnshop / inline-size;
+    overflow-x: clip;
+  }
+
+  @container pawnshop (min-width: 1550px) {
+    main > app-pawnshop:has(> app-pawnshop-scene) {
+      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
+      column-gap: calc(var(--u) * 8);
+      row-gap: 0;
+      align-items: start;
+
+      > :not(app-pawnshop-scene) {
+        grid-column: 1;
+      }
+
+      > app-pawnshop-scene {
+        grid-column: 2;
+        grid-row: 1 / span 24;
+        position: sticky;
+        top: calc(var(--u) * 4);
+      }
+
+      > :not(app-pawnshop-scene) ~ :not(app-pawnshop-scene) {
+        margin-top: calc(var(--u) * 4);
+      }
     }
   }
 
