@@ -1,0 +1,54 @@
+%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 30}}}%%
+flowchart TB
+
+    Internet["Internet"]:::client
+    CI["GitHub Actions CI<br/>on push to main<br/>(architecture-07)"]:::external
+    Ghcr["GHCR<br/>auction, auction-gateway,<br/>auction-bots"]:::external
+    B2["Backblaze B2"]:::external
+
+    subgraph ProdHost ["Production host"]
+        Caddy["Edge Caddy<br/>TLS"]:::external
+        Deploy["Forced command<br/>deploy script"]:::shared
+        Telemetry["Telemetry<br/>OTel, Prometheus, Tempo, Grafana<br/>profile observability, off"]:::shared
+
+        subgraph Edge ["edge network"]
+            Gateway["nginx gateway<br/>127.0.0.1:8080,<br/>proxies /api"]:::shared
+            App["api and bots<br/>also on the data network"]:::host
+        end
+
+        subgraph Data ["data network"]
+            Db[("PostgreSQL<br/>behind PgBouncer")]:::db
+            Backup["pgbackup"]:::shared
+            Restic["restic"]:::shared
+        end
+    end
+
+    Internet -->|"HTTPS"| Caddy
+    CI -->|"push images"| Ghcr
+    CI -->|"SSH deploy sha"| Deploy
+    Deploy -->|"pull at sha"| Ghcr
+    Caddy -->|"proxy"| Gateway
+    Caddy ~~~ App
+    Backup -->|"daily pg_dump,<br/>bypasses PgBouncer"| Db
+    Restic -->|"dumps and avatars<br/>every 24 h"| B2
+
+    style ProdHost fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
+    style Edge fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
+    style Data fill:#FAF5FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    style Telemetry stroke-dasharray:6 4
+
+    classDef client    fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
+    classDef host      fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
+    classDef identity  fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+    classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
+    classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
+    classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+    classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
+    classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524
