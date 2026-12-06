@@ -653,7 +653,10 @@ rules bind every change it makes.
   page, and the small components `app-price-bump`, `app-extension-tag`, `app-end-stamp`,
   `app-hall-nav` and `app-fast-bid`. `app-hall-nav` renders the `nav.hall-nav` with `Lots` (active on `/auctions` only),
   `My auctions` (only while its `signedIn` input is true) and `List an item`, each marked with
-  `routerLinkActive` and `aria-current="page"`. `_lots.scss` dresses it.
+  `routerLinkActive` and `aria-current="page"`. `_lots.scss` dresses it as a row of equal full-width
+  chunky buttons in the family of the fast bid button, with a hover lift, a pressed state, the
+  skin's focus ring and the active tab gold and pressed in. `app-hall-nav` is a size container, and
+  `@container (max-width: 339px)` stacks the tabs, because the skin holds no viewport media query.
   `app-fast-bid` is the hold-to-bid button of the lot cards. It takes `amount`, `reason`, `pending`,
   `label`, and the optional `note` and `tone` of the row, and emits `fire` once a hold reaches
   `HOLD_MS` (450, `fast-bid.ts`). Pointer down (primary button or touch) or Space or Enter (repeats
