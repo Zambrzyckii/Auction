@@ -12,7 +12,7 @@
     spawns every <span class="bot-every">{{ shop().botSpawnInterval }}</span>, payout rate
     <span class="bot-payout">{{ shop().botPayoutRate | number }}</span>
     @if (shop().nextSpawnOn; as nextSpawnOn) {
-      <span class="next-spawn">— next spawn in {{ timeLeft(nextSpawnOn, now()) }}</span>
+      <span class="next-spawn"> — next spawn in {{ timeLeft(nextSpawnOn, now()) }}</span>
     }
   </p>
 } @else {

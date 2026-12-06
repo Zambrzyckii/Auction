@@ -276,7 +276,8 @@ rules bind every change it makes.
   tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_auction.scss`, `_lots.scss`,
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
+  `_pawnshop-shop.scss`, `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`,
   `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
     `_lots.scss` hides it (`app-auction-list > h2 + p`), because the hall nav repeats its links. Each
@@ -355,26 +356,35 @@ rules bind every change it makes.
     column scrolls. That `main` gets `overflow-x: clip`, because `main:has(table)` in `_tables.scss`
     would otherwise make it a scrolling ancestor and switch the stickiness off, as on the war page.
     The premises paragraph has the class `premises-terms` and the funds paragraph `funds`, and
-    `_pawnshop-board.scss` dresses them as a `FOR SALE` deed plate and a receipt strip, with the
-    labels drawn by CSS `content`. `table.tiers` is a cork board of hire cards, one per tier row
-    (grid of 220 px cards, header row clipped to 1 px like `_lots.scss`). The cells are read by
-    position, so a reordered column breaks the card (name band, rarity chip, price tag, `Every`
-    and `Payout` lines). A Legendary card gets the gold edge of `_hall.scss` with its own
-    `pawn-edge` pulse. The `hire-card`, `pin` and `rarity-edges` mixins of that partial are the
-    card look the bot upgrades reuse, and `chunky` is the gold button of the fast bid family.
+    `_pawnshop-board.scss` dresses them as a `FOR SALE` deed plate and a receipt strip. Every label
+    the pawnshop partials draw with CSS `content` uses the alt text form (`content: 'Every' / ''`),
+    so a screen reader does not read it twice. `table.tiers` is a cork board of hire cards, one per
+    tier row (grid of 220 px cards, header row clipped to 1 px like `_lots.scss`). The `td`s carry
+    the classes `tier-name`, `tier-rarity`, `tier-price`, `tier-every` and `tier-payout`, and the
+    rules key on them. A Legendary card gets the gold edge of `_hall.scss` with its own `pawn-edge`
+    pulse. The cork texture is `public/pixel/pawnshop/cork.png`. The card, chip, tag, line and button
+    rules are shared between the tier rows, the stock tickets and the upgrade cards through `:is()`
+    lists built from the Sass variables at the top of `_pawnshop-board.scss`, because every rule of
+    the skin repeats the long `tools.inside` prefix and the initial bundle sits near its 500 kB
+    warning. The `chunky` buttons (`button.buy-premises`, `button.buy-bot`, `button.withdraw`) are
+    the gold button of the fast bid family with their own `:focus-visible` ring, an ink outline over
+    a taxi ring, because the global taxi outline is invisible on paper and gold.
     `_pawnshop-shop.scss` holds the rest of the premises and bot look. `app-pawnshop > h3` is a
-    wooden shop sign, `button.buy-premises` and `button.buy-bot` are `chunky` buttons (hover lift,
-    press, disabled look) and the notes `p.shop-active`, `p.payment-pending`, `p.shop-rejection`,
+    wooden shop sign and the notes `p.shop-active`, `p.payment-pending`, `p.shop-rejection`,
     `p.shop-notice`, `p.bot-pending`, `p.bot-rejection`, `p.bot-notice` and `p.stock-notice` are
     double framed stamps. `bot-section.html` gained spans so the badge can be styled. `p.bot-current`
     holds `.bot-name`, a `.rarity` chip with `data-rarity`, `.bot-every` and `.bot-payout`, and each
     upgrade `li` holds `.up-name`, a `.rarity` chip and `.up-price`. The loose words and
     punctuation between those spans stay in the DOM and are hidden with `font-size: 0` on the
     parent, the same trick `_links.scss` uses for the ` · ` separators, so the text content of
-    both is unchanged. The `.next-spawn` span is an LED line, and `p.bot-none` an empty badge slot.
-    `stock-section.html` gained `[attr.data-status]="item.status"` on each `tr`.
-    `_pawnshop-stock.scss` turns `table.stock` into a grid of pawn tickets (240 px, header row
-    clipped to 1 px), cells read by position like the offers. The item tile and name sit on a band
+    both is unchanged. The `.next-spawn` span starts with a space, so the text still reads
+    `payout rate 0.62 — next spawn in ...`. It is an LED line, and `p.bot-none` an empty badge slot.
+    The upgrade `li` is a grid whose button row sits at the card foot, and its loose text nodes
+    become zero size grid items in the empty row and the implicit rows after it.
+    `stock-section.html` gained `[attr.data-status]="item.status"` on each `tr` and the `td` classes
+    `stock-rarity`, `stock-price`, `stock-payout`, `stock-status`, `stock-sells` and `stock-act`
+    (the item cell keeps `lot`). `_pawnshop-stock.scss` turns `table.stock` into a grid of pawn
+    tickets (240 px, header row clipped to 1 px). The item tile and name sit on a band
     in the rarity colour under a perforated top edge and a string hole, `InStock` reads as an
     `Open ticket` chip (the cell text is hidden with `font-size: 0`), `Sold` and `Withdrawn` keep
     their text as a tilted stamp, the sells cell is a countdown line (a date line labelled

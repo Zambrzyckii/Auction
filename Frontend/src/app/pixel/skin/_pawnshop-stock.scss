@@ -1,25 +1,10 @@
 @use 'tools';
-@use 'pawnshop-board' as board;
 
 @include tools.inside {
   table.stock {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
     gap: calc(var(--u) * 5) calc(var(--u) * 4);
-  }
-
-  table.stock tr:not(:has(> td)) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  table.stock tr:has(> td) {
-    @include board.rarity-edges;
-    @include board.hire-card;
-    padding-bottom: calc(var(--u) * 4);
   }
 
   table.stock tr:has(> td)::before {
@@ -40,11 +25,10 @@
     content: '';
     position: absolute;
     top: calc(var(--u) * 4);
-    left: 50%;
+    left: calc(50% - var(--u) * 2);
     z-index: 2;
     width: calc(var(--u) * 4);
     height: calc(var(--u) * 4);
-    translate: -50% 0;
     background: var(--m-panel);
     box-shadow:
       inset 0 var(--u) 0 #000,
@@ -52,28 +36,8 @@
     pointer-events: none;
   }
 
-  table.stock tr:has(> td):hover > td {
-    background: none;
-  }
-
-  table.stock tr:has(> td) > td {
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    font: 16px/16px var(--m-pixel);
-    color: var(--m-ink);
-  }
-
-  table.stock tr:has(> td) > td.lot,
-  table.stock tr:has(> td):hover > td.lot {
-    flex: 1 0 100%;
-    order: 1;
+  table.stock td.lot {
     padding: calc(var(--u) * 8) calc(var(--u) * 4) calc(var(--u) * 3);
-    font: 27px/27px var(--m-head);
-    text-transform: uppercase;
-    background: var(--pawn-edge);
-    border-bottom: var(--u) solid var(--m-ink);
-    overflow-wrap: anywhere;
   }
 
   table.stock td.lot .lot-row {
@@ -87,45 +51,19 @@
     margin-right: 0;
   }
 
-  table.stock td:nth-child(2) {
-    order: 2;
-    margin: calc(var(--u) * 4) 0 0 calc(var(--u) * 4);
-  }
-
-  table.stock td:nth-child(3),
-  table.stock td:nth-child(4) {
-    @include board.spec-line;
-  }
-
-  table.stock td:nth-child(3) {
-    order: 4;
-  }
-
-  table.stock td:nth-child(4) {
-    order: 5;
-  }
-
-  table.stock td:nth-child(3)::before {
-    content: 'Price';
-  }
-
-  table.stock td:nth-child(4)::before {
-    content: 'Payout';
-  }
-
-  table.stock td:nth-child(5) {
+  table.stock td.stock-status {
     order: 3;
     margin: calc(var(--u) * 4) calc(var(--u) * 4) 0 auto;
     text-transform: uppercase;
   }
 
-  table.stock tr[data-status='InStock'] > td:nth-child(5) {
+  table.stock tr[data-status='InStock'] > td.stock-status {
     font-size: 0;
     line-height: 0;
   }
 
-  table.stock tr[data-status='InStock'] > td:nth-child(5)::before {
-    content: 'Open ticket';
+  table.stock tr[data-status='InStock'] > td.stock-status::before {
+    content: 'Open ticket' / '';
     display: block;
     padding: var(--u) calc(var(--u) * 2);
     font: 16px/16px var(--m-pixel);
@@ -133,7 +71,7 @@
     @include tools.cut-corners;
   }
 
-  table.stock tr:is([data-status='Sold'], [data-status='Withdrawn']) > td:nth-child(5) {
+  table.stock tr:is([data-status='Sold'], [data-status='Withdrawn']) > td.stock-status {
     padding: var(--u) calc(var(--u) * 3);
     font: 27px/27px var(--m-head);
     letter-spacing: var(--u);
@@ -143,15 +81,15 @@
     opacity: 0.92;
   }
 
-  table.stock tr[data-status='Sold'] > td:nth-child(5) {
+  table.stock tr[data-status='Sold'] > td.stock-status {
     color: var(--m-felt);
   }
 
-  table.stock tr[data-status='Withdrawn'] > td:nth-child(5) {
+  table.stock tr[data-status='Withdrawn'] > td.stock-status {
     color: var(--m-red-lo);
   }
 
-  table.stock tr:has(> td) > td:nth-child(6) {
+  table.stock td.stock-sells {
     order: 6;
     flex: 1 0 calc(100% - var(--u) * 8);
     display: flex;
@@ -162,35 +100,26 @@
     padding: calc(var(--u) * 2) calc(var(--u) * 3);
     font: 16px/24px var(--m-pixel);
     text-transform: uppercase;
-    color: var(--m-ink);
     background: var(--m-paper2);
     border: var(--u) solid var(--m-ink);
   }
 
-  table.stock tr:has(> td) > td:nth-child(6):not(:has(*)):empty {
+  table.stock td.stock-sells:not(:has(*)):empty {
     display: none;
   }
 
-  table.stock tr[data-status='InStock'] > td:nth-child(6) {
-    color: var(--m-taxi-hi);
-    text-shadow: 0 0 8px rgb(246 220 106 / 0.55);
-    background:
-      repeating-linear-gradient(0deg, transparent 0 calc(var(--u) * 2), rgb(0 0 0 / 0.35) 0 calc(var(--u) * 3)),
-      var(--m-field-lo);
+  table.stock td.stock-sells::before {
+    content: 'Closed' / '';
+    color: var(--m-slat-lo);
   }
 
-  table.stock tr:has(> td) > td:nth-child(6)::before {
-    content: 'Closed';
-    color: var(--m-slat);
-  }
-
-  table.stock tr[data-status='InStock'] > td:nth-child(6)::before {
-    content: 'Sells';
+  table.stock tr[data-status='InStock'] > td.stock-sells::before {
+    content: 'Sells' / '';
     color: var(--m-mute);
     text-shadow: none;
   }
 
-  table.stock tr:has(> td) > td:nth-child(7) {
+  table.stock td.stock-act {
     order: 7;
     flex: 1 0 calc(100% - var(--u) * 8);
     display: grid;
@@ -198,12 +127,11 @@
     margin: calc(var(--u) * 4) calc(var(--u) * 4) 0;
   }
 
-  table.stock tr:has(> td) > td:nth-child(7):not(:has(> button)) {
+  table.stock td.stock-act:not(:has(> button)) {
     display: none;
   }
 
   table.stock button.withdraw {
-    @include board.chunky;
     justify-self: stretch;
     min-height: 48px;
     font-size: 20px;
@@ -217,14 +145,5 @@
     color: var(--m-red-lo);
     background: var(--m-paper2);
     border-left: calc(var(--u) * 2) solid var(--m-red-lo);
-  }
-
-  table.stock tr:has(.rarity[data-rarity='Legendary']) {
-    border-color: var(--m-taxi-hi);
-    box-shadow:
-      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
-      inset 0 0 0 var(--u) var(--m-taxi-hi),
-      0 0 0 var(--u) var(--m-ink),
-      0 0 18px 2px rgb(245 181 46 / 0.45);
   }
 }

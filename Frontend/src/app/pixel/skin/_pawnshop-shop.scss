@@ -1,22 +1,4 @@
 @use 'tools';
-@use 'pawnshop-board' as board;
-
-@mixin stamp-note {
-  display: inline-block;
-  justify-self: start;
-  max-width: 100%;
-  margin: 0;
-  padding: calc(var(--u) * 2) calc(var(--u) * 4);
-  font: 16px/24px var(--m-pixel);
-  text-transform: uppercase;
-  background: color-mix(in srgb, var(--m-ink) 72%, transparent);
-  border: 0;
-  box-shadow:
-    inset 0 0 0 var(--u) currentColor,
-    inset 0 0 0 calc(var(--u) * 2) var(--m-ink),
-    inset 0 0 0 calc(var(--u) * 3) currentColor;
-  overflow-wrap: anywhere;
-}
 
 @include tools.inside {
   app-pawnshop > h3 {
@@ -24,10 +6,14 @@
     justify-self: start;
     padding: calc(var(--u) * 3) calc(var(--u) * 10);
     color: var(--m-taxi-hi);
-    letter-spacing: calc(var(--u) * 1);
+    letter-spacing: var(--u);
     text-shadow: 0 var(--u) 0 var(--m-ink);
     background:
-      repeating-linear-gradient(0deg, transparent 0 calc(var(--u) * 4), rgb(0 0 0 / 0.18) 0 calc(var(--u) * 5)),
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 calc(var(--u) * 4),
+        rgb(0 0 0 / 0.18) 0 calc(var(--u) * 5)
+      ),
       #6b4c2e;
     border: calc(var(--u) * 2) solid var(--m-ink);
     box-shadow:
@@ -40,30 +26,22 @@
   app-pawnshop > h3::after {
     content: '';
     position: absolute;
-    top: 50%;
+    top: calc(var(--u) * 6);
+    left: calc(var(--u) * 3);
     width: calc(var(--u) * 3);
     height: calc(var(--u) * 3);
-    translate: 0 -50%;
     background: var(--m-paper2);
-    box-shadow: inset calc(var(--u) * 1) calc(var(--u) * 1) 0 var(--m-slat);
-  }
-
-  app-pawnshop > h3::before {
-    left: calc(var(--u) * 3);
+    box-shadow: inset var(--u) var(--u) 0 var(--m-slat);
   }
 
   app-pawnshop > h3::after {
+    left: auto;
     right: calc(var(--u) * 3);
   }
 
   button.buy-premises {
-    @include board.chunky;
     justify-self: start;
     min-width: min(100%, calc(var(--u) * 90));
-  }
-
-  app-pawnshop > button.buy-premises + p.premises-problem {
-    margin-top: calc(var(--u) * -2);
   }
 
   p.premises-problem {
@@ -75,38 +53,42 @@
     border-left: calc(var(--u) * 2) solid var(--m-red-hi);
   }
 
-  p.shop-active,
-  p.payment-pending,
-  p.shop-rejection,
-  p.shop-notice,
-  p.bot-pending,
-  p.bot-rejection,
-  p.bot-notice,
-  p.stock-notice {
-    @include stamp-note;
+  :is(
+      p.shop-active,
+      p.payment-pending,
+      p.shop-rejection,
+      p.shop-notice,
+      p.bot-pending,
+      p.bot-rejection,
+      p.bot-notice,
+      p.stock-notice
+    ) {
+    display: inline-block;
+    justify-self: start;
+    max-width: 100%;
+    padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    font: 16px/24px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-taxi-hi);
+    background: color-mix(in srgb, var(--m-ink) 72%, transparent);
+    border: 0;
+    box-shadow:
+      inset 0 0 0 var(--u) currentColor,
+      inset 0 0 0 calc(var(--u) * 2) var(--m-ink),
+      inset 0 0 0 calc(var(--u) * 3) currentColor;
+    overflow-wrap: anywhere;
   }
 
   p.shop-active {
     color: var(--m-green);
   }
 
-  p.payment-pending,
-  p.bot-pending,
-  p.shop-notice,
-  p.bot-notice,
-  p.stock-notice {
-    color: var(--m-taxi-hi);
-  }
-
-  p.shop-rejection,
-  p.bot-rejection {
+  :is(p.shop-rejection, p.bot-rejection) {
     color: var(--m-red-hi);
   }
 
   p.bot-current {
-    --pawn-edge: var(--m-common);
     position: relative;
-    display: block;
     max-width: 440px;
     padding: 0 0 calc(var(--u) * 4);
     font-size: 0;
@@ -119,20 +101,8 @@
       0 var(--u) 0 #000;
   }
 
-  p.bot-current:has(.rarity[data-rarity='Rare']) {
-    --pawn-edge: var(--m-rare);
-  }
-
-  p.bot-current:has(.rarity[data-rarity='Epic']) {
-    --pawn-edge: var(--m-epic);
-  }
-
-  p.bot-current:has(.rarity[data-rarity='Legendary']) {
-    --pawn-edge: var(--m-legend);
-  }
-
   p.bot-current::before {
-    content: 'Staff badge';
+    content: 'Staff badge' / '';
     display: block;
     padding: var(--u) calc(var(--u) * 8) var(--u) calc(var(--u) * 4);
     font: 16px/16px var(--m-pixel);
@@ -145,7 +115,7 @@
   p.bot-current::after {
     content: '';
     position: absolute;
-    top: calc(var(--u) * 1.5);
+    top: calc(var(--u) * 2);
     right: calc(var(--u) * 3);
     width: calc(var(--u) * 7);
     height: calc(var(--u) * 2);
@@ -167,8 +137,7 @@
     margin: calc(var(--u) * 3) calc(var(--u) * 4);
   }
 
-  p.bot-current .bot-every,
-  p.bot-current .bot-payout {
+  :is(p.bot-current .bot-every, p.bot-current .bot-payout) {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -180,19 +149,32 @@
     border-bottom: var(--u) dotted var(--m-paper3);
   }
 
-  p.bot-current .bot-every::before,
-  p.bot-current .bot-payout::before {
+  :is(p.bot-current .bot-every, p.bot-current .bot-payout)::before {
     font: 16px/16px var(--m-pixel);
     text-transform: uppercase;
     color: var(--m-slat);
   }
 
   p.bot-current .bot-every::before {
-    content: 'Every';
+    content: 'Every' / '';
   }
 
   p.bot-current .bot-payout::before {
-    content: 'Payout';
+    content: 'Payout' / '';
+  }
+
+  :is(p.bot-current .next-spawn, table.stock tr[data-status='InStock'] > td.stock-sells) {
+    color: var(--m-taxi-hi);
+    text-shadow: 0 0 8px rgb(246 220 106 / 0.55);
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 calc(var(--u) * 2),
+        rgb(0 0 0 / 0.35) 0 calc(var(--u) * 3)
+      ),
+      var(--m-field-lo);
+    border: var(--u) solid var(--m-ink);
+    box-shadow: inset 0 var(--u) 0 #000;
   }
 
   p.bot-current .next-spawn {
@@ -201,13 +183,6 @@
     padding: calc(var(--u) * 2) calc(var(--u) * 3);
     font: 16px/24px var(--m-pixel);
     text-transform: uppercase;
-    color: var(--m-taxi-hi);
-    text-shadow: 0 0 8px rgb(246 220 106 / 0.55);
-    background:
-      repeating-linear-gradient(0deg, transparent 0 calc(var(--u) * 2), rgb(0 0 0 / 0.35) 0 calc(var(--u) * 3)),
-      var(--m-field-lo);
-    border: var(--u) solid var(--m-ink);
-    box-shadow: inset 0 var(--u) 0 #000;
   }
 
   p.bot-none {
@@ -224,66 +199,31 @@
   }
 
   app-bot-section ul.upgrades {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+
+  app-bot-section ul.upgrades > li {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-    gap: calc(var(--u) * 5) calc(var(--u) * 4);
-    @include board.cork-board;
-  }
-
-  app-bot-section ul.upgrades > li {
-    --pawn-edge: var(--m-common);
-    @include board.hire-card;
-  }
-
-  app-bot-section ul.upgrades > li:has(.rarity[data-rarity='Rare']) {
-    --pawn-edge: var(--m-rare);
-  }
-
-  app-bot-section ul.upgrades > li:has(.rarity[data-rarity='Epic']) {
-    --pawn-edge: var(--m-epic);
-  }
-
-  app-bot-section ul.upgrades > li:has(.rarity[data-rarity='Legendary']) {
-    --pawn-edge: var(--m-legend);
-    border-color: var(--m-taxi-hi);
-    box-shadow:
-      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
-      inset 0 0 0 var(--u) var(--m-taxi-hi),
-      0 0 0 var(--u) var(--m-ink),
-      0 0 18px 2px rgb(245 181 46 / 0.45);
-  }
-
-  app-bot-section ul.upgrades > li::before {
-    @include board.pin;
-  }
-
-  app-bot-section ul.upgrades > li {
+    grid-template: auto auto 1fr auto / auto minmax(0, 1fr);
     font-size: 0;
     line-height: 0;
   }
 
   app-bot-section ul.upgrades .up-name {
-    @include board.name-band;
+    grid-area: 1 / 1 / 1 / -1;
   }
 
-  app-bot-section ul.upgrades .rarity {
-    order: 2;
-    margin: calc(var(--u) * 4) 0 0 calc(var(--u) * 4);
+  app-bot-section ul.upgrades > li > .rarity {
+    grid-area: 2 / 1;
   }
 
   app-bot-section ul.upgrades .up-price {
-    @include board.price-tag;
+    grid-area: 2 / 2;
   }
 
   app-bot-section ul.upgrades button.buy-bot {
-    @include board.chunky;
-    order: 4;
-    flex: 1 0 calc(100% - var(--u) * 8);
+    grid-area: 4 / 1 / 4 / -1;
+    justify-self: stretch;
     margin: calc(var(--u) * 4) calc(var(--u) * 4) 0;
-    padding-inline: calc(var(--u) * 4);
-  }
-
-  app-bot-section ul.upgrades li:hover {
-    background: var(--m-paper);
   }
 }

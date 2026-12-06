@@ -20,13 +20,13 @@
     </tr>
     @for (tier of catalog.botTiers; track tier.name) {
       <tr>
-        <td>{{ tier.name }}</td>
-        <td>
+        <td class="tier-name">{{ tier.name }}</td>
+        <td class="tier-rarity">
           <span class="rarity" [attr.data-rarity]="tier.rarity">{{ tier.rarity }}</span>
         </td>
-        <td>{{ tier.price | number }}</td>
-        <td>{{ tier.spawnInterval }}</td>
-        <td>{{ tier.payoutRate | number }}</td>
+        <td class="tier-price">{{ tier.price | number }}</td>
+        <td class="tier-every">{{ tier.spawnInterval }}</td>
+        <td class="tier-payout">{{ tier.payoutRate | number }}</td>
       </tr>
     }
   </table>
