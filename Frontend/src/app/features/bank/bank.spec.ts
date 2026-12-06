@@ -262,4 +262,23 @@ describe('Bank', () => {
     ]);
     expect(el().querySelector('p.funds')?.textContent).toContain('Available funds');
   });
+
+  it('classes the loan cells and keys the slip on its status', () => {
+    flushAll([loan({ status: 'Overdue', overdueSince: '2026-11-12T10:05:00Z' })]);
+    const row = el().querySelector('table.loans tr[data-status]');
+    expect(row?.getAttribute('data-status')).toBe('Overdue');
+    expect(
+      Array.from(row?.querySelectorAll(':scope > td') ?? []).map((cell) => cell.className),
+    ).toEqual([
+      'loan-name',
+      'loan-status',
+      'loan-total',
+      'loan-penalty',
+      'loan-repaid',
+      'loan-outstanding',
+      'loan-due',
+      'loan-act',
+    ]);
+    expect(el().querySelectorAll('table.loans td.overdue-note')).toHaveLength(1);
+  });
 });

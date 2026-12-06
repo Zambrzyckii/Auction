@@ -54,7 +54,11 @@ $mint-line: rgb(36 64 44 / 0.1);
     color: var(--m-green);
     text-shadow: 0 0 calc(var(--u) * 2) rgb(140 192 99 / 0.55);
     background:
-      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.28) 0 var(--u), transparent 0 calc(var(--u) * 2)),
+      repeating-linear-gradient(
+        0deg,
+        rgb(0 0 0 / 0.28) 0 var(--u),
+        transparent 0 calc(var(--u) * 2)
+      ),
       #0f2314;
     border: calc(var(--u) * 2) solid var(--m-slat);
     box-shadow:
@@ -265,7 +269,11 @@ $mint-line: rgb(36 64 44 / 0.1);
 
   table.offers tr:has(.offer-problem) {
     background:
-      repeating-linear-gradient(45deg, rgb(0 0 0 / 0.06) 0 var(--u), transparent 0 calc(var(--u) * 2)),
+      repeating-linear-gradient(
+        45deg,
+        rgb(0 0 0 / 0.06) 0 var(--u),
+        transparent 0 calc(var(--u) * 2)
+      ),
       #b3bdb5;
     box-shadow:
       inset 0 calc(var(--u) * -2) 0 #8d978f,

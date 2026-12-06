@@ -1,0 +1,297 @@
+@use 'tools';
+@use 'bank-kit';
+
+$ruled: rgb(70 110 170 / 0.2);
+
+@include tools.page('app-bank') {
+  p.loan-notice {
+    @include bank-kit.stamped-note;
+  }
+
+  p.loan-notice::before {
+    content: 'Stamped' / '';
+  }
+
+  table.loans {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--u) * 5);
+  }
+
+  table.loans tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.loans tr[data-status] {
+    --slip: var(--m-slat);
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    padding: 0 0 calc(var(--u) * 4);
+    color: var(--m-ink);
+    background:
+      linear-gradient(
+        90deg,
+        transparent calc(var(--u) * 7),
+        rgb(176 56 58 / 0.45) calc(var(--u) * 7) calc(var(--u) * 8),
+        transparent calc(var(--u) * 8)
+      ),
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 calc(var(--u) * 7),
+        $ruled calc(var(--u) * 7) calc(var(--u) * 8)
+      ),
+      var(--m-paper);
+    border: var(--u) solid var(--m-ink);
+    border-left: calc(var(--u) * 3) solid var(--slip);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 var(--m-paper2),
+      0 var(--u) 0 #000;
+  }
+
+  table.loans tr[data-status='Active'],
+  table.loans tr[data-status='Repaid'] {
+    --slip: #468a4a;
+  }
+
+  table.loans tr[data-status='Overdue'] {
+    --slip: var(--m-red);
+  }
+
+  table.loans tr:is([data-status='CollectionPending'], [data-status='PendingApproval']) {
+    --slip: var(--m-taxi-lo);
+  }
+
+  table.loans tr[data-status]::before {
+    content: 'I owe the bank' / '';
+    grid-column: 1 / -1;
+    padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: var(--m-taxi-hi);
+    background: var(--m-ink);
+    border-bottom: calc(var(--u) * 2) solid var(--slip);
+  }
+
+  table.loans td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-ink);
+    background: none;
+  }
+
+  table.loans td.loan-name {
+    grid-column: 1 / -1;
+    margin: calc(var(--u) * 4) calc(var(--u) * 5) 0 calc(var(--u) * 10);
+    padding-right: calc(var(--u) * 36);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  table.loans td.loan-name::before {
+    content: 'Offer' / '';
+    display: block;
+    font: 16px/16px var(--m-pixel);
+    color: var(--m-slat);
+  }
+
+  table.loans td.loan-status {
+    position: absolute;
+    top: calc(var(--u) * 9);
+    right: calc(var(--u) * 5);
+    z-index: 2;
+    font-size: 0;
+    line-height: 0;
+  }
+
+  table.loans td.loan-status::before {
+    content: 'Waiting' / '';
+    display: block;
+    padding: var(--u) calc(var(--u) * 3);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: var(--m-taxi-lo);
+    border: var(--u) solid currentColor;
+    box-shadow: inset 0 0 0 var(--u) var(--m-paper);
+    rotate: -8deg;
+    opacity: 0.92;
+  }
+
+  table.loans tr[data-status='Overdue'] > td.loan-status::before {
+    content: 'Overdue' / '';
+    color: var(--m-red);
+  }
+
+  table.loans tr[data-status='CollectionPending'] > td.loan-status::before {
+    content: 'Pending' / '';
+  }
+
+  table.loans tr[data-status='Repaid'] > td.loan-status::before {
+    content: 'Paid' / '';
+    color: var(--m-felt);
+  }
+
+  table.loans tr[data-status='Rejected'] > td.loan-status::before {
+    content: 'Rejected' / '';
+    color: var(--m-slat);
+  }
+
+  table.loans tr[data-status='Active'] > td.loan-status {
+    top: var(--u);
+    right: calc(var(--u) * 3);
+  }
+
+  table.loans tr[data-status='Active'] > td.loan-status::before {
+    content: 'Open' / '';
+    padding: 0 calc(var(--u) * 2);
+    font: 16px/16px var(--m-pixel);
+    letter-spacing: 0;
+    color: var(--m-ink);
+    background: var(--m-green);
+    border: 0;
+    box-shadow: none;
+    rotate: none;
+    opacity: 1;
+  }
+
+  table.loans td.loan-due {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--u) * 3);
+    margin: calc(var(--u) * 4) calc(var(--u) * 5) 0 calc(var(--u) * 10);
+    padding: calc(var(--u) * 2) calc(var(--u) * 3);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--m-red-hi);
+    text-shadow: 0 0 calc(var(--u) * 2) rgb(217 100 74 / 0.6);
+    background: #120a0c;
+    border: calc(var(--u) * 2) solid var(--m-ink);
+    box-shadow:
+      inset 0 calc(var(--u) * 2) 0 rgb(0 0 0 / 0.6),
+      0 0 0 var(--u) var(--m-slat);
+  }
+
+  table.loans td.loan-due:not(:has(*)):empty {
+    display: none;
+  }
+
+  table.loans td.loan-due::before {
+    content: 'Due' / '';
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    text-shadow: none;
+    color: var(--m-red);
+  }
+
+  table.loans :is(td.loan-total, td.loan-penalty, td.loan-repaid, td.loan-outstanding) {
+    margin: calc(var(--u) * 3) calc(var(--u) * 5) 0 calc(var(--u) * 10);
+    padding-bottom: var(--u);
+    font: 27px/27px var(--m-head);
+    font-variant-numeric: tabular-nums;
+    border-bottom: var(--u) dotted var(--m-slat);
+    overflow-wrap: anywhere;
+  }
+
+  table.loans :is(td.loan-total, td.loan-penalty, td.loan-repaid, td.loan-outstanding)::before {
+    display: block;
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-slat);
+  }
+
+  table.loans td.loan-total::before {
+    content: 'Total due' / '';
+  }
+
+  table.loans td.loan-penalty::before {
+    content: 'Penalty' / '';
+  }
+
+  table.loans td.loan-repaid::before {
+    content: 'Repaid' / '';
+  }
+
+  table.loans td.loan-outstanding::before {
+    content: 'Outstanding' / '';
+  }
+
+  table.loans td.loan-act {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: calc(var(--u) * 2);
+    margin: calc(var(--u) * 4) calc(var(--u) * 5) 0 calc(var(--u) * 10);
+  }
+
+  table.loans td.loan-act:not(:has(> button)) {
+    display: none;
+  }
+
+  table.loans button.repay {
+    @include bank-kit.chunky;
+  }
+
+  table.loans td .repay-hint {
+    margin: 0;
+    font: 16px/20px var(--m-pixel);
+    color: var(--m-slat);
+  }
+
+  table.loans tr:has(> td.overdue-note, > td.rejection) {
+    position: relative;
+    display: block;
+    margin: calc(var(--u) * -3) calc(var(--u) * 8) 0;
+    background: #f3e3a0;
+    border: var(--u) solid var(--m-ink);
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 #d9c779,
+      0 var(--u) 0 #000;
+  }
+
+  table.loans tr:has(> td.rejection) {
+    background: #f0cfc4;
+    box-shadow:
+      inset 0 calc(var(--u) * -2) 0 #d3a89b,
+      0 var(--u) 0 #000;
+  }
+
+  table.loans tr:has(> td.overdue-note, > td.rejection)::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--u) * -2);
+    left: calc(var(--u) * 4);
+    z-index: 2;
+    width: calc(var(--u) * 3);
+    height: calc(var(--u) * 3);
+    background: var(--m-red-hi);
+    box-shadow:
+      inset var(--u) var(--u) 0 #f3a08c,
+      0 0 0 var(--u) var(--m-ink);
+  }
+
+  table.loans td:is(.overdue-note, .rejection) {
+    display: block;
+    padding: calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 3);
+    font: 16px/20px var(--m-pixel);
+    color: var(--m-ink);
+    background: none;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  table.loans td.overdue-note {
+    color: var(--m-red-lo);
+  }
+}

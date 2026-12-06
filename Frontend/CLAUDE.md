@@ -273,7 +273,7 @@ rules bind every change it makes.
   first visit and a failed sheet still shows the page. The pawnshop is the first such page
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
-  (`bank-skin.scss` uses `_bank-window.scss` and `_bank-offers.scss`, which share the CSS-free kit
+  (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, which share the CSS-free kit
   `_bank-kit.scss` with the `chunky` button and `stamped-note` mixins, and `app-bank-scene` loads it). That scene also sits on
   `/transfers`, so the sheet loads there too and stays inert, because it hides and styles only
   `app-bank`, and `/transfers` keeps the global `_bank.scss` look. A new lazy page skin needs its own
@@ -302,7 +302,7 @@ rules bind every change it makes.
   tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`, `_bank-loans.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
   `_pawnshop-shop.scss`, `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`,
   `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -557,7 +557,21 @@ rules bind every change it makes.
     with alt text). The header row is clipped to 1 px. An offer with an `.offer-problem` is a grey
     cheque with a `VOID` stamp and dimmed fields, and its button is the disabled chunky button.
     `p.funds` is a green LCD cash machine panel, the two `h3` are gold lettered signs and
-    `p.bank-notice` is a stamped note. `transfers.html` has
+    `p.bank-notice` is a stamped note.
+  - The loan `tr` has `[attr.data-status]="loan.status"` and its cells the classes `loan-name`,
+    `loan-status`, `loan-total`, `loan-penalty`, `loan-repaid`, `loan-outstanding`, `loan-due` and
+    `loan-act`. `_bank-loans.scss` (lazy, under `app-bank`) turns `table.loans` into a column of IOU
+    slips, a ruled paper with a red margin line, an `I owe the bank` band, the offer name and four
+    labelled fields in two columns, an LED style due line (hidden when the cell is empty) and the
+    chunky `button.repay` with `span.repay-hint` under it (the cell is hidden without the button).
+    The `loan-status` text stays in the DOM at font size 0 and the stamp is a `::before` with the alt
+    text form, keyed on `data-status` (`Active` a green `Open` tag in the band, `Overdue` a red
+    `Overdue` stamp, `CollectionPending` an amber `Pending` stamp, `PendingApproval` an amber
+    `Waiting` stamp, `Repaid` a green `Paid` stamp and `Rejected` a grey `Rejected` stamp). The
+    `overdue-note` and `rejection` rows are pinned paper notes pulled up under the slip above them.
+    `p.loan-notice` is a stamped note like `p.bank-notice`, and the `staging` rule from `_bank.scss`
+    still hides `table.loans` and `p.loan-notice`. A cell rule must out-rank the generic
+    `table.loans td` reset, so the field rules start with `table.loans`. `transfers.html` has
     `table.history` on the history table. `_bank.scss` frames the scene host like the casino scenes,
     a bordered `.room` that scrolls sideways inside itself around a pixelated `canvas.scene`. On
     `/bank` the lazy `_bank-window.scss` turns that border into a gold window frame. The `.room` is
