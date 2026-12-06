@@ -120,11 +120,10 @@ $ruled: rgb(70 110 170 / 0.2);
     font: 27px/27px var(--m-head);
     text-transform: uppercase;
     letter-spacing: var(--u);
-    color: var(--m-taxi-lo);
+    color: #8a5a0c;
     border: var(--u) solid currentColor;
     box-shadow: inset 0 0 0 var(--u) var(--m-paper);
     rotate: -8deg;
-    opacity: 0.92;
   }
 
   table.loans tr[data-status='Overdue'] > td.loan-status::before {
@@ -193,7 +192,7 @@ $ruled: rgb(70 110 170 / 0.2);
     font: 16px/16px var(--m-pixel);
     text-transform: uppercase;
     text-shadow: none;
-    color: var(--m-red);
+    color: var(--m-red-hi);
   }
 
   table.loans :is(td.loan-total, td.loan-penalty, td.loan-repaid, td.loan-outstanding) {

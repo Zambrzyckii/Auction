@@ -78,7 +78,7 @@ $mint-line: rgb(36 64 44 / 0.1);
     text-transform: uppercase;
     letter-spacing: var(--u);
     text-shadow: none;
-    color: #4f8a52;
+    color: #6fae6a;
     background: none;
   }
 
@@ -199,7 +199,7 @@ $mint-line: rgb(36 64 44 / 0.1);
     color: var(--m-felt);
   }
 
-  :is(td.offer-rate, td.offer-total, td.offer-term, td.offer-turnover) {
+  table.offers :is(td.offer-rate, td.offer-total, td.offer-term, td.offer-turnover) {
     margin: calc(var(--u) * 3) calc(var(--u) * 4) 0;
     padding-bottom: var(--u);
     font: 27px/27px var(--m-head);
@@ -208,7 +208,7 @@ $mint-line: rgb(36 64 44 / 0.1);
     overflow-wrap: anywhere;
   }
 
-  :is(td.offer-rate, td.offer-total, td.offer-term, td.offer-turnover)::before {
+  table.offers :is(td.offer-rate, td.offer-total, td.offer-term, td.offer-turnover)::before {
     display: block;
     font: 16px/16px var(--m-pixel);
     text-transform: uppercase;
@@ -280,8 +280,19 @@ $mint-line: rgb(36 64 44 / 0.1);
       0 var(--u) 0 #0b1a0f;
   }
 
-  table.offers tr:has(.offer-problem) > td:not(.offer-act) {
-    opacity: 0.55;
+  table.offers tr:has(.offer-problem) td.offer-name {
+    padding-right: calc(var(--u) * 36);
+  }
+
+  table.offers tr:has(.offer-problem) td.offer-principal {
+    color: #4a4552;
+    background: #cdd4cf;
+    border-color: var(--m-slat);
+    box-shadow: inset var(--u) var(--u) 0 #b3bdb5;
+  }
+
+  table.offers tr:has(.offer-problem) td.offer-principal::after {
+    color: #4a4552;
   }
 
   table.offers tr:has(.offer-problem)::after {

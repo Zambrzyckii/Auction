@@ -12,7 +12,7 @@
     overflow-y: hidden;
     background: var(--m-field-lo);
     border: 24px solid transparent;
-    border-image: url('/pixel/pawnshop/window-frame.png') 12 / 24px round;
+    border-image: url('/pixel/pawnshop/window-frame.png') 12 / 24px repeat;
     image-rendering: pixelated;
     scrollbar-width: none;
     max-width: 1008px;

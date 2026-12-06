@@ -38,10 +38,10 @@ rules bind every change it makes.
 - Existing templates keep every class name, element type and visible text that a spec selects or
   asserts. New styling hooks onto them or wraps markup in new presentational components.
 - Existing `.ts` files keep their logic. They may gain imports and `imports` entries. The one
-  exceptions are the auction list (`features/auctions/auction-list.ts` and `auction-rules.ts`), which
-  gained the leader, outbid and fast bid logic on the owner's request of 2026-12-05, and the quick
-  list in `features/auctions/create-auction.ts` and `auction-rules.ts` of 2026-12-06. The item picker
-  of 2026-12-06 is a further owner-requested exception for `create-auction.ts`, which gained
+  exceptions are the auction list (`features/auctions/auction-list.ts` and `auction-rules.ts`),
+  which gained the leader, outbid and fast bid logic on the owner's request of 2026-12-05, and the
+  quick list in `features/auctions/create-auction.ts` and `auction-rules.ts` of 2026-12-06. The item
+  picker of 2026-12-06 is a further owner-requested exception for `create-auction.ts`, which gained
   `pickerItems`, `pickItem`, `touchItem` and the private `applyOfficialPrice`.
 - The look lives in new files under `src/app/pixel/`, apart from the logic in `core/` and
   `features/`. `pixel/street/` holds the canvas scenes, whose drawing modules import nothing from
@@ -52,18 +52,19 @@ rules bind every change it makes.
   stylesheet. A page imports from `pixel/` only the frames and components it puts in its template
   and the types they take. `features/auth/reveal-password.ts` stays with the login and register
   forms, because it flips the type of the password field.
-- Pixels stay crisp. Sprites scale by whole numbers with `image-rendering: pixelated` and no smoothing.
-- Motion animates `transform` and `opacity` or draws on a canvas, honours `prefers-reduced-motion` and
-  pauses off screen.
-- The specs run on jsdom, which has no canvas, `matchMedia` or `IntersectionObserver`. Code that needs
-  them checks for them first and loads its art with a dynamic import behind that check.
+- Pixels stay crisp. Sprites scale by whole numbers with `image-rendering: pixelated` and no
+  smoothing.
+- Motion animates `transform` and `opacity` or draws on a canvas, honours `prefers-reduced-motion`
+  and pauses off screen.
+- The specs run on jsdom, which has no canvas, `matchMedia` or `IntersectionObserver`. Code that
+  needs them checks for them first and loads its art with a dynamic import behind that check.
 - The Angular unit-test builder (`@angular/build`) runs Vitest with `isolate: false`, so the spec
   files of one worker share modules, and `pixel/street/pix.ts` binds its measuring 2d context once
   at module load (`pix.ts:358-361`). A spec that stubs the canvas therefore calls
   `vi.resetModules()` before its dynamic imports, as `pixel/street/hud.spec.ts` and the casino
   room specs do.
-- Packages that give a better pixel-art result are allowed for this pass, each named with its reason.
-  The pass is not bound by the plain-SCSS rule or the per-package consent of 2026-11-08
+- Packages that give a better pixel-art result are allowed for this pass, each named with its
+  reason. The pass is not bound by the plain-SCSS rule or the per-package consent of 2026-11-08
   (`docs/en/DECISIONS.md:107` and `:132`).
 - Fonts and other new third-party assets are CC0, CC-BY or OFL only, self-hosted under `public/`
   and listed with source and licence in `CREDITS.md`.
@@ -273,10 +274,11 @@ rules bind every change it makes.
   first visit and a failed sheet still shows the page. The pawnshop is the first such page
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
-  (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, which share the CSS-free kit
-  `_bank-kit.scss` with the `chunky` button and `stamped-note` mixins, and `app-bank-scene` loads it). That scene also sits on
-  `/transfers`, so the sheet loads there too and stays inert, because it hides and styles only
-  `app-bank`, and `/transfers` keeps the global `_bank.scss` look. A new lazy page skin needs its own
+  (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, which
+  share the CSS-free kit `_bank-kit.scss` with the `chunky` button and `stamped-note` mixins, and
+  `app-bank-scene` loads it). That scene also sits on `/transfers`, so the sheet loads there too and
+  stays inert, because it hides and styles only `app-bank`, and `/transfers` keeps the global
+  `_bank.scss` look. A new lazy page skin needs its own
   entry, its own hide rule and its own `loadSkin` call, and its rules come after every global
   partial in the cascade. The entry compiles on its own, so anything its partials `@use` that
   emits CSS is emitted again in it. They may therefore use only mixin kits that emit no CSS
@@ -302,9 +304,10 @@ rules bind every change it makes.
   tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`, `_bank-loans.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
-  `_pawnshop-shop.scss`, `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`,
-  `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`,
+  `_bank-loans.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
+  `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`, `_profiles.scss`, `_player-card.scss`,
+  `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
     `_lots.scss` hides it (`app-auction-list > h2 + p`), because the hall nav repeats its links. Each
     row is a lot card. The header row has a `Leader` column after `Current price`. The `tr` carries
@@ -375,24 +378,25 @@ rules bind every change it makes.
   - `pawnshop.html` has `.rarity` on the tier table and `<app-pawnshop-scene>` right after the `h2`,
     with the `shop`, `offers`, `upgrades` and `canBuy` inputs. `_pawnshop.scss` frames the scene
     host like the bank scene, a bordered `.room` that scrolls sideways inside itself around a
-    pixelated `canvas.scene`. The `.room` is at most 1008 px wide (the 960 px scene plus a 24 px frame on each side)
-    and centred, so the room runs at scale 2 (400 px tall, 448 px framed) and never larger. The frame
-    is `public/pixel/pawnshop/window-frame.png`, a 36 by 36 art px 9-slice (12 art px corners and
-    edges) painted with the `pix.ts` ramps (`deskwood` for the stained wood with a lighter top and
-    left edge and a dark bottom and right edge, `gunmetal` for the steel corner brackets with three
-    rivets, and a 1 art px inner shadow line against the scene). It is applied as
-    `border: 24px solid transparent` with `border-image: url(...) 12 / 24px round` and
-    `image-rendering: pixelated`, so one art px is 2 css px. The generator is a one-off script outside
-    the app (`.superpowers/ui/fixes-2026-12-06/pawnshop/frame.mjs`, it bundles `pix.ts` with the
-    existing esbuild and draws in Playwright's Chromium), and only the PNG is committed. The `main`
-    holding `app-pawnshop` is the size container `pawnshop`, and from 1550 px `app-pawnshop` becomes
-    two columns like roulette, the panels on the left and the scene on the right. The scene host
-    spans every row and is `position: sticky` with `top: max(0px, round(down, calc(50vh - 224px), 1px))`,
-    so the framed window stays in the vertical middle of the viewport while the left column scrolls,
-    down to the last screen of the page (the rounding keeps the frame on whole pixels, and `0px`
-    takes over when the window is taller than the viewport). That `main` gets `overflow-x: clip`,
-    because `main:has(table)` in `_tables.scss` would otherwise make it a scrolling ancestor and
-    switch the stickiness off, as on the war page.
+    pixelated `canvas.scene`. The `.room` is at most 1008 px wide (the 960 px scene plus a 24 px
+    frame on each side) and centred, so the room runs at scale 2 (400 px tall, 448 px framed) and
+    never larger. The frame is `public/pixel/pawnshop/window-frame.png`, a 36 by 36 art px 9-slice
+    (12 art px corners and edges) painted with the `pix.ts` ramps (`deskwood` for the stained wood
+    with a lighter top and left edge and a dark bottom and right edge, `gunmetal` for the steel
+    corner brackets with three rivets, and a 1 art px inner shadow line against the scene). It is
+    applied as `border: 24px solid transparent` with `border-image: url(...) 12 / 24px repeat` and
+    `image-rendering: pixelated`, so one art px is 2 css px (`repeat` keeps every edge tile at that
+    size, `round` would squeeze the tiles off whole pixels). The generator is a one-off script
+    outside the app (`.superpowers/ui/fixes-2026-12-06/pawnshop/frame.mjs`, it bundles `pix.ts` with
+    the existing esbuild and draws in Playwright's Chromium), and only the PNG is committed. The
+    `main` holding `app-pawnshop` is the size container `pawnshop`, and from 1550 px `app-pawnshop`
+    becomes two columns like roulette, the panels on the left and the scene on the right. The scene
+    host spans every row and is `position: sticky` with `top: max(0px, round(down, calc(50vh -
+    224px), 1px))`, so the framed window stays in the vertical middle of the viewport while the left
+    column scrolls, down to the last screen of the page (the rounding keeps the window top on whole
+    pixels, and `0px` takes over when the window is taller than the viewport). That `main` gets
+    `overflow-x: clip`, because `main:has(table)` in `_tables.scss` would otherwise make it a
+    scrolling ancestor and switch the stickiness off, as on the war page.
     The premises paragraph has the class `premises-terms` and the funds paragraph `funds`, and
     `_pawnshop-board.scss` dresses them as a `FOR SALE` deed plate and a receipt strip. Every label
     the pawnshop partials draw with CSS `content` uses the alt text form (`content: 'Every' / ''`),
@@ -545,49 +549,54 @@ rules bind every change it makes.
     Blackjack has the same rule under its own container `blackjack` (`_casino.scss:110-134`), with the
     same 1550 px threshold and columns, so the chip balance, the table section with Hit, Stand and
     Double, the deal form and the history sit left and the scene sits right.
-  - `bank.html` and `transfers.html` have four additions between them. Both have `<app-bank-scene>`
-    right after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format`
-    inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
-    `table.loans` on the loans table, `table.offers` on the offers table and `p.funds` on the funds
-    paragraph, and the offer cells have the classes `offer-name`, `offer-principal`, `offer-rate`,
-    `offer-total`, `offer-term`, `offer-turnover` and `offer-act`. `_bank-offers.scss` (lazy, under
-    `app-bank`) turns `table.offers` into a grid of mint cheques (a crosshatch of CSS gradients for
-    the security paper, a `Checks Cashed` header band, the name as the payee line, the principal in
-    a 54 px amount box and the other four values as labelled fields, the labels are CSS `content`
-    with alt text). The header row is clipped to 1 px. An offer with an `.offer-problem` is a grey
-    cheque with a `VOID` stamp and dimmed fields, and its button is the disabled chunky button.
-    `p.funds` is a green LCD cash machine panel, the two `h3` are gold lettered signs and
-    `p.bank-notice` is a stamped note.
-  - The loan `tr` has `[attr.data-status]="loan.status"` and its cells the classes `loan-name`,
-    `loan-status`, `loan-total`, `loan-penalty`, `loan-repaid`, `loan-outstanding`, `loan-due` and
-    `loan-act`. `_bank-loans.scss` (lazy, under `app-bank`) turns `table.loans` into a column of IOU
-    slips, a ruled paper with a red margin line, an `I owe the bank` band, the offer name and four
-    labelled fields in two columns, an LED style due line (hidden when the cell is empty) and the
-    chunky `button.repay` with `span.repay-hint` under it (the cell is hidden without the button).
-    The `loan-status` text stays in the DOM at font size 0 and the stamp is a `::before` with the alt
+  - `bank.html` and `transfers.html` have additions between them. Both have `<app-bank-scene>` right
+    after the `h2`, with `focus="loans"` and the loans, wallet, offers, `asked` and `format` inputs
+    on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
+    `table.offers` on the offers table, `p.funds` on the funds paragraph, `table.loans` on the loans
+    table, the offer cell classes `offer-name`, `offer-principal`, `offer-rate`, `offer-total`,
+    `offer-term`, `offer-turnover` and `offer-act`, `[attr.data-status]="loan.status"` on the loan
+    `tr` and the loan cell classes `loan-name`, `loan-status`, `loan-total`, `loan-penalty`,
+    `loan-repaid`, `loan-outstanding`, `loan-due` and `loan-act`. `transfers.html` has
+    `table.history` on the history table. `_bank.scss` frames the scene host like the casino scenes,
+    a bordered `.room` that scrolls sideways inside itself around a pixelated `canvas.scene`, and it
+    is the only look `/transfers` gets.
+  - `_bank-offers.scss` (lazy, under `app-bank`) turns `table.offers` into a grid of mint cheques (a
+    crosshatch of CSS gradients for the security paper, a `Checks Cashed` header band, the name as
+    the payee line, the principal in a 54 px amount box and the other four values as labelled
+    fields, the labels are CSS `content` with alt text). The header row is clipped to 1 px. An offer
+    with an `.offer-problem` is a grey cheque with a `VOID` stamp and a greyed amount box, the name
+    cell reserves room for the stamp, every term keeps full contrast and the button is the disabled
+    chunky button. `p.funds` is a green LCD cash machine panel, the two `h3` are gold lettered signs
+    and `p.bank-notice` is a stamped note. A field rule must out-rank the cell reset `table.offers
+    tr:has(> td) > td`, so the field rules start with `table.offers`.
+  - `_bank-loans.scss` (lazy, under `app-bank`) turns `table.loans` into a column of IOU slips, a
+    ruled paper with a red margin line, an `I owe the bank` band, the offer name and four labelled
+    fields in two columns, an LED style due line (hidden when the cell is empty) and the chunky
+    `button.repay` with `span.repay-hint` under it (the cell is hidden without the button). The
+    `loan-status` text stays in the DOM at font size 0 and the stamp is a `::before` with the alt
     text form, keyed on `data-status` (`Active` a green `Open` tag in the band, `Overdue` a red
     `Overdue` stamp, `CollectionPending` an amber `Pending` stamp, `PendingApproval` an amber
     `Waiting` stamp, `Repaid` a green `Paid` stamp and `Rejected` a grey `Rejected` stamp). The
     `overdue-note` and `rejection` rows are pinned paper notes pulled up under the slip above them.
     `p.loan-notice` is a stamped note like `p.bank-notice`, and the `staging` rule from `_bank.scss`
     still hides `table.loans` and `p.loan-notice`. A cell rule must out-rank the generic
-    `table.loans td` reset, so the field rules start with `table.loans`. `transfers.html` has
-    `table.history` on the history table. `_bank.scss` frames the scene host like the casino scenes,
-    a bordered `.room` that scrolls sideways inside itself around a pixelated `canvas.scene`. On
-    `/bank` the lazy `_bank-window.scss` turns that border into a gold window frame. The `.room` is
-    at most 1008 px wide (the 960 px scene plus a 24 px frame on each side) and centred, so the room
-    runs at scale 2 (400 px tall, 448 px framed). The frame is `public/pixel/bank/window-frame.png`,
-    a 36 by 36 art px 9-slice (12 art px corners and edges) painted with the `pix.ts` `gold` ramp
-    (a gilded moulding with a pale lit top and left edge, a dark bottom and right edge and a bead
-    row, a stamped coin in each corner and a 1 art px dark line against the scene). It is applied as
-    `border: 24px solid transparent` with `border-image: url(...) 12 / 24px round` and
-    `image-rendering: pixelated`. The generator is a one-off script outside the app
+    `table.loans td` reset, so the field rules start with `table.loans`.
+  - On `/bank` the lazy `_bank-window.scss` turns the `.room` border into a gold window frame. The
+    `.room` is at most 1008 px wide (the 960 px scene plus a 24 px frame on each side) and centred,
+    so the room runs at scale 2 (400 px tall, 448 px framed). The frame is
+    `public/pixel/bank/window-frame.png`, a 36 by 36 art px 9-slice (12 art px corners and edges)
+    painted with the `pix.ts` `gold` ramp (a gilded moulding with a pale lit top and left edge, a
+    dark bottom and right edge and a bead row, a stamped coin in each corner and a 1 art px dark
+    line against the scene). It is applied as `border: 24px solid transparent` with `border-image:
+    url(...) 12 / 24px repeat` and `image-rendering: pixelated`, so one art px is 2 css px (`repeat`
+    keeps every edge tile at that size, `round` would squeeze the tiles off whole pixels). The
+    generator is a one-off script outside the app
     (`.superpowers/ui/fixes-2026-12-06/bank/frame.mjs`, like the pawnshop one), and only the PNG is
     committed. The `main` holding `app-bank` is the size container `bank` with `overflow-x: clip`,
-    and from 1550 px `app-bank` becomes two columns, the controls left and the scene right. The scene
-    host spans every row and is `position: sticky` with
-    `top: max(0px, round(down, calc(50vh - 224px), 1px))`, the same rule as the pawnshop. These
-    rules live in `bank-skin.scss` and `/transfers` keeps the old `var(--u)` border.
+    and from 1550 px `app-bank` becomes two columns, the controls left and the scene right. The
+    scene host spans every row and is `position: sticky` with `top: max(0px, round(down, calc(50vh -
+    224px), 1px))`, the same rule as the pawnshop. These rules live in `bank-skin.scss` and
+    `/transfers` keeps the old `var(--u)` border.
   - `app-bank-scene` gets the host class `staging` while its stage holds a staged step. `BankStage`
     (`bank-stage.ts`) imports nothing from Angular. A run is staged when the scene is visible and
     not reduced, and a step in it is staged when its kind is in `STAGED_KINDS` (`approved`,
