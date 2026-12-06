@@ -6,10 +6,10 @@ These are the rules the repository follows today, taken from the code and the gi
 
 ## 1. Repository and git
 
-- One long-lived branch, `main`; feature work was merged once through a GitLab merge request (`Create-Identity-Endpoint`), otherwise committed directly.
+- One long-lived branch, `main`. Work happens on short-lived feature branches named after the change (`outbox-factory`, `image-retag`) and reaches `main` through a GitHub pull request, on which CI runs before the merge.
 - Commit messages are short English sentences describing the change (`Add inbox to Inventory Module`), without type prefixes.
-- Secrets never enter the repository: the connection string, the JWT key and the bot API key live in user secrets or environment variables; `.env` is ignored and `.env.example` documents the two variables nothing reads yet.
-- `bin/`, `obj/`, `.idea/` and `CLAUDE.md` are ignored; `AuctionServer.sln.DotSettings.user` is tracked.
+- Secrets never enter the repository. Compose generates its passwords into the gitignored `Infrastructure/secrets/` directory, the api reads its application secrets from OpenBao, and a run outside Compose takes them from user secrets or environment variables.
+- `bin/`, `obj/`, `.idea/`, `.env`, the Python caches and virtual environment, the k6 results and the generated secret files are ignored. The four `CLAUDE.md` files (repository root, `Backend/`, `Frontend/` and `Bots/`) and `Backend/AuctionServer.sln.DotSettings.user` are tracked.
 
 ## 2. Documentation
 
@@ -24,7 +24,7 @@ These are the rules the repository follows today, taken from the code and the gi
 ## 3. Code conventions
 
 - One module is one `.csproj` with `Presentation/`, `Application/`, `Domain/` and `Infrastructure/`; the host wires it with `Add<Name>Module` and `Map<Name>Endpoints`.
-- Modules reference `AuctionServer.Shared.Integration` for contracts and, when they publish, `AuctionServer.Shared.Infrastructure` for the outbox implementation; they never reference each other and never query another module's tables.
+- Every module references `AuctionServer.Shared.Integration` for contracts and `AuctionServer.Shared.Infrastructure` for the outbox, inbox and delivery implementation (Profiles uses it for the inbox only). Modules never reference each other and never query another module's tables.
 - Integration events are `record` types with `Guid EventId` as the first parameter, registered by name in `IntegrationEventTypes`; the outbox row `Id` is the event's `EventId`.
 - Domain exceptions are nested classes in one static container per module (`AuctionExceptions`, `WalletExceptions`, `InventoryException`, `IdentityException`) deriving from `AppException(message, statusCode)`; endpoints contain no try/catch.
 - Validators live next to their command (`<Command>Validator : AbstractValidator<Command>`), use the lambda overloads for time-dependent rules and are executed by `ValidationBehaviour`.
@@ -41,11 +41,11 @@ These are the rules the repository follows today, taken from the code and the gi
 - Each module has one xUnit project with offline tests (`Application/`, `Domain/`, `Infrastructure/`) and an `IntegrationTests/` namespace that runs against PostgreSQL started by Testcontainers (`postgres:16-alpine` through the shared `TestDatabase.Image` constant), never against a mocked database.
 - Integration fixtures are collection fixtures named `<Module>PostgresFixture`; API-level tests use `WebApplicationFactory<Program>` (`CustomApi`).
 - Test methods are named `Method_WhenCondition_ShouldResult` and follow arrange, act, assert.
-- CI runs the offline Auctions tests in `unit-tests`, everything else in `integration-tests`, `nginx -t` on the gateway configuration in `gateway-config` and the Angular build with Vitest in `frontend`, and every job must pass.
+- CI runs on every push and pull request to `main`. `build` compiles the solution, `unit-tests` runs the offline Auctions tests, `integration-tests` everything else, `gateway-config` runs `nginx -t` on the dev and the edge gateway configuration, `compose-config` validates `compose.yaml` alone and with the production override, `frontend` builds Angular and runs Vitest, `bots` runs ruff and pytest and `image` builds the three images and pushes them only on a push to `main`. `deploy` follows on a push and needs all of them, and every job must pass.
 
 ## 5. Configuration and secrets
 
-- Settings are read through `IConfiguration`; local values come from `dotnet user-secrets` on `src/AuctionServer.Api`, CI and containers use environment variables with `__`.
+- Settings are read through `IConfiguration`. Local values come from `dotnet user-secrets` on `src/AuctionServer.Api`, CI and containers use environment variables with `__`, and with the `Vault` section enabled OpenBao is added as the last source, so its values win over the environment.
 - Required keys: `ConnectionStrings:DefaultConnection`, `Jwt:Key` (at least 32 characters), `Bots:ApiKey`, `Wallets:StartingFunds`; `Jwt:Issuer` and `Jwt:Audience` have defaults in `appsettings.json`.
 - Migrations are applied by `dotnet ef database update` in development. The host also applies them at startup when `Database:MigrateOnStartup` is true, which `compose.yaml` sets for the api container.
 

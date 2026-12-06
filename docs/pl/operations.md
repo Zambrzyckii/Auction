@@ -1,16 +1,18 @@
 # Operacje
 
-Praktyczne procedury uruchamiania stacku compose. Każdy krok z tej strony został przećwiczony na żywym stacku 2026-11-04.
+> Wersja polska. Angielski odpowiednik 1:1: [../en/operations.md](../en/operations.md)
+
+Praktyczne procedury uruchamiania stacku compose. Pliki sekretów, cykl życia dev-vaulta bez reseedera, ćwiczenie unseal, backupy bazy i ćwiczenie odtwarzania zostały przećwiczone na żywym stacku 2026-11-04. Przywracanie martwych wierszy outboxa przyszło z hardeningiem z 2026-11-07, flota botów 2026-11-19, a reseeder vaulta i kopie poza hostem 2026-12-04, więc przebieg z 2026-11-04 ich nie obejmował.
 
 ## Pliki sekretów
 
-`Infrastructure/secrets/gen-secrets.sh` tworzy wszystko, czego stack potrzebuje. Uruchom go raz przed pierwszym `docker compose up`. Sześć losowych wartości trafia do plików `*.secret`, a dwa pliki pochodne są przebudowywane przy każdym uruchomieniu, userlista PgBouncera i konfiguracja domyślnych poświadczeń RabbitMQ. Istniejące pliki `.secret` nigdy nie są nadpisywane, więc ponowne uruchomienie jest bezpieczne.
+`Infrastructure/secrets/gen-secrets.sh` tworzy wszystko, czego stack potrzebuje. Uruchom go raz przed pierwszym `docker compose up`. Siedem losowych wartości trafia do plików `*.secret`, obok nich leżą trzy placeholdery wartości Backblaze, które host produkcyjny nadpisuje, a dwa pliki pochodne są przebudowywane przy każdym uruchomieniu, userlista PgBouncera i konfiguracja domyślnych poświadczeń RabbitMQ. Istniejące pliki `.secret` nigdy nie są nadpisywane, więc ponowne uruchomienie jest bezpieczne.
 
 Git ignoruje cały katalog poza generatorem i szablonami `*.example`.
 
 Stack konsumuje te pliki na trzy sposoby.
 
-- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a oba kontenery vaulta czytają deweloperski root token.
+- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token.
 - Zwykłe montowania read-only dla dwóch plików pochodnych. PgBouncer dostaje `pgbouncer-userlist.txt` jako swój `auth_file`, RabbitMQ dostaje `rabbitmq-defaults.conf` jako wpis `conf.d` (obraz twardo odrzuca zmienną `RABBITMQ_DEFAULT_PASS_FILE`, więc plik konfiguracyjny to wspierana droga).
 - `vault-init` czyta te same pliki i seeduje sekrety aplikacji do OpenBao pod `secret/auction/api`.
 

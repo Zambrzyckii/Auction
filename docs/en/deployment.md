@@ -2,13 +2,22 @@
 
 > English version. Polish 1:1 counterpart: [../pl/deployment.md](../pl/deployment.md)
 
-Every push to `main` that passes CI is deployed to the production host without a manual step. CI builds two images per commit, the api and the gateway with the Angular bundle, the host pulls exactly those images and starts the stack with a production override that keeps every published port on the loopback interface. The internet entry is the host's shared edge, a Caddy outside this repository that terminates TLS for the game's domain and proxies to the gateway on `127.0.0.1:8080` ([Preparing a host](#preparing-a-host)).
+Every push to `main` that passes CI is deployed to the production host without a manual step. CI builds three images per commit, the api, the gateway with the Angular bundle and the market bot fleet, the host pulls exactly those images and starts the stack with a production override that keeps every published port on the loopback interface. The internet entry is the host's shared edge, a Caddy outside this repository that terminates TLS for the game's domain and proxies to the gateway on `127.0.0.1:8080` ([Preparing a host](#preparing-a-host)).
 
 ## Status
 
 Continuous deployment landed on 2026-11-21. The production host runs the stack as the Compose project `auctions` with the telemetry services switched off. Since 2026-12-04 the stack faces the internet through the host's edge Caddy, which terminates TLS and owns the certificates.
 
 ## Pipeline
+
+The diagram shows how a push to `main` becomes the running production stack and how players and the backups reach it, with the systems outside this repository (CI, GHCR, the edge Caddy and Backblaze B2) drawn in stone.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../diagrams/deployment-01-production-path.dark.svg">
+  <img alt="Production deployment path diagram" src="../diagrams/deployment-01-production-path.svg">
+</picture>
+
+CI pushes the three images to GHCR (`auction`, `auction-gateway` and `auction-bots`) and sends the commit sha over SSH to the forced command, the deploy script on the production host, which pulls the images at that sha and starts the stack. Players arrive over HTTPS at the edge Caddy, which runs on the host outside the repository, terminates TLS and proxies to the nginx gateway on `127.0.0.1:8080`. Inside the stack the gateway sits on the `edge` network, the api and the bots on both networks, and PostgreSQL behind PgBouncer, `pgbackup` and `restic` on the `data` network. `pgbackup` dumps the database daily straight to postgres, bypassing PgBouncer, and `restic` copies the dumps and the avatars to Backblaze B2 every 24 hours. The telemetry services, drawn dashed, stay off unless the `observability` profile starts them. The numbered steps below follow one push through CI and the host.
 
 1. Every job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on the push to `main`.
 2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest` and with the commit sha. The job is a three-leg matrix: a leg whose sources (its build context plus the workflow file) the push left untouched retags the previous commit's image under the new sha instead of rebuilding.

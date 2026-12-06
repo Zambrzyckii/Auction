@@ -1,16 +1,18 @@
 # Operations
 
-Hands-on procedures for running the compose stack. Every step on this page was exercised against the live stack on 2026-11-04.
+> English version. Polish 1:1 counterpart: [../pl/operations.md](../pl/operations.md)
+
+Hands-on procedures for running the compose stack. The secret files, the dev vault lifecycle without the reseeder, the unseal drill, the database backups and the restore drill were exercised against the live stack on 2026-11-04. The outbox revival came with the hardening of 2026-11-07, the bot fleet on 2026-11-19, and the vault reseeder and the off-host copies on 2026-12-04, so the 2026-11-04 run did not cover them.
 
 ## Secret files
 
-`Infrastructure/secrets/gen-secrets.sh` creates everything the stack needs. Run it once before the first `docker compose up`. Six random values land in `*.secret` files, and two derived files are rebuilt on every run, the PgBouncer userlist and the RabbitMQ defaults config. Existing `.secret` files are never overwritten, so re-running is safe.
+`Infrastructure/secrets/gen-secrets.sh` creates everything the stack needs. Run it once before the first `docker compose up`. Seven random values land in `*.secret` files, three placeholders for the Backblaze values sit beside them for the production host to overwrite, and two derived files are rebuilt on every run, the PgBouncer userlist and the RabbitMQ defaults config. Existing `.secret` files are never overwritten, so re-running is safe.
 
 Git ignores the whole directory except the generator and the `*.example` templates.
 
 The stack consumes the files in three ways.
 
-- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and both vault containers read the dev root token.
+- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and all three vault containers read the dev root token.
 - Plain read-only mounts for the two derived files. PgBouncer gets `pgbouncer-userlist.txt` as its `auth_file`, RabbitMQ gets `rabbitmq-defaults.conf` as a `conf.d` entry (the image hard-rejects the `RABBITMQ_DEFAULT_PASS_FILE` variable, so a config file is the supported route).
 - `vault-init` reads the same files and seeds the application secrets into OpenBao under `secret/auction/api`.
 
