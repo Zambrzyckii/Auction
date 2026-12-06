@@ -118,6 +118,19 @@ describe('Casino', () => {
     );
   });
 
+  it('carries the hooks of the lazy casino skin', () => {
+    flushAll(casino({ balance: 85 }));
+    expect(el().querySelector('p.chip-balance .chip-count')?.textContent).toBe('85');
+    expect(el().querySelector('p.ledger-totals')).not.toBeNull();
+    expect(el().querySelector('p.ledger-funds')).not.toBeNull();
+    const windows = el().querySelectorAll('.cashier > .cashier-window');
+    expect(windows).toHaveLength(2);
+    expect(windows[0].querySelector('h3 + form.buy-form')).not.toBeNull();
+    expect(windows[1].querySelector('h3 + form.cash-out-form')).not.toBeNull();
+    expect(el().querySelector('a.door.roulette-door .door-name')?.textContent).toBe('Roulette');
+    expect(el().querySelector('a.door.blackjack-door .door-name')?.textContent).toBe('Blackjack');
+  });
+
   it('renders the cage scene on the page', () => {
     flushAll(casino({}));
     expect(el().querySelector('app-cage-scene div.room canvas.scene')).not.toBeNull();

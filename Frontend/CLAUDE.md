@@ -276,7 +276,7 @@ rules bind every change it makes.
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
   (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, and
   `app-bank-scene` loads it). The casino is the third one (`casino-skin.scss` uses
-  `_casino-window.scss`, and the three casino scenes load it). The pages share the CSS-free kit `_counter-kit.scss`, whose mixins
+  `_casino-window.scss` and `_casino-cage.scss`, and the three casino scenes load it). The pages share the CSS-free kit `_counter-kit.scss`, whose mixins
   are `chunky` (the button, with a stretch flag and colour parameters), `stamp` (the rotated ink
   stamp), `stamped-note`, `sign-plate` (the riveted `h3` sign) and `sticky-window` (the size
   container and the two column sticky rule). The built `pawnshop-skin.css` and `bank-skin.css`
@@ -309,7 +309,7 @@ rules bind every change it makes.
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
   `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`,
-  `_bank-loans.scss`, `_casino-window.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
+  `_bank-loans.scss`, `_casino-window.scss`, `_casino-cage.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
   `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`, `_profiles.scss`, `_player-card.scss`,
   `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -499,6 +499,25 @@ rules bind every change it makes.
     `p.chip-balance` on their chip balance paragraph, which keeps its text. The balance paragraph
     of `casino.html` gets no hook. `_casino.scss` styles the three scene hosts as a bordered
     `.room` frame that scrolls sideways inside itself around a pixelated `canvas.scene`.
+  - `casino.html` has more additions for the lazy casino skin. `p.chip-balance` on the chip balance
+    paragraph with `span.chip-count` around the number, `p.ledger-totals` and `p.ledger-funds` on the
+    two ledger paragraphs, a `div.cashier` that holds two `div.cashier-window` wrappers (each with
+    its `h3` and its form, so the windows sit side by side), and `a.door` with `a.roulette-door`
+    or `a.blackjack-door` plus `span.door-name` around the link text on the two game links.
+    `_casino-cage.scss` (lazy, under `app-casino`) styles them. `p.chip-balance` is a gold plaque
+    with the number at 54 px, the two ledger paragraphs are brass plates with a lacquer label
+    (`Ledger`, `Account`), every `h3` is a gold riveted sign on black lacquer, and the two
+    `cashier-window` are gold framed lacquer panels whose form is a dark teller opening with a
+    brass label (`Cashier`, `Pay out`), a gold digit amount field (native spinners hidden) and a
+    big `chunky` button, `button.buy-chips` emerald with a painted chip stack and `button.cash-out`
+    burgundy with painted gold bars (`btn-chips.png`, `btn-bars.png`). The disabled look is the
+    kit's grey face with a grey icon. `nav.games` holds two tall door cards with a painted icon
+    (`door-roulette.png`, `door-blackjack.png`, 32 art px at 3 css px) above the game name in a
+    sign with two bulb rows. A hover or focus lights the bulbs, and inside
+    `prefers-reduced-motion: no-preference` the two rows chase with a `transform` animation. The
+    icons come from the one-off script `.superpowers/ui/fixes-2026-12-06/casino/icons.mjs`.
+    `_casino-kit.scss` is the CSS-free kit of the casino skin (plaque, brass plate, field, note,
+    premium button and the Art Deco `h3` sign over `sign-plate`).
   - The skin keys on two host classes. `app-roulette-scene` gets `rolling` while its room stages a
     spin and `app-blackjack-scene` gets `dealing` while its room plays the steps of a deal. Roulette
     sets `rolling` when a spin with a new `publicSpinId` arrives, and blackjack sets `dealing` when

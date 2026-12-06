@@ -1,0 +1,229 @@
+@use 'tools';
+@use 'counter-kit';
+@use 'casino-kit' as kit;
+
+@include tools.page('app-casino') {
+  h3 {
+    @include kit.deco-sign;
+  }
+
+  p.chip-balance {
+    @include kit.plaque;
+  }
+
+  p.ledger-totals {
+    @include kit.brass-plate('Ledger');
+  }
+
+  p.ledger-funds {
+    @include kit.brass-plate('Account');
+  }
+
+  p.purchase-notice {
+    @include kit.note(#467a3c);
+  }
+
+  .cashier {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: calc(var(--u) * 5);
+    align-items: start;
+  }
+
+  .cashier-window {
+    display: grid;
+    gap: calc(var(--u) * 4);
+    align-content: start;
+    min-width: 0;
+    padding: calc(var(--u) * 4);
+    background:
+      repeating-linear-gradient(
+        0deg,
+        transparent 0 calc(var(--u) * 4),
+        rgb(255 255 255 / 0.03) 0 calc(var(--u) * 5)
+      ),
+      kit.$lacquer;
+    border: calc(var(--u) * 2) solid kit.$gold-lo;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-dark,
+      inset 0 0 0 calc(var(--u) * 2) kit.$lacquer,
+      inset 0 0 0 calc(var(--u) * 3) kit.$gold-lo,
+      0 calc(var(--u) * 2) 0 #000;
+  }
+
+  .cashier-window form {
+    position: relative;
+    max-width: none;
+    padding: calc(var(--u) * 11) calc(var(--u) * 4) calc(var(--u) * 4);
+    background: kit.$well;
+    border: var(--u) solid #000;
+    box-shadow: inset 0 0 0 var(--u) kit.$gold-dark;
+  }
+
+  .cashier-window form::before {
+    position: absolute;
+    top: 0;
+    left: calc(var(--u) * 4);
+    padding: var(--u) calc(var(--u) * 4);
+    font: 16px/24px var(--m-pixel);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: #1d1408;
+    background: kit.$brass;
+    box-shadow:
+      inset 0 var(--u) 0 #e7c872,
+      inset 0 calc(var(--u) * -1) 0 #8a6a2a;
+  }
+
+  form.buy-form::before {
+    content: 'Cashier' / '';
+  }
+
+  form.cash-out-form::before {
+    content: 'Pay out' / '';
+  }
+
+  .cashier-window input {
+    @include kit.field;
+  }
+
+  :is(p.buy-problem, p.cash-out-problem) {
+    @include kit.note;
+  }
+
+  :is(p.buy-error) {
+    @include kit.note(var(--m-red-hi));
+  }
+
+  p.cash-out-notice {
+    @include kit.note(#467a3c);
+  }
+
+  button.buy-chips {
+    @include kit.premium(#2f9c6e, #14684a, #0b4733, #6fcf9f);
+  }
+
+  button.cash-out {
+    @include kit.premium(#9a2f48, #6b1a2e, #3f0f1c, #c45a74);
+  }
+
+  :is(button.buy-chips, button.cash-out)::before {
+    content: '';
+    flex: none;
+    width: calc(var(--u) * 10);
+    height: calc(var(--u) * 10);
+    background: center / contain no-repeat;
+    box-shadow: none;
+    image-rendering: pixelated;
+  }
+
+  button.buy-chips::before {
+    background-image: url('/pixel/casino/btn-chips.png');
+  }
+
+  button.cash-out::before {
+    background-image: url('/pixel/casino/btn-bars.png');
+  }
+
+  :is(button.buy-chips, button.cash-out):disabled::before {
+    filter: grayscale(1) brightness(0.7);
+  }
+
+  nav.games {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: calc(var(--u) * 5);
+  }
+
+  nav.games a.door {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: calc(var(--u) * 6);
+    min-height: calc(var(--u) * 66);
+    padding: calc(var(--u) * 8) calc(var(--u) * 4) calc(var(--u) * 7);
+    white-space: normal;
+    text-decoration: none;
+    color: kit.$gold-hi;
+    background:
+      repeating-linear-gradient(
+        90deg,
+        transparent 0 calc(var(--u) * 6),
+        rgb(255 255 255 / 0.04) 0 calc(var(--u) * 7)
+      ),
+      kit.$lacquer;
+    border: calc(var(--u) * 2) solid kit.$gold-lo;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-dark,
+      inset 0 0 0 calc(var(--u) * 2) kit.$lacquer,
+      inset 0 0 0 calc(var(--u) * 3) kit.$gold,
+      0 calc(var(--u) * 2) 0 #000;
+  }
+
+  nav.games a.door::before {
+    content: '';
+    width: calc(var(--u) * 32);
+    height: calc(var(--u) * 32);
+    background: center / contain no-repeat;
+    image-rendering: pixelated;
+  }
+
+  nav.games a.roulette-door::before {
+    background-image: url('/pixel/casino/door-roulette.png');
+  }
+
+  nav.games a.blackjack-door::before {
+    background-image: url('/pixel/casino/door-blackjack.png');
+  }
+
+  nav.games a.door .door-name {
+    position: relative;
+    padding: calc(var(--u) * 3) calc(var(--u) * 6);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: kit.$gold-hi;
+    background: kit.$well;
+    border: var(--u) solid kit.$gold-lo;
+    box-shadow: 0 var(--u) 0 #000;
+  }
+
+  nav.games a.door .door-name::before,
+  nav.games a.door .door-name::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--u) * -3) 0 auto;
+    height: calc(var(--u) * 2);
+    background: repeating-linear-gradient(
+      90deg,
+      var(--bulb, #8a6a24) 0 calc(var(--u) * 2),
+      transparent 0 calc(var(--u) * 5)
+    );
+  }
+
+  nav.games a.door .door-name::after {
+    inset: auto 0 calc(var(--u) * -3);
+  }
+
+  nav.games a.door:is(:hover, :focus-visible) .door-name {
+    --bulb: #fff3b0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    nav.games a.door:is(:hover, :focus-visible) .door-name::before {
+      animation: casino-bulbs 0.8s steps(1) infinite;
+    }
+
+    nav.games a.door:is(:hover, :focus-visible) .door-name::after {
+      animation: casino-bulbs 0.8s steps(1) infinite reverse;
+    }
+
+    @keyframes casino-bulbs {
+      50% {
+        transform: translateX(calc(var(--u) * 2.5));
+      }
+    }
+  }
+}
