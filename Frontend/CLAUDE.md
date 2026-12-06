@@ -567,10 +567,9 @@ rules bind every change it makes.
     slate), and `button.new-hand` and `button.deal` are the big gold button. The history is a
     column of lacquer log cards with an outcome chip, the payout, the date and the stake with both
     totals (the chip never wraps). `table.history` is a size container (`history`), and from 780 px
-    of table width each card turns into one row, the date first. The header row is clipped to 1 px. The `dealing` hide rule of `_casino.scss` still
-    hides `p.chip-balance`, `p.dealer`, `p.player`, `p.outcome`, `p.auto-stood` and `table.history`.
-  - The skin keys on two host classes. `app-roulette-scene` gets `rolling` while its room stages a
-    spin and `app-blackjack-scene` gets `dealing` while its room plays the steps of a deal. Roulette
+    of table width each card turns into one row, the date first. The header row is clipped to 1 px.
+  - The scenes set two host classes, which no skin rule uses now. `app-roulette-scene` gets
+    `rolling` while its room stages a spin and `app-blackjack-scene` gets `dealing` while its room plays the steps of a deal. Roulette
     sets `rolling` when a spin with a new `publicSpinId` arrives, and blackjack sets `dealing` when
     the new hand needs at least one `card`, `hole`, `reveal` or `settle` step. The room clears the
     class from its `onSettled` callback (roulette) or its `onIdle` callback (blackjack). A watchdog
@@ -579,17 +578,13 @@ rules bind every change it makes.
     also clears at once when the scene leaves the screen or the tab hides. Neither class is ever
     set under reduced motion, while the scene is off screen or the tab is hidden, or when no scene
     booted. A spin that is already there on load plays nothing. The blackjack page restores only
-    the active in-progress hand on load (`blackjack.ts:143`, `casino.activeBlackjackHand`), so a
+    the active in-progress hand on load (`blackjack.ts:152`, `casino.activeBlackjackHand`), so a
     settled hand never replays. That hand plays nothing when the casino poll answers before the
     room boots. When the poll is slower than fonts plus the chunk, `DealStage` sees the hand as a
-    fresh deal, deals it from the shoe and hides the text for about 1.75 s. Inside
-    `prefers-reduced-motion: no-preference`, `_casino.scss` hides the page's result text with
-    `visibility: hidden` while a class is set.
-    That is `p.chip-balance`, `section.last-spin` and `table.history` on the roulette page, and
-    `p.chip-balance`, `p.dealer`, `p.player`, `p.outcome`, `p.auto-stood` and `table.history` on
-    the blackjack page (`_casino.scss:46-56`). The three selectors that hid text the page itself
-    changes, `p.spin-problem`, `p.buy-first` and `button.new-hand`, are gone, because the page
-    now holds those values (next bullet).
+    fresh deal and deals it from the shoe. No skin rule hides any page text while a class is set
+    (the `visibility: hidden` rules of `_casino.scss` are gone). The page keeps the result text
+    back by holding the values instead (next bullet), so the left column stays on screen for the
+    whole round.
   - Both scenes have a `settled` output (`roulette-scene.ts:36`, `blackjack-scene.ts:34`) that
     emits the spin or the hand (`TableHand | null` for blackjack) once the room has played it.
     `SpinStage` and `DealStage` own the contract. Every new value they see ends in exactly one
@@ -598,20 +593,22 @@ rules bind every change it makes.
     which is the room's settle or idle, a hidden scene or the watchdog. A newer value replaces the
     pending one, and nothing is reported after `stop`. The pages hold the result until that report.
     `Roulette` and `Blackjack` keep a `held` snapshot, set by `hold()` when the request is sent
-    (spin, deal, hit, stand and double, `roulette.ts:122`, `blackjack.ts:170`), so a casino poll
+    (spin, deal, hit, stand and double, `roulette.ts:142`, `blackjack.ts:179`), so a casino poll
     that lands before the POST answers cannot show the new balance. The success callback restarts
-    the `RESULT_HOLD_MS` timer (`roulette.ts:127`, `blackjack.ts:175`), so the cap counts from the
+    the `RESULT_HOLD_MS` timer (`roulette.ts:147`, `blackjack.ts:184`), so the cap counts from the
     answer, and `release()` clears the snapshot. While it is set, `shownBalance` (and `shownHand` on
-    blackjack) return the snapshot, so `Chip balance`, the bet or deal form and the hand with its
-    Hit, Stand and Double stay as they were, and the `holding` computed disables Spin, Hit, Stand,
-    Double and Deal. The scenes still get the live `balance()`, `hand()` and `lastSpin()`, because
+    blackjack, `shownLastSpin` on roulette) and `shownHistory` return the snapshot, which also holds
+    the last spin (roulette) and the history value taken when the hold starts, so `Chip balance`,
+    the bet or deal form, the last spin, the history and the hand with its Hit, Stand and Double
+    stay as they were and the new values show on release, and the `holding` computed disables
+    Spin, Hit, Stand, Double and Deal. The scenes still get the live `balance()`, `hand()` and `lastSpin()`, because
     the rooms keep their own rail and board. `onSettled` releases only for the value the page holds
     (`spin === lastSpin()`, or `hand === hand()` with no `lostHandId`), and a timer releases after
     `RESULT_HOLD_MS` (10000, in `casino-rules.ts:3`), so a scene that never reports cannot lock the
     page. A blackjack hand that vanishes from the casino poll (the auto-stand) takes the same hold
-    in the casino effect (`blackjack.ts:146`), with the balance that the page showed before that
+    in the casino effect (`blackjack.ts:155`), with the balance that the page showed before that
     poll (`balanceBeforeRun`), and stays held through the null settle until its history entry has
-    been fed and settled. A refused POST releases the hold (`roulette.ts:134`, `blackjack.ts:185`),
+    been fed and settled. A refused POST releases the hold (`roulette.ts:154`, `blackjack.ts:194`),
     and the restored in-progress hand does not hold. In jsdom no room boots, so the scene reports at
     once and the page releases in the same change detection.
   - The lazy casino skin (`casino-skin.scss`, loaded by `app-cage-scene`, `app-roulette-scene` and
@@ -625,8 +622,8 @@ rules bind every change it makes.
     rows, sticky at `top: max(0px, round(down, calc(50vh - 224px), 1px))`, so the window sits in the
     vertical middle of the right column for the whole scroll. These rules moved out of
     `_casino.scss`, which keeps the scene host and canvas rules, the `.room` frame fallback, the
-    flex fallback of `section.table`, the `rolling` and `dealing` hide rules and the dealer and
-    player rows with the card spans. `_lazy.scss` hides `app-casino`, `app-roulette` and `app-blackjack`
+    flex fallback of `section.table` and the dealer and player
+    rows with the card spans. `_lazy.scss` hides `app-casino`, `app-roulette` and `app-blackjack`
     until the sheet loads, and the sheet shows them again as its last rule. The three frames are
     36 by 36 art px 9-slice PNGs in `public/pixel/casino/` (`cage-frame.png`,
     `roulette-frame.png`, `blackjack-frame.png`), black lacquer between gold lines with dentil

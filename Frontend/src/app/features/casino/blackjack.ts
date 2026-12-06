@@ -57,6 +57,7 @@ export class Blackjack {
   private readonly held = signal<{
     readonly hand: HandView | null;
     readonly balance: number | null;
+    readonly history: BlackjackHandHistory[] | null;
   } | null>(null);
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -76,6 +77,14 @@ export class Blackjack {
       return held.balance;
     }
     return this.balance();
+  });
+
+  readonly shownHistory = computed<BlackjackHandHistory[] | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.history;
+    }
+    return this.historyPoller.value();
   });
 
   readonly cardLabel = cardLabel;
@@ -200,7 +209,11 @@ export class Blackjack {
     if (this.held() !== null) {
       return;
     }
-    this.held.set({ hand: this.shownHand(), balance });
+    this.held.set({
+      hand: this.shownHand(),
+      balance,
+      history: this.historyPoller.value(),
+    });
     this.armHoldTimer();
   }
 

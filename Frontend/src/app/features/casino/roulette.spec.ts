@@ -481,4 +481,82 @@ describe('Roulette with a staging scene', () => {
     expect(el().textContent).toContain('Chip balance: 0');
     drainPolls();
   });
+
+  function startRedSpin(): void {
+    fill('.bet-form select', 'Red');
+    fill('.bet-form input.stake', '10');
+    (el().querySelector('button.add-bet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    spinButton().click();
+    fixture.detectChanges();
+  }
+
+  function spinButton(): HTMLButtonElement {
+    return el().querySelector('button.spin') as HTMLButtonElement;
+  }
+
+  function answerSpin(id: string, pocket: number, balance: number): RouletteSpin {
+    const row = spin({ publicSpinId: id, pocket, totalStake: 10, totalPayout: 0 });
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({ ...row, balance });
+    http.expectOne(CASINO_URL).flush(casino({ balance }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([row]);
+    fixture.detectChanges();
+    return row;
+  }
+
+  function lastSpinPocket(): string | undefined {
+    return el().querySelector('.last-spin .pocket')?.textContent?.trim();
+  }
+
+  function historyPockets(): string[] {
+    return Array.from(el().querySelectorAll('table.history td.spin-pocket')).map(
+      (cell) => cell.textContent ?? '',
+    );
+  }
+
+  it('holds the last spin and the history until the scene settles', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    answerSpin('spin-1', 7, 90);
+    expect(el().querySelector('.last-spin')).toBeNull();
+    expect(el().textContent).toContain('No spins yet.');
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(lastSpinPocket()).toContain('7');
+    expect(historyPockets()).toEqual(['7']);
+
+    startRedSpin();
+    answerSpin('spin-2', 21, 80);
+    expect(lastSpinPocket()).toContain('7');
+    expect(historyPockets()).toEqual(['7']);
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(lastSpinPocket()).toContain('21');
+    expect(historyPockets()).toEqual(['21']);
+    drainPolls();
+  });
+
+  it('shows the new last spin and history when the hold timer releases', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    answerSpin('spin-1', 7, 90);
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().querySelector('.last-spin')).toBeNull();
+    expect(historyPockets()).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(lastSpinPocket()).toContain('7');
+    expect(historyPockets()).toEqual(['7']);
+    drainPolls();
+  });
 });

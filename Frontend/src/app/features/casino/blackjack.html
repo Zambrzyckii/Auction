@@ -103,7 +103,7 @@
 }
 
 <h3>History</h3>
-@if (historyPoller.value(); as hands) {
+@if (shownHistory(); as hands) {
   @if (hands.length === 0) {
     <p>No hands yet.</p>
   } @else {

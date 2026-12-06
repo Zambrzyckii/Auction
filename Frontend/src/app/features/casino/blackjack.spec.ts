@@ -681,4 +681,29 @@ describe('Blackjack with a staging scene', () => {
     expect(el().querySelector('.outcome')).toBeNull();
     flushStandRefreshes();
   });
+
+  it('holds the history until the scene settles a stand', () => {
+    dealAndSettle();
+    standAndLose();
+    flushStandRefreshes();
+    expect(el().textContent).toContain('No hands yet.');
+    expect(el().querySelector('table.history')).toBeNull();
+
+    settle();
+    expect(el().textContent).not.toContain('No hands yet.');
+    expect(el().querySelectorAll('table.history tr:has(> td)').length).toBe(1);
+  });
+
+  it('shows the new history when the hold timer releases', () => {
+    dealAndSettle();
+    standAndLose();
+    flushStandRefreshes();
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().querySelector('table.history')).toBeNull();
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(el().querySelectorAll('table.history tr:has(> td)').length).toBe(1);
+    drainPolls();
+  });
 });

@@ -62,7 +62,11 @@ export class Roulette {
     return casino === this.staleCasino && seeded !== null ? seeded : casino.balance;
   });
 
-  private readonly held = signal<{ readonly balance: number | null } | null>(null);
+  private readonly held = signal<{
+    readonly balance: number | null;
+    readonly lastSpin: RouletteSpinResult | null;
+    readonly history: RouletteSpin[] | null;
+  } | null>(null);
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly holding = computed(() => this.held() !== null);
@@ -73,6 +77,22 @@ export class Roulette {
       return held.balance;
     }
     return this.balance();
+  });
+
+  readonly shownLastSpin = computed<RouletteSpinResult | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.lastSpin;
+    }
+    return this.lastSpin();
+  });
+
+  readonly shownHistory = computed<RouletteSpin[] | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.history;
+    }
+    return this.historyPoller.value();
   });
 
   private readonly betModel = signal({
@@ -145,7 +165,11 @@ export class Roulette {
     if (this.held() !== null) {
       return;
     }
-    this.held.set({ balance: this.shownBalance() });
+    this.held.set({
+      balance: this.shownBalance(),
+      lastSpin: this.lastSpin(),
+      history: this.historyPoller.value(),
+    });
     this.armHoldTimer();
   }
 

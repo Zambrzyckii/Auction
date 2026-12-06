@@ -83,7 +83,7 @@
   <p>Loading the table…</p>
 }
 
-@if (lastSpin(); as result) {
+@if (shownLastSpin(); as result) {
   <section class="last-spin">
     <h3>Last spin</h3>
     <p class="pocket" [attr.data-color]="result.color">
@@ -116,7 +116,7 @@
 }
 
 <h3>History</h3>
-@if (historyPoller.value(); as spins) {
+@if (shownHistory(); as spins) {
   @if (spins.length === 0) {
     <p>No spins yet.</p>
   } @else {
