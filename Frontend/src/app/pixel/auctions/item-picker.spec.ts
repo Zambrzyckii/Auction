@@ -259,8 +259,6 @@ describe('ItemPicker', () => {
     open();
     key('r');
     expect(activeRow()).toBe(rows()[3]);
-    key('o');
-    expect(activeRow()).toBe(rows()[3]);
   });
 
   it('cycles between options sharing a first letter on a repeated key', () => {
@@ -273,14 +271,28 @@ describe('ItemPicker', () => {
     expect(activeRow()).toBe(rows()[1]);
   });
 
-  it('matches a longer prefix and ignores a miss', async () => {
+  it('narrows the match with a longer prefix and ignores a miss', () => {
     open();
     key('o');
+    expect(activeRow()).toBe(rows()[1]);
     key('a');
     expect(activeRow()).toBe(rows()[2]);
-    await new Promise((resolve) => setTimeout(resolve, 700));
     key('z');
     expect(activeRow()).toBe(rows()[2]);
+  });
+
+  it('forgets the typed letters after the pause', () => {
+    vi.useFakeTimers();
+    try {
+      open();
+      key('o');
+      expect(activeRow()).toBe(rows()[1]);
+      vi.advanceTimersByTime(700);
+      key('r');
+      expect(activeRow()).toBe(rows()[3]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the list on typeahead from the closed bar', () => {
@@ -343,6 +355,34 @@ describe('ItemPicker', () => {
     outside.remove();
   });
 
+  it('reports closed when focus leaves for an outside element while the list is shut', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    focusOut(outside);
+    expect(closes).toBe(1);
+    expect(changes).toEqual([]);
+    outside.remove();
+  });
+
+  it('reports nothing when focus moves inside the host while the list is shut', () => {
+    focusOut(bar());
+    expect(closes).toBe(0);
+  });
+
+  it('reports closed on a null focus target when the focus is outside while shut', async () => {
+    bar().blur();
+    focusOut(null);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(closes).toBe(1);
+  });
+
+  it('stays quiet on a null focus target while the bar keeps focus and the list is shut', async () => {
+    bar().focus();
+    focusOut(null);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(closes).toBe(0);
+  });
+
   it('stays open when focus moves inside the host', () => {
     open();
     focusOut(rows()[0]);
@@ -360,7 +400,6 @@ describe('ItemPicker', () => {
   it('closes on a null focus target when the focus is outside', async () => {
     open();
     bar().blur();
-    focusOut(null);
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     expect(list()).toBeNull();

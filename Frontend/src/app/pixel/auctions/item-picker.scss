@@ -101,8 +101,8 @@
   position: absolute;
   z-index: 30;
   top: calc(100% + var(--u) * 2);
-  left: 0;
-  right: 0;
+  left: calc(var(--u) * -1);
+  right: calc(var(--u) * -1);
   display: grid;
   gap: var(--u);
   max-height: min(calc(384px + var(--u) * 45), 70vh);

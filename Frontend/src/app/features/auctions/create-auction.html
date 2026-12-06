@@ -11,7 +11,7 @@
       [message]="quickError()"
     />
   } @else {
-    <form (submit)="$event.preventDefault(); submitForm()">
+    <form novalidate (submit)="$event.preventDefault(); submitForm()">
       <app-item-preview [items]="available" [picked]="createForm.itemId().value()" />
       <label>
         Item

@@ -107,26 +107,23 @@
     margin-top: calc(var(--u) * -3);
   }
 
-  app-create-auction form > label:has(> select) {
-    position: relative;
-    pointer-events: none;
-  }
-
-  app-create-auction form select {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   app-create-auction form > label:has(+ app-item-picker),
   app-create-auction form > label:has(+ style + app-item-picker) {
+    position: relative;
     margin-bottom: calc(var(--u) * -3);
+    pointer-events: none;
+
+    > select {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   app-create-auction form input[type='number'] {

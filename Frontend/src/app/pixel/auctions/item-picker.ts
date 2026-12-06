@@ -83,14 +83,13 @@ export class ItemPicker {
   }
 
   protected focusOut(event: FocusEvent): void {
-    if (!this.open()) return;
     const next = event.relatedTarget as Node | null;
     if (next !== null) {
-      if (!this.host.nativeElement.contains(next)) this.close();
+      if (!this.host.nativeElement.contains(next)) this.leave();
       return;
     }
     setTimeout(() => {
-      if (!this.host.nativeElement.contains(document.activeElement)) this.close();
+      if (!this.host.nativeElement.contains(document.activeElement)) this.leave();
     });
   }
 
@@ -136,6 +135,11 @@ export class ItemPicker {
     }
   }
 
+  private leave(): void {
+    if (this.open()) this.close();
+    else this.closed.emit();
+  }
+
   private target(key: string): number | null {
     const last = this.items().length - 1;
     switch (key) {
@@ -171,7 +175,7 @@ export class ItemPicker {
   private show(index: number): void {
     this.active.set(Math.max(index, 0));
     this.open.set(true);
-    this.reveal();
+    this.reveal(true);
   }
 
   private typeahead(char: string): void {
@@ -191,11 +195,12 @@ export class ItemPicker {
     }
   }
 
-  private reveal(): void {
+  private reveal(opening = false): void {
     afterNextRender(
       () => {
         const id = this.activeId();
         const root = this.host.nativeElement;
+        if (opening) root.querySelector('.pop')?.scrollIntoView?.({ block: 'nearest' });
         const row = id === null ? null : root.querySelector<HTMLElement>(`[id="${id}"]`);
         row?.scrollIntoView?.({ block: 'nearest' });
       },

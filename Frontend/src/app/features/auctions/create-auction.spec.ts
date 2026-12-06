@@ -295,6 +295,25 @@ describe('CreateAuction', () => {
       expect(el().querySelector('form p.error')?.textContent).toBe('Pick an item to list.');
     });
 
+    it('shows the error when focus leaves the shut picker without a pick', async () => {
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      bar().dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el().querySelector('form p.error')?.textContent).toBe('Pick an item to list.');
+      outside.remove();
+    });
+
+    it('submits no request and shows the error when nothing is picked', async () => {
+      expect(el().querySelector('form')!.hasAttribute('novalidate')).toBe(true);
+      el().querySelector('form')!.dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      http.expectNone('/api/auctions');
+      expect(el().querySelector('form p.error')?.textContent).toBe('Pick an item to list.');
+    });
+
     it('shows no error after a pick closes the list', async () => {
       bar().click();
       fixture.detectChanges();
