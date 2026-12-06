@@ -349,12 +349,24 @@ rules bind every change it makes.
   - `pawnshop.html` has `.rarity` on the tier table and `<app-pawnshop-scene>` right after the `h2`,
     with the `shop`, `offers`, `upgrades` and `canBuy` inputs. `_pawnshop.scss` frames the scene
     host like the bank scene, a bordered `.room` that scrolls sideways inside itself around a
-    pixelated `canvas.scene`. The `.room` is at most `960px + var(--u) * 2` wide and centred, so the
-    room runs at scale 2 (400 px tall) and never larger. The `main` holding `app-pawnshop` is the size
-    container `pawnshop`, and from 1550 px `app-pawnshop` becomes two columns like roulette, the
-    panels on the left and the scene on the right, sticky at `calc(var(--u) * 4)` while the left
-    column scrolls. That `main` gets `overflow-x: clip`, because `main:has(table)` in `_tables.scss`
-    would otherwise make it a scrolling ancestor and switch the stickiness off, as on the war page.
+    pixelated `canvas.scene`. The `.room` is at most 1008 px wide (the 960 px scene plus a 24 px frame on each side)
+    and centred, so the room runs at scale 2 (400 px tall, 448 px framed) and never larger. The frame
+    is `public/pixel/pawnshop/window-frame.png`, a 36 by 36 art px 9-slice (12 art px corners and
+    edges) painted with the `pix.ts` ramps (`deskwood` for the stained wood with a lighter top and
+    left edge and a dark bottom and right edge, `gunmetal` for the steel corner brackets with three
+    rivets, and a 1 art px inner shadow line against the scene). It is applied as
+    `border: 24px solid transparent` with `border-image: url(...) 12 / 24px round` and
+    `image-rendering: pixelated`, so one art px is 2 css px. The generator is a one-off script outside
+    the app (`.superpowers/ui/fixes-2026-12-06/pawnshop/frame.mjs`, it bundles `pix.ts` with the
+    existing esbuild and draws in Playwright's Chromium), and only the PNG is committed. The `main`
+    holding `app-pawnshop` is the size container `pawnshop`, and from 1550 px `app-pawnshop` becomes
+    two columns like roulette, the panels on the left and the scene on the right. The scene host
+    spans every row and is `position: sticky` with `top: max(0px, round(down, calc(50vh - 224px), 1px))`,
+    so the framed window stays in the vertical middle of the viewport while the left column scrolls,
+    down to the last screen of the page (the rounding keeps the frame on whole pixels, and `0px`
+    takes over when the window is taller than the viewport). That `main` gets `overflow-x: clip`,
+    because `main:has(table)` in `_tables.scss` would otherwise make it a scrolling ancestor and
+    switch the stickiness off, as on the war page.
     The premises paragraph has the class `premises-terms` and the funds paragraph `funds`, and
     `_pawnshop-board.scss` dresses them as a `FOR SALE` deed plate and a receipt strip. Every label
     the pawnshop partials draw with CSS `content` uses the alt text form (`content: 'Every' / ''`),

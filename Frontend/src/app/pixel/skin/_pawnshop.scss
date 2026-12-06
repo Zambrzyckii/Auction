@@ -11,9 +11,11 @@
     overflow-x: auto;
     overflow-y: hidden;
     background: var(--m-field-lo);
-    border: var(--u) solid var(--m-ink);
+    border: 24px solid transparent;
+    border-image: url('/pixel/pawnshop/window-frame.png') 12 / 24px round;
+    image-rendering: pixelated;
     scrollbar-width: none;
-    max-width: calc(960px + var(--u) * 2);
+    max-width: 1008px;
     margin-inline: auto;
 
     &::-webkit-scrollbar {
@@ -28,7 +30,7 @@
 
   @container pawnshop (min-width: 1550px) {
     main > app-pawnshop:has(> app-pawnshop-scene) {
-      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(1008px, 1fr);
       column-gap: calc(var(--u) * 8);
       row-gap: 0;
       align-items: start;
@@ -41,7 +43,7 @@
         grid-column: 2;
         grid-row: 1 / span 24;
         position: sticky;
-        top: calc(var(--u) * 4);
+        top: max(0px, round(down, calc(50vh - 224px), 1px));
       }
 
       > :not(app-pawnshop-scene) ~ :not(app-pawnshop-scene) {
