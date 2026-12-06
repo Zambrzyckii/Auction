@@ -2,13 +2,17 @@
 <p><a routerLink="/casino">Back to the casino</a></p>
 <app-blackjack-scene [hand]="hand()" [chips]="balance()" (settled)="onSettled($event)" />
 @if (casinoPoller.value(); as casino) {
-  <p class="chip-balance">Chip balance: {{ shownBalance() | number }}</p>
+  <p class="chip-balance">
+    Chip balance: <span class="chip-count">{{ shownBalance() | number }}</span>
+  </p>
   @if (shownHand(); as current) {
     <section class="table">
       <p class="dealer">
-        Dealer:
+        <span class="seat">Dealer:</span>
         @for (code of current.dealerCards; track $index) {
-          <span class="card">{{ cardLabel(code) }}</span>
+          <span class="card" [attr.data-suit]="cardLabel(code).slice(-1)">{{
+            cardLabel(code)
+          }}</span>
         }
         @if (current.dealerHidden) {
           <span class="card hidden-card">??</span>
@@ -18,9 +22,11 @@
         }
       </p>
       <p class="player">
-        You:
+        <span class="seat">You:</span>
         @for (code of current.playerCards; track $index) {
-          <span class="card">{{ cardLabel(code) }}</span>
+          <span class="card" [attr.data-suit]="cardLabel(code).slice(-1)">{{
+            cardLabel(code)
+          }}</span>
         }
         <span class="player-total"
           >({{ current.playerTotal }}{{ current.playerIsSoft ? ' soft' : '' }})</span
@@ -56,7 +62,7 @@
           Double
         </button>
       } @else {
-        <p class="outcome">
+        <p class="outcome" [attr.data-outcome]="current.outcome">
           {{ current.outcome }}{{ current.payout !== null ? ', payout ' + current.payout : '' }}
         </p>
         @if (current.autoStood) {
@@ -66,7 +72,9 @@
       }
     </section>
   } @else if (shownBalance() === 0) {
-    <p class="buy-first">Buy chips first. <a routerLink="/casino">Go to the casino</a></p>
+    <p class="buy-first">
+      Buy chips first. <a routerLink="/casino" class="chip-link">Go to the casino</a>
+    </p>
   } @else {
     <form class="deal-form" (submit)="$event.preventDefault(); deal()">
       <label>
@@ -109,13 +117,13 @@
         <th>Payout</th>
       </tr>
       @for (row of hands; track row.publicHandId) {
-        <tr>
-          <td>{{ row.startedOn | date: 'medium' }}</td>
-          <td>{{ row.stake | number }}</td>
-          <td>{{ row.playerTotal }}</td>
-          <td>{{ row.dealerTotal }}</td>
-          <td>{{ row.outcome }}{{ row.autoStood ? ' (auto-stood)' : '' }}</td>
-          <td>{{ row.payout | number }}</td>
+        <tr [attr.data-outcome]="row.outcome">
+          <td class="log-started">{{ row.startedOn | date: 'medium' }}</td>
+          <td class="log-stake">{{ row.stake | number }}</td>
+          <td class="log-player">{{ row.playerTotal }}</td>
+          <td class="log-dealer">{{ row.dealerTotal }}</td>
+          <td class="log-outcome">{{ row.outcome }}{{ row.autoStood ? ' (auto-stood)' : '' }}</td>
+          <td class="log-payout">{{ row.payout | number }}</td>
         </tr>
       }
     </table>

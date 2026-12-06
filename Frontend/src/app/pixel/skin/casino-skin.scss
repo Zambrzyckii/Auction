@@ -1,6 +1,7 @@
 @use 'casino-window';
 @use 'casino-cage';
 @use 'casino-roulette';
+@use 'casino-blackjack';
 
 :root:not(.lazy-skin-failed) :is(app-casino, app-roulette, app-blackjack) {
   visibility: visible;
