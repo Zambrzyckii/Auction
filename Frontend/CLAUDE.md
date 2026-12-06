@@ -276,7 +276,7 @@ rules bind every change it makes.
   `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
   (`bank-skin.scss` uses `_bank-window.scss`, `_bank-offers.scss` and `_bank-loans.scss`, and
   `app-bank-scene` loads it). The casino is the third one (`casino-skin.scss` uses
-  `_casino-window.scss` and `_casino-cage.scss`, and the three casino scenes load it). The pages share the CSS-free kit `_counter-kit.scss`, whose mixins
+  `_casino-window.scss`, `_casino-cage.scss` and `_casino-roulette.scss`, and the three casino scenes load it). The pages share the CSS-free kit `_counter-kit.scss`, whose mixins
   are `chunky` (the button, with a stretch flag and colour parameters), `stamp` (the rotated ink
   stamp), `stamped-note`, `sign-plate` (the riveted `h3` sign) and `sticky-window` (the size
   container and the two column sticky rule). The built `pawnshop-skin.css` and `bank-skin.css`
@@ -309,7 +309,7 @@ rules bind every change it makes.
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
   `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_bank-offers.scss`,
-  `_bank-loans.scss`, `_casino-window.scss`, `_casino-cage.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
+  `_bank-loans.scss`, `_casino-window.scss`, `_casino-cage.scss`, `_casino-roulette.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss`,
   `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`, `_profiles.scss`, `_player-card.scss`,
   `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -518,6 +518,28 @@ rules bind every change it makes.
     icons come from the one-off script `.superpowers/ui/fixes-2026-12-06/casino/icons.mjs`.
     `_casino-kit.scss` is the CSS-free kit of the casino skin (plaque, brass plate, field, note,
     premium button and the Art Deco `h3` sign over `sign-plate`).
+  - `roulette.html` has more additions for the lazy casino skin. `p.chip-balance` wraps its number in
+    `span.chip-count`. The link in `p.buy-first` is `a.chip-link`. The bets table cells are
+    `td.bet-type`, `td.bet-selection`, `td.bet-stake` and `td.bet-act`, and the paragraph under it
+    is `p.total-stake`. In `section.last-spin`, `p.pocket` has `[attr.data-color]`, the result `tr`
+    has `[class.won]="bet.payout > 0"` with `td.bet-type`, `td.bet-selection`, `td.bet-stake` and
+    `td.bet-payout`, and `p.net` has `[class.won]` and `[class.lost]` (each one comparison of
+    `totalPayout` with `totalStake`). The history `tr` has `[attr.data-color]="row.color"` and
+    `[class.won]="row.totalPayout > row.totalStake"`, and its cells are `td.spin-placed`,
+    `td.spin-pocket`, `td.spin-color`, `td.spin-stake` and `td.spin-payout`.
+    `_casino-roulette.scss` (lazy, under `app-roulette`) styles them. `p.chip-balance` is the gold
+    plaque, `p.buy-first` a burgundy velvet note with the link as a gold chip, `form.bet-form` a
+    velvet betting slip (the `select` has `appearance: none` and the pixel `chevron.png`, the
+    open list stays native) and `table.bets` is a green felt panel with a burgundy rail, each row a
+    lacquer bar with the stake as a gold chip disc and `p.total-stake` hanging on the rail.
+    `button.add-bet` is an emerald `chunky` button and `button.spin` a big gold one. The last spin
+    is a lacquer plaque with a pocket disc in the pocket colour (`--disc` from `data-color`, a
+    stepped `clip-path`), the payout card on ivory paper and a `p.net` that reads `Won` (emerald)
+    or `Lost` (burgundy) beside a rotated `stamp`. The history is a column of lacquer cards with
+    the pocket disc, the date, the colour word, the stake and the payout, and a won row has a gold
+    edge and a green payout. The header rows of `table.bets` and `table.history` are clipped to
+    1 px. `.won` also exists globally (`_feedback.scss`, green text), so the skin sets the text
+    colour of a `tr.won` itself.
   - The skin keys on two host classes. `app-roulette-scene` gets `rolling` while its room stages a
     spin and `app-blackjack-scene` gets `dealing` while its room plays the steps of a deal. Roulette
     sets `rolling` when a spin with a new `publicSpinId` arrives, and blackjack sets `dealing` when

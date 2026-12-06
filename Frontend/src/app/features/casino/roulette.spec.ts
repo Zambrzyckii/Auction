@@ -159,6 +159,29 @@ describe('Roulette', () => {
     expect(el().textContent).toContain('Chip balance: 265');
   });
 
+  it('marks the last spin and the history rows for the lazy casino skin', () => {
+    flushAll(casino({}), [
+      spin({ publicSpinId: 'a', color: 'Red', totalStake: 10, totalPayout: 0 }),
+      spin({ publicSpinId: 'b', color: 'Green', totalStake: 10, totalPayout: 40 }),
+    ]);
+    addBet('Red', '10');
+    spinButton().click();
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({ ...spin({}), balance: 265 });
+    fixture.detectChanges();
+    expect(el().querySelector('.chip-balance .chip-count')?.textContent).toBe('265');
+    expect(el().querySelector('.last-spin .pocket')?.getAttribute('data-color')).toBe('Black');
+    expect(el().querySelector('.last-spin .net')?.classList.contains('won')).toBe(true);
+    expect(el().querySelector('.last-spin .net')?.classList.contains('lost')).toBe(false);
+    const rows = el().querySelectorAll('table.history tr:has(> td)');
+    expect(rows[0].getAttribute('data-color')).toBe('Red');
+    expect(rows[0].classList.contains('won')).toBe(false);
+    expect(rows[1].getAttribute('data-color')).toBe('Green');
+    expect(rows[1].classList.contains('won')).toBe(true);
+    expect(rows[1].querySelector('td.spin-pocket')?.textContent).toBe('17');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 265 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+  });
+
   it('blocks an invalid bet with the precheck text', () => {
     flushAll(casino({}));
     fill('.bet-form select', 'Dozen');
