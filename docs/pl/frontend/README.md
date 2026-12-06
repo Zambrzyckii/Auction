@@ -101,9 +101,19 @@ Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przy
 
 | Rozdział | Co wyjaśnia |
 |---|---|
+| [README.md](README.md) | ten przegląd, stos, warstwy, komendy, budowanie, wdrożenie i testy |
 | [session.md](session.md) | magazyn tokenów, ciche odświeżanie z blokadą między kartami, interceptor, guard, logowanie i rejestrację |
 | [data-flow.md](data-flow.md) | dostęp do API i błędy, `actionState`, polling i jego rytmy, cache nazw profili i strumień push |
 | [navigation.md](navigation.md) | tabelę tras, powłokę, pasek budynku, ulicę powitalną i hub |
+| [auctions.md](auctions.md) | listę aukcji, szczegóły z licytacją, formularz wystawienia i moje aukcje |
+| [inventory-and-wallet.md](inventory-and-wallet.md) | półkę z przedmiotami z rzemiosłem i sprzedażą, stronę portfela i drabinkę poziomów |
+| [bank.md](bank.md) | oferty pożyczek i spłatę, przelewy z wyborem odbiorcy i wspólną scenę banku |
+| [casino.md](casino.md) | żetony, ruletkę, blackjacka i wstrzymanie, które trzyma wynik, dopóki scena go nie odegra |
+| [pawnshop.md](pawnshop.md) | lokal, listę ulepszeń bota, zapas z terminem i wypłatą oraz inscenizowaną scenę |
+| [warehouses.md](warehouses.md) | listę wojen z zaproszeniami, dołączanie i podbijanie, odrzuconą opłatę wejściową i plac wojny |
+| [profiles.md](profiles.md) | własny profil i jego sekcje, innych graczy, relację znajomości i kartę |
+| [design-system.md](design-system.md) | tokeny, fonty, globalny skin i leniwe skiny |
+| [canvas-scenes.md](canvas-scenes.md) | łańcuch rozruchu, role plików sceny, `RoomHost` i sceny startujące bez niego |
 
 ## Decyzje
 

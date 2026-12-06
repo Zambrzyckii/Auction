@@ -101,9 +101,19 @@ A text search for `it(` and `test(` counts about 2,070 cases, which is approxima
 
 | Chapter | What it explains |
 |---|---|
+| [README.md](README.md) | this overview, the stack, the layers, the commands, the build, the deploy and the tests |
 | [session.md](session.md) | token storage, the silent refresh with its cross-tab lock, the interceptor, the guard, login and register |
 | [data-flow.md](data-flow.md) | API access and errors, `actionState`, polling and its rhythms, the profile name cache and the push stream |
 | [navigation.md](navigation.md) | the route table, the shell, the strip, the welcome street and the hub |
+| [auctions.md](auctions.md) | the auction list, the detail with bidding, the listing form and my auctions |
+| [inventory-and-wallet.md](inventory-and-wallet.md) | the item shelf with crafting and selling, the wallet page and the level ladder |
+| [bank.md](bank.md) | loan offers and repayment, transfers with the recipient picker and the shared bank scene |
+| [casino.md](casino.md) | chips, roulette, blackjack and the hold that keeps a result back until the scene has played it |
+| [pawnshop.md](pawnshop.md) | premises, the bot upgrade list, timed stock with withdrawal and the staged scene |
+| [warehouses.md](warehouses.md) | the war list with invites, joining and raising, the rejected entry fee and the war yard |
+| [profiles.md](profiles.md) | the own profile and its sections, other players, the friend relation and the card |
+| [design-system.md](design-system.md) | tokens, fonts, the global skin and the lazy skins |
+| [canvas-scenes.md](canvas-scenes.md) | the boot chain, the file roles of a scene, `RoomHost` and the scenes that boot without it |
 
 ## Decisions
 
