@@ -13,7 +13,8 @@ flowchart TB
 
         subgraph Edge ["edge network"]
             Gateway["nginx gateway<br/>127.0.0.1:8080,<br/>proxies /api"]:::shared
-            App["api and bots<br/>also on the data network"]:::host
+            Api["api<br/>also on the data network"]:::host
+            Bots["bots<br/>also on the data network"]:::client
         end
 
         subgraph Data ["data network"]
@@ -28,7 +29,8 @@ flowchart TB
     CI -->|"SSH deploy sha"| Deploy
     Deploy -->|"pull at sha"| Ghcr
     Caddy -->|"proxy"| Gateway
-    Caddy ~~~ App
+    Caddy ~~~ Api
+    Caddy ~~~ Bots
     Backup -->|"daily pg_dump,<br/>bypasses PgBouncer"| Db
     Restic -->|"dumps and avatars<br/>every 24 h"| B2
 
