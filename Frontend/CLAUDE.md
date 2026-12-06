@@ -306,7 +306,7 @@ rules bind every change it makes.
   - `_lots.scss` turns the list table into the card grid (`repeat(auto-fill, minmax(min(100%,
     260px), 1fr))`), and keeps the header row for assistive tech clipped to 1 px. The cells are
     ordered with `order`, because the DOM order is lot, rarity, price, leader, ends and action.
-    Three traps. The entrance animation `x-drop` of `_alive.scss:31` has specificity (0,2,4), so
+    Three traps. The entrance animation `x-drop` of `_alive.scss:13` has specificity (0,2,4), so
     the hit rule lists `x-drop` again next to the shake and repeats `[data-hit]` to outrank it
     (a rule that only replaced it would also make the card drop in again when the attribute
     leaves). The `font` of the cells sits in the plain `td` rule and not in the `:hover` one,
@@ -467,8 +467,8 @@ rules bind every change it makes.
     second on `data-open` (`_wallet.scss:151-154`). The error paragraph hides the desk
     (`_wallet.scss:69-71`) and the `Setting up your wallet…` paragraph sits low over the scene
     (`_wallet.scss:187-199`). The `animation: none` of the rows (`_wallet.scss:99`) is outranked by
-    the entrance selector at `_alive.scss:31`, so the rows still drop in under `no-preference`, and
-    the hover lift of `_alive.scss:19` is switched off at `_wallet.scss:106-113`.
+    the entrance selector at `_alive.scss:13`, so the rows still drop in under `no-preference`, and
+    the hover lift of `_alive.scss:4` is switched off at `_wallet.scss:106-113`.
   - `own-profile.html` has `<app-player-card>` at the top of the loaded profile with the inputs
     `username`, `level`, `memberSince`, `userId` and `avatarUrl` and `[sealed]="profile.isPrivate"`
     (`own-profile.html:3-12`). It projects `<app-profile-avatar>` into the card, so `img.avatar`
@@ -947,7 +947,10 @@ rules bind every change it makes.
   narrows every inner page to 896 px.
   `_wallet.scss` lays the three wallet rows over the wallet desk as plates with a figure under each
   and sets the container, the scale and the layout of the desk, see `pixel/wallet/` above.
-  `_alive.scss` holds the neon titles, the entrance of shelf
+  Every page `h2` is visually hidden by `main h2:not(app-warehouse-detail > h2)` in `_base.scss`
+  (the standard clip pattern, so the heading stays for screen readers and specs and the grid gap
+  closes under the bar or the hall nav). The war page keeps its heading, because the tier is shown
+  nowhere else there, in a calm 27px style (`_war.scss`). `_alive.scss` holds the entrance of shelf
   cards, table rows and wallet rows, the hover lift, the stamped notices and the tile hop. The
   `x-stamp` of the notices starts transparent at its own size, with no scale in its first frame,
   because a doubled full-width `p.error` left Chromium a stale sideways overflow after the
