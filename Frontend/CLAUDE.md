@@ -272,7 +272,10 @@ rules bind every change it makes.
   sheet shows it again with the same selector as its last rule, so the page appears styled on the
   first visit and a failed sheet still shows the page. The pawnshop is the first such page
   (`pawnshop-skin.scss` uses `_pawnshop.scss`, `_pawnshop-board.scss`, `_pawnshop-shop.scss` and
-  `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). A new lazy page skin needs its own
+  `_pawnshop-stock.scss`, and `app-pawnshop-scene` loads it). The bank is the second one
+  (`bank-skin.scss` uses `_bank-window.scss`, and `app-bank-scene` loads it). That scene also sits on
+  `/transfers`, so the sheet loads there too and stays inert, because it hides and styles only
+  `app-bank`, and `/transfers` keeps the global `_bank.scss` look. A new lazy page skin needs its own
   entry, its own hide rule and its own `loadSkin` call, and its rules come after every global
   partial in the cascade. The entry compiles on its own, so anything its partials `@use` that
   emits CSS is emitted again in it. They may therefore use only mixin kits that emit no CSS
@@ -298,7 +301,7 @@ rules bind every change it makes.
   tiles, the shelf, the war scene, the casino scenes, the bank scene, the pawnshop scene, the
   auction extras, the player card with its binder, slips and stickers, the storage yard and the
   wallet desk, styled by `_hall.scss`, `_forms.scss`, `_inventory.scss`, `_workshop.scss`,
-  `_war.scss`, `_casino.scss`, `_bank.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
+  `_war.scss`, `_casino.scss`, `_bank.scss`, `_bank-window.scss`, `_pawnshop.scss`, `_pawnshop-board.scss`,
   `_pawnshop-shop.scss`, `_pawnshop-stock.scss`, `_auction.scss`, `_lots.scss`,
   `_profiles.scss`, `_player-card.scss`, `_warehouses.scss` and `_wallet.scss`.
   - `auction-list.html` starts with `<app-hall-nav>`. Its old link paragraph stays in the markup, but
@@ -546,7 +549,21 @@ rules bind every change it makes.
     inputs on `/bank` and `focus="wires"` with `wires` and `me` on `/transfers`. `bank.html` has
     `table.loans` on the loans table, and the offers table stays unmarked. `transfers.html` has
     `table.history` on the history table. `_bank.scss` frames the scene host like the casino scenes,
-    a bordered `.room` that scrolls sideways inside itself around a pixelated `canvas.scene`.
+    a bordered `.room` that scrolls sideways inside itself around a pixelated `canvas.scene`. On
+    `/bank` the lazy `_bank-window.scss` turns that border into a gold window frame. The `.room` is
+    at most 1008 px wide (the 960 px scene plus a 24 px frame on each side) and centred, so the room
+    runs at scale 2 (400 px tall, 448 px framed). The frame is `public/pixel/bank/window-frame.png`,
+    a 36 by 36 art px 9-slice (12 art px corners and edges) painted with the `pix.ts` `gold` ramp
+    (a gilded moulding with a pale lit top and left edge, a dark bottom and right edge and a bead
+    row, a stamped coin in each corner and a 1 art px dark line against the scene). It is applied as
+    `border: 24px solid transparent` with `border-image: url(...) 12 / 24px round` and
+    `image-rendering: pixelated`. The generator is a one-off script outside the app
+    (`.superpowers/ui/fixes-2026-12-06/bank/frame.mjs`, like the pawnshop one), and only the PNG is
+    committed. The `main` holding `app-bank` is the size container `bank` with `overflow-x: clip`,
+    and from 1550 px `app-bank` becomes two columns, the controls left and the scene right. The scene
+    host spans every row and is `position: sticky` with
+    `top: max(0px, round(down, calc(50vh - 224px), 1px))`, the same rule as the pawnshop. These
+    rules live in `bank-skin.scss` and `/transfers` keeps the old `var(--u)` border.
   - `app-bank-scene` gets the host class `staging` while its stage holds a staged step. `BankStage`
     (`bank-stage.ts`) imports nothing from Angular. A run is staged when the scene is visible and
     not reduced, and a step in it is staged when its kind is in `STAGED_KINDS` (`approved`,

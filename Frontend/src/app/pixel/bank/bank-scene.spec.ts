@@ -78,6 +78,13 @@ describe('BankScene', () => {
     expect(canvas.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('loads the lazy bank skin once', async () => {
+    await create();
+    fixture.destroy();
+    await create();
+    expect(document.head.querySelectorAll('link[href="bank-skin.css"]')).toHaveLength(1);
+  });
+
   it('never gets the staging class without a scene', async () => {
     await create();
     host.loans.set([loan({ status: 'PendingApproval' })]);

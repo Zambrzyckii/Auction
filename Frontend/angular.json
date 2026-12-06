@@ -35,6 +35,11 @@
                 "input": "src/app/pixel/skin/pawnshop-skin.scss",
                 "bundleName": "pawnshop-skin",
                 "inject": false
+              },
+              {
+                "input": "src/app/pixel/skin/bank-skin.scss",
+                "bundleName": "bank-skin",
+                "inject": false
               }
             ]
           },
