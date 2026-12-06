@@ -12,6 +12,11 @@ export function loadSkin(doc: Document, name: string): Promise<void> {
   if (known !== undefined) {
     return known;
   }
+  if (doc.head.querySelector(`link[rel="stylesheet"][href="${name}.css"]`) !== null) {
+    const existing = Promise.resolve();
+    byName.set(name, existing);
+    return existing;
+  }
   const link = doc.createElement('link');
   const done = new Promise<void>((resolve) => {
     link.addEventListener('load', () => resolve());

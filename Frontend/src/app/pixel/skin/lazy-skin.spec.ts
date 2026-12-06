@@ -28,6 +28,16 @@ describe('loadSkin', () => {
     expect(links(doc)).toHaveLength(1);
   });
 
+  it('reuses a link that is already in the head', async () => {
+    const doc = freshDocument();
+    const present = doc.createElement('link');
+    present.rel = 'stylesheet';
+    present.setAttribute('href', 'pawnshop-skin.css');
+    doc.head.appendChild(present);
+    await expect(loadSkin(doc, 'pawnshop-skin')).resolves.toBeUndefined();
+    expect(links(doc)).toEqual([present]);
+  });
+
   it('resolves when the sheet loads and leaves the document unmarked', async () => {
     const doc = freshDocument();
     const done = loadSkin(doc, 'pawnshop-skin');
