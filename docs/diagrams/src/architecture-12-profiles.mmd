@@ -10,7 +10,7 @@ flowchart LR
     subgraph ProfilesM ["Modules.Profiles - consume-only, no outbox, no background services"]
         Inbox["ProfilesProcessedMessages<br/>inbox, EventId as PK"]:::profiles
         Handlers["UserRegisteredEventHandler creates the profile,<br/>PlayerLevelledUpEventHandler applies the absolute level monotonically"]:::profiles
-        Endpoints["13 endpoints under /api/profiles<br/>profile, privacy, socials, avatar, friends, warehouse invites"]:::profiles
+        Endpoints["16 endpoints under /api/profiles<br/>profile, batch lookup, search, privacy, socials, avatar,<br/>friends, warehouse invites"]:::profiles
         Seam["IAvatarStorage seam<br/>S3AvatarStorage: AWSSDK.S3, path style,<br/>anonymous credentials, lazy bucket"]:::profiles
     end
 
@@ -26,7 +26,7 @@ flowchart LR
     Seam -->|"PUT / GET / DELETE<br/>stable key avatars/userId"| Seaweed[("SeaweedFS<br/>S3 gateway :8333,<br/>compose network only")]:::db
 
     style Producers fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
-    style ProfilesM fill:#FDF4FF,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    style ProfilesM fill:#F5F3FF,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
 
     classDef client    fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
     classDef identity  fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F

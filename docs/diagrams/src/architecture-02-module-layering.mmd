@@ -2,7 +2,7 @@ flowchart TB
 
     subgraph Host ["AuctionServer.Api - ProjectReference to the nine modules"]
         Program["Program.cs<br/>DI, authentication schemes and policies,<br/>MediatR + FluentValidation registered per module assembly"]:::host
-        ApiInfra["Infrastructure/<br/>ApiKeyAuthenticationHandler, GlobalExceptionHandler,<br/>Messaging/InProcessEventPublisher"]:::host
+        ApiInfra["Infrastructure/<br/>Messaging: InProcess and Rabbit publishers, Instrumented and Push decorators,<br/>RabbitDeliveryConsumer, IntegrationEventRecipients<br/>Push, RateLimiting, Secrets (Vault provider), Caching, Gateway,<br/>Health, Observability, ApiKeyAuthenticationHandler, GlobalExceptionHandler"]:::host
     end
 
     subgraph Modules ["one module = one csproj with Presentation/ Application/ Domain/ Infrastructure/"]
@@ -17,14 +17,15 @@ flowchart TB
         Profiles["Modules.Profiles<br/>ProfilesDbContext, consume-only: no outbox, no background services"]:::profiles
     end
 
-    Shared["AuctionServer.Shared.Integration<br/>Events/ (37 records), AppException, IIntegrationEventPublisher,<br/>IntegrationEventTypes, ValidationBehaviour"]:::shared
-    SharedInfra["AuctionServer.Shared.Infrastructure<br/>OutboxMessage, OutboxMessageModel,<br/>OutboxProcessor&lt;TContext&gt;, OutboxCourier"]:::shared
+    Shared["AuctionServer.Shared.Integration<br/>Events/ (38 records), AppException, IIntegrationEventPublisher,<br/>IntegrationEventTypes, ValidationBehaviour"]:::shared
+    SharedInfra["AuctionServer.Shared.Infrastructure<br/>Outbox/: OutboxMessage, OutboxProcessor&lt;TContext&gt;, OutboxCourier<br/>Inbox/: InboxOperation, ProcessedMessage<br/>Delivery/: DeliveryDispatcher, DeliveryProcessor, DeliveryMessage, DeliveryDbContext"]:::shared
 
     Program --> Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino & Profiles
     Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino & Profiles --> Shared
-    Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino --> SharedInfra
+    Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino & Profiles --> SharedInfra
     SharedInfra --> Shared
     ApiInfra -.->|"implements IIntegrationEventPublisher"| Shared
+    ApiInfra -.->|"Program.cs registers the delivery pipeline"| SharedInfra
 
     style Host fill:#EEF2FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
     style Modules fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A

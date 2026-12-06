@@ -2,25 +2,29 @@ sequenceDiagram
     participant C as Client
     participant A as Auctions - AuctionEndpoints + CreateAuctionCommandHandler
     participant ADB as Auctions tables
-    participant AOP as Auctions OutboxProcessor
+    participant OP as OutboxProcessors - Auctions and Inventory, 3 s poll
+    participant DEL as Delivery (dispatcher, store, processor)
     participant I as Inventory - ItemLockRequestedEventHandler
     participant IDB as Inventory tables
-    participant IOP as Inventory OutboxProcessor
     participant L as Auctions - ItemLockedEventHandler / ItemLockRejectedEventHandler
 
     C->>A: POST /api/auctions {itemId, startingPrice, endsOn} with a JWT
     A->>A: ValidationBehaviour, then Auction.Create with Status = Pending
     A->>ADB: INSERT Auctions + OutboxMessages(ItemLockRequestedEvent) in one SaveChangesAsync
     A-->>C: 201 {publicAuctionId}
-    AOP->>ADB: every 3 s: due outbox rows, max 20
-    AOP->>I: IIntegrationEventPublisher, MediatR Publish(ItemLockRequestedEvent)
+    OP->>ADB: every 3 s: due outbox rows, max 20
+    OP->>DEL: PublishAsync(ItemLockRequestedEvent), DeliveryDispatcher.AcceptAsync stores a DeliveryMessages row for Inventory
+    DEL->>I: DeliveryProcessor, every 3 s: claims max 20 rows, calls the recipient handler
     I->>IDB: ApplyOnceAsync: EventId already in the inbox?
     I->>I: GetUserItemAsync(SellerUserId, PublicItemId), Item.LockForAuction(PublicAuctionId)
     I->>IDB: UPDATE InventoryItems + InventoryProcessedMessages + InventoryOutboxMessages(reply) in one SaveChangesAsync
-    IOP->>L: Publish(ItemLockedEvent or ItemLockRejectedEvent) on the next Inventory poll
+    OP->>IDB: next Inventory outbox poll
+    OP->>DEL: PublishAsync(ItemLockedEvent or ItemLockRejectedEvent), a DeliveryMessages row for Auctions
+    DEL->>L: DeliveryProcessor claims the row, calls the Auctions handler
     alt ItemLockedEvent
         L->>ADB: Auction.Activate(ItemName, ItemRarity, OfficialPrice) + AuctionsProcessedMessages + OutboxMessages(AuctionActivatedEvent)
     else ItemLockRejectedEvent
         L->>ADB: Auction.Cancel(Reason) + AuctionsProcessedMessages
     end
-    Note over AOP,IOP: creation to activation takes up to two polling cycles of 3 s each
+    Note over OP,DEL: creation to activation takes up to four 3 s polls at worst, two outbox polls and two delivery polls
+    Note over C,OP: a Pending auction older than 10 minutes is cancelled by AuctionCloser (Activation timed out) and AuctionCancelledEvent unlocks the item
