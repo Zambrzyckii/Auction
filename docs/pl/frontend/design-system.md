@@ -70,7 +70,7 @@ Trzy najcięższe wyglądy budynków nie są w początkowej paczce. [`angular.js
 
 [`_lazy.scss`](../../../Frontend/src/app/pixel/skin/_lazy.scss) jest w gorliwym skinie i ukrywa strony trzech budynków przez `visibility: hidden`, dopóki klasy `lazy-skin-failed` nie ma. Arkusz wejściowy każdego skina robi je znowu widocznymi po załadowaniu. W efekcie strona czeka na swój arkusz zamiast mignąć niestylowana, a nieudane ładowanie zdejmuje regułę ukrywania, więc strona pokazuje zwykły markup zamiast pozostać pusta. Lista w `_lazy.scss` wymienia `app-bank`, ale nie `app-transfers`, choć `Transfers` hostuje ten sam `BankScene` i też ładuje `bank-skin`, patrz [bank.md](bank.md).
 
-Część reguł budynku zostaje celowo w gorliwym skinie. `_casino.scss` i `_bank.scss` trzymają ramę scen i reguły dla klas, które scena ustawia podczas gry, takich jak `rolling`. Są małe i potrzebne w chwili renderu sceny, patrz [casino.md](casino.md). Arkusze stron to duża część, i te są leniwe.
+Część reguł budynku zostaje celowo w gorliwym skinie. `_casino.scss` i `_bank.scss` trzymają ramę scen, a `_bank.scss` trzyma też reguły dla klasy `staging`, którą scena banku ustawia podczas gry. Są małe i potrzebne w chwili renderu sceny. Arkusze stron to duża część, i te są leniwe.
 
 ## Style komponentów
 
@@ -80,5 +80,5 @@ Arkusz komponentu należy wyłącznie do warstwy pixel. `features/` nie ma `.scs
 
 - [README.md](README.md) - przegląd frontendu, budżety budowania i trzy warstwy.
 - [canvas-scenes.md](canvas-scenes.md) - środowisko canvas, które dzieli fonty i zasady pikseli.
-- [casino.md](casino.md) - klasy `rolling` i `dealing`, których używa gorliwy partial kasyna.
+- [casino.md](casino.md) - wstrzymanie, które trzyma wynik gry, dopóki scena go nie odegra.
 - [../../../Frontend/CLAUDE.md](../../../Frontend/CLAUDE.md) - reguły przejścia i szczegóły per szablon.

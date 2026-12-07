@@ -45,7 +45,7 @@ The diagram follows one scene from its component to a played result, with the ro
 4. With a room, `RoomHost` observes the frame with a `ResizeObserver`, listens to the window `resize` and `visibilitychange` and observes the canvas with an `IntersectionObserver`. It then calls `fit()` and `sync()`. The first `sync()` on a visible canvas calls neither `resume()` nor `pause()`, because the host starts out assuming the scene is shown, so the room starts on its own first call that needs motion. Later changes of visibility pause or resume the room and tell the scene through `onVisible`.
 5. The scene attaches its stage to the room and stores the room in a signal, and its effects push the bets, chips and history into it from then on.
 6. A new spin reaches `SpinStage.see` with the current visibility. When the canvas is visible and motion is allowed, the stage sets the `rolling` host class, arms a watchdog of `ROLL_WATCHDOG_MS` (8 seconds) and calls `room.roll`. The room reports `onSettled` and the stage ends the roll. Otherwise the stage calls `room.roll` if a room exists and ends the roll at once.
-7. Ending the roll emits the `settled` output, and the page releases its hold on the balance. If nothing emits, `RESULT_HOLD_MS`, 10 seconds, releases it.
+7. Ending the roll emits the `settled` output, and the page releases its hold on the balance, the last spin and the history. If nothing emits, `RESULT_HOLD_MS`, 10 seconds, releases it.
 8. Destroying the component stops the stage, stops the host, which disconnects the observers, removes the listeners and destroys the room, and clears the room signal.
 
 The street, the door, the war yard and the item scenes call `bootStreet` directly, without `RoomHost`, as the dotted edge of the diagram shows.

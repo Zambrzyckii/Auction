@@ -45,7 +45,7 @@ Diagram prowadzi jedną scenę od komponentu do odegranego wyniku, z ruletką ja
 4. Z pokojem `RoomHost` obserwuje ramkę przez `ResizeObserver`, nasłuchuje `resize` okna i `visibilitychange` oraz obserwuje canvas przez `IntersectionObserver`. Następnie woła `fit()` i `sync()`. Pierwsze `sync()` na widocznym canvasie nie woła ani `resume()`, ani `pause()`, bo host zaczyna od założenia, że scena jest pokazana, więc pokój startuje przy własnym pierwszym wywołaniu wymagającym ruchu. Późniejsze zmiany widoczności pauzują albo wznawiają pokój i informują scenę przez `onVisible`.
 5. Scena podpina swój etap do pokoju i zapisuje pokój w sygnale, a jej efekty od tej chwili wpychają do niego zakłady, żetony i historię.
 6. Nowy spin trafia do `SpinStage.see` z bieżącą widocznością. Gdy canvas jest widoczny, a ruch dozwolony, etap ustawia klasę hosta `rolling`, uzbraja watchdog `ROLL_WATCHDOG_MS` (8 sekund) i woła `room.roll`. Pokój zgłasza `onSettled`, a etap kończy rzut. W przeciwnym razie etap woła `room.roll`, jeśli pokój istnieje, i kończy rzut od razu.
-7. Zakończenie rzutu emituje wyjście `settled`, a strona zwalnia wstrzymanie salda. Jeśli nic nie wyemituje, zwalnia je `RESULT_HOLD_MS`, 10 sekund.
+7. Zakończenie rzutu emituje wyjście `settled`, a strona zwalnia wstrzymanie salda, ostatniego spinu i historii. Jeśli nic nie wyemituje, zwalnia je `RESULT_HOLD_MS`, 10 sekund.
 8. Zniszczenie komponentu zatrzymuje etap, zatrzymuje host, który odłącza obserwatory, zdejmuje nasłuchiwacze i niszczy pokój, i czyści sygnał pokoju.
 
 Sceny ulicy, drzwi, placu wojny i przedmiotów wołają `bootStreet` bezpośrednio, bez `RoomHost`, jak pokazuje kropkowana krawędź diagramu.

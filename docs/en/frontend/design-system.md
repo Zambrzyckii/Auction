@@ -70,7 +70,7 @@ The three heaviest building looks are not in the initial bundle. [`angular.json`
 
 [`_lazy.scss`](../../../Frontend/src/app/pixel/skin/_lazy.scss) is in the eager skin and hides the pages of the three buildings with `visibility: hidden` while the class `lazy-skin-failed` is absent. The entry sheet of each skin turns them visible again once it loads. The result is that a page waits for its stylesheet instead of flashing unstyled, and a failed load drops the hidden rule, so the page shows plain markup instead of staying blank. The list in `_lazy.scss` names `app-bank` but not `app-transfers`, although `Transfers` hosts the same `BankScene` and so loads `bank-skin` too, see [bank.md](bank.md).
 
-Some rules for a building stay in the eager skin on purpose. `_casino.scss` and `_bank.scss` hold the frame of the scenes and the rules for the classes a scene sets while it plays, such as `rolling`. They are small and needed the moment a scene renders, see [casino.md](casino.md). The page sheets are the large part, and those are lazy.
+Some rules for a building stay in the eager skin on purpose. `_casino.scss` and `_bank.scss` hold the frame of the scenes, and `_bank.scss` also holds the rules for the `staging` class that the bank scene sets while it plays. They are small and needed the moment a scene renders. The page sheets are the large part, and those are lazy.
 
 ## Component styles
 
@@ -80,5 +80,5 @@ A component stylesheet belongs to the pixel layer only. `features/` has no `.scs
 
 - [README.md](README.md) - the frontend overview, the build budgets and the three layers.
 - [canvas-scenes.md](canvas-scenes.md) - the canvas runtime that shares the fonts and the pixel rules.
-- [casino.md](casino.md) - the `rolling` and `dealing` classes that the eager casino partial uses.
+- [casino.md](casino.md) - the hold that keeps a game result back until the scene has played it.
 - [../../../Frontend/CLAUDE.md](../../../Frontend/CLAUDE.md) - the pass rules and the per-template details.
