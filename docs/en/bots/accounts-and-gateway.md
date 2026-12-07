@@ -1,0 +1,121 @@
+# Accounts and the gateway client
+
+> English version. Polish 1:1 counterpart: [../../pl/bots/accounts-and-gateway.md](../../pl/bots/accounts-and-gateway.md)
+
+Every bot is an ordinary account that the fleet creates or finds again on each start, and every call it makes goes through one HTTP client that spends two kinds of budget. This chapter covers how an identity derives from the API key, how provisioning and login behave, the registry that tells bots from humans, `GatewayClient` with its retries and typed errors, the two buckets and the login gate, and how the gateway's zones relate to them. The host side of provisioning is in [identity.md](../backend/identity.md).
+
+## Overview
+
+| File | Role |
+|---|---|
+| [`fleet/identity.py`](../../../Bots/src/auction_bots/fleet/identity.py) | `fingerprint`, `derive_identity`, `BotIdentity`, `BotSession`, `provision_or_login` and `read_jwt_claims` |
+| [`fleet/registry.py`](../../../Bots/src/auction_bots/fleet/registry.py) | `FleetRegistry`, the set of fleet user ids |
+| [`api/client.py`](../../../Bots/src/auction_bots/api/client.py) | `GatewayClient`, the `MarketApi` protocol, the typed errors and `ClientStats` |
+| [`api/budget.py`](../../../Bots/src/auction_bots/api/budget.py) | `TokenBucket` and `LoginGate` |
+| [`api/models.py`](../../../Bots/src/auction_bots/api/models.py) | the DTOs, frozen pydantic models with camelCase aliases |
+
+## Identity
+
+`fingerprint` is the first six hex characters of the SHA-256 of the API key. `derive_identity` builds everything about an account from the key, the bot index and the sampled persona, so a restart finds the same accounts.
+
+| Field | Value |
+|---|---|
+| email | `bot-NNN-<fingerprint>@bots.auction.local` with the index padded to three digits |
+| username | the persona's first name, the three-digit index and the first three characters of the fingerprint |
+| name, surname | the persona's first name and surname |
+| password | the first 20 characters of the URL-safe base64 of an HMAC-SHA256 over `bot-<index>-<fingerprint>` keyed with the API key, followed by `Aa1!` |
+| birthday | `[persona].birthday` from the configuration, `1975-01-01` in `bots.toml` |
+
+The password field has `repr=False`, so a `BotIdentity` printed in a log does not show it. Because the key feeds the email and the password, a rotated key creates a new set of accounts, and the old accounts stay in the database with their wallets and items while nothing logs in to them.
+
+## Provisioning and login
+
+`provision_or_login` always calls `POST /api/users/bots` first, with the key in the `X-Api-Key` header, and then logs in. The client decides what a 409 means by the message text, and the host checks the email before the username in [`RegisterBotCommandHandler`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Commands/RegisterBot/RegisterBotCommandHandler.cs), which is why a restart always lands on the first row.
+
+| Answer of the provisioning call | Result |
+|---|---|
+| 201 | the account is new, the bot logs in |
+| 409 with `email` in the message (`EmailTaken`) | the account exists, the bot logs in |
+| 409 with `username` in the message (`UsernameTaken`) | `provision_or_login` returns `None` and `run` skips the bot for the life of the process |
+| any other `ApiError` | `run` logs a warning with the status and skips the bot |
+
+A skipped bot is marked in the registry through `skip`, so `FleetRegistry.complete` can still become true, and `run` logs a warning when it does not. The login answer is a `LoginResponse` whose `refresh_token` is optional, because the host gives a bot only the JWT and lets it live 24 hours (`BotTokenLifetime` in [`JwtTokenFactory.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Tokens/JwtTokenFactory.cs)). `read_jwt_claims` takes the user id from `nameid` and the expiry from `exp` without checking the signature, and the result is a `BotSession`.
+
+`BotSession` also carries `relogin_at`, a moment 60 minutes plus up to 30 random minutes before the expiry. Nothing reads it. A bot logs in again only after a 401, through `_authorized` in [`agent.py`](../../../Bots/src/auction_bots/fleet/agent.py), which calls the `relogin` closure built in `app.py`. That closure repeats `provision_or_login`, stores the new session in the shared `sessions` map and raises `ApiUnavailable(503)` when the result is `None`.
+
+## The registry
+
+`FleetRegistry` is created with the expected fleet size. `add` stores a user id and the index, `skip` stores only the index, and `complete` is true once as many indexes are done as expected. `is_human` returns true for an id that is not `None` and not in the set, so every account outside the fleet counts as a human, including the accounts left over from an earlier API key. The registry is the only source of that decision, and `MarketState`, the policies and the watcher receive `is_human` as a function.
+
+## GatewayClient
+
+`GatewayClient` implements the `MarketApi` protocol and funnels every call through `_send`. The client has a 10 second timeout, and `ClientStats` counts `requests`, `rate_limited`, `conflicts` and `unavailable`. Each pass of the loop in `_send` takes these steps.
+
+1. When the call is marked `through_login_gate`, which only `provision_bot` and `login` are, it waits for the `LoginGate`.
+2. It acquires one token from the request bucket.
+3. It sends the request with the bearer token or the extra headers.
+4. A transport error or a status of 500 and above counts as unavailable and retries after 1, 2 and 4 seconds, and the fourth failure raises `ApiUnavailable`.
+5. A 429 counts as rate limited and retries up to 3 times after the `Retry-After` header, or after 1 second when it is missing or not a number, and then raises `RateLimited`.
+6. Any other status of 400 and above raises a typed error, and a 409 is counted in `conflicts` first.
+
+A retry goes through the gate and the bucket again, so retries spend budget like any other call. The message of an error is the `error` field of a JSON body, or the raw text.
+
+| Status | Error |
+|---|---|
+| 400 | `BadRequest` |
+| 401 | `Unauthorized` |
+| 403 | `Forbidden` |
+| 404 | `NotFound` |
+| 409 | `Conflict`, or one of `BidInProgress` (message contains "bid is already being processed"), `EmailTaken` (contains "email") and `UsernameTaken` (contains "username") |
+| 429 | `RateLimited` |
+| 5xx, transport error | `ApiUnavailable` |
+| other | `ApiError` |
+
+The 409 subtypes depend on the English wording of the host's messages, for example `BidInProgressException` in the Auctions module and the two identity exceptions. A reworded message would turn them into a plain `Conflict`.
+
+## The two buckets and the login gate
+
+[`TokenBucket`](../../../Bots/src/auction_bots/api/budget.py) holds up to `burst` tokens and refills at `rate` per second. `acquire` takes one token or sleeps for the time one needs, in slices of at most 5 seconds. `set_rate` first refills at the old rate and then switches, which is the lever the director pulls on the saga bucket. `LoginGate` allows one passage per `interval_s` and makes every other caller sleep until the next slot.
+
+| Gate | Configuration | Value | Who passes it |
+|---|---|---|---|
+| request bucket | `[budget] rate_per_s`, `burst` | 45 per second, burst 60 | every request of the `GatewayClient` |
+| login gate | `[budget] login_interval_s` | 1.2 seconds | `provision_bot` and `login` |
+| saga bucket | `[budget] saga_rate_per_s`, `saga_burst` | 0.5 per second, burst 5 | bids, listings and sales to the shop of the agents |
+
+The request bucket belongs to the client and the saga bucket is a separate object created in `run`, which only agents acquire and only the director steers. Minting an item and the watcher's joins and raises do not pass the saga bucket. A join does start the entry-lock saga on the host ([`JoinWarehouseWarCommandHandler`](../../../Backend/src/AuctionServer.Modules.Warehouses/Application/Command/JoinWarehouseWar/JoinWarehouseWarCommandHandler.cs)), so the saga bucket is not the whole bound of the load that reaches the delivery pipeline.
+
+## The gateway zones
+
+[`nginx.conf`](../../../Infrastructure/gateway/nginx.conf) defines three request zones and [`server-common.conf`](../../../Infrastructure/gateway/server-common.conf) applies them.
+
+| Zone | Key | Rate | Applies to |
+|---|---|---|---|
+| `authenticated` | the address, for requests with an `Authorization` header | 60 per second | every `/api/` call with a bearer token, burst 120 |
+| `anonymous` | the address, for requests without that header | 20 per second | every `/api/` call without it, burst 40 |
+| `login` | the address | 1 per second | only `/api/users/login` and `/api/users/register`, burst 5 |
+
+The 45 per second bucket is below the 60 for authenticated calls, which is where nearly all fleet traffic goes. Calls without a bearer token fall into the anonymous zone, and the bucket does not know that. The resync `GET /api/auctions` is one such call, once a minute, and `POST /api/users/bots` carries `X-Api-Key` and no `Authorization` header, so it is anonymous as well and is not in the login zone. The 1.2 second gate on provisioning is therefore the fleet's own choice, and the gate keeps provisioning and login together at no more than about 0.83 calls per second, under the 1 per second of the login zone.
+
+## The API in use
+
+The `MarketApi` protocol has 17 methods and the fleet calls 15 of them.
+
+| Area | Calls |
+|---|---|
+| accounts | `POST /api/users/bots`, `POST /api/users/login` |
+| wallet | `GET /api/wallets/{id}`, `POST /api/wallets/funds` (bot role only) |
+| inventory | `GET /api/inventory`, `POST /api/inventory/items` (bot role only), `POST /api/inventory/{id}/sell` |
+| auctions | `GET /api/auctions?limit=`, `GET /api/auctions/mine`, `POST /api/auctions`, `POST /api/auctions/{id}/bid` |
+| warehouses | `GET /api/warehouses?limit=`, `GET /api/warehouses/{id}`, `POST /api/warehouses/{id}/join`, `POST /api/warehouses/{id}/bids` |
+| defined, not used by the fleet | `get_auction` (only [`live_probe.py`](../../../Bots/scripts/live_probe.py) calls it) and `leave_warehouse` |
+
+The DTOs in `models.py` inherit `CamelModel`, which maps snake_case fields to camelCase aliases, freezes the instance and ignores unknown fields, and `UtcDatetime` treats a naive datetime as UTC. The events of the feed use a different base class with PascalCase aliases, see [market-feed.md](market-feed.md).
+
+## Related documents
+
+- [README.md](README.md) - the overview of the fleet and its known gaps.
+- [trading.md](trading.md) - the agents that use the client and the saga bucket.
+- [operations.md](operations.md) - the two secrets and the environment overrides.
+- [../backend/identity.md](../backend/identity.md) - the `BotProvisioning` policy and the token lifetimes.
+- [../infrastructure.md](../infrastructure.md) - the gateway and its limits.
