@@ -12,7 +12,7 @@ AuctionServer to zgamifikowany dom aukcyjny zbudowany jako modular monolith w .N
 4. [backend/auctions.md](backend/auctions.md), [backend/inventory.md](backend/inventory.md), [backend/wallets.md](backend/wallets.md), [backend/warehouses.md](backend/warehouses.md), [backend/banking.md](backend/banking.md), [backend/pawnshop.md](backend/pawnshop.md), [backend/casino.md](backend/casino.md), [backend/profiles.md](backend/profiles.md), [backend/identity.md](backend/identity.md) - jeden rozdział na moduł.
 5. [STATE.md](STATE.md) i [VISION.md](VISION.md) - gdzie projekt stoi i dokąd zmierza.
 6. [CONVENTIONS.md](CONVENTIONS.md), [DECISIONS.md](DECISIONS.md) i [adr/](adr) - reguły i powody.
-7. [frontend.md](frontend.md), [bots.md](bots.md), [infrastructure.md](infrastructure.md) - klient frontendu, flota botów i platforma wokół backendu.
+7. [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md), [infrastructure.md](infrastructure.md) - klient frontendu, flota botów i platforma wokół backendu.
 8. [operations.md](operations.md) - praktyczny runbook dla plików sekretów, cyklu życia vaulta, backupów i odtwarzania oraz floty botów.
 9. [deployment.md](deployment.md) - jak zielony commit na `main` trafia na host produkcyjny.
 
@@ -38,7 +38,7 @@ AuctionServer to zgamifikowany dom aukcyjny zbudowany jako modular monolith w .N
 | [adr/](adr) | Osiemnaście decyzji o trwałych konsekwencjach, w formie kontekst, decyzja i konsekwencje. |
 | [STATE.md](STATE.md) | Co istnieje w tej chwili, jakie jest środowisko, jaki jest następny krok? |
 | [CHANGELOG.md](CHANGELOG.md) | Jak projekt tu doszedł, kamień milowy po kamieniu milowym? |
-| [frontend.md](frontend.md), [bots.md](bots.md), [infrastructure.md](infrastructure.md) | Co robi klient frontendu, jak flota botów handluje z graczami, co backend jej oferuje i jaka platforma istnieje dziś. |
+| [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md), [infrastructure.md](infrastructure.md) | Co robi klient frontendu, jak flota botów handluje z graczami, co backend jej oferuje i jaka platforma istnieje dziś. |
 | [operations.md](operations.md) | Jak generuje się i rotuje sekrety, jak zachowuje się vault, jak robi się i odtwarza backupy oraz jak uruchamia się flotę botów? |
 | [deployment.md](deployment.md) | Jak commit trafia na host produkcyjny i co sprawia, że klucz wdrożeniowy nie zrobi nic innego? |
 | [performance.md](performance.md) | Jak mierzona jest wydajność i co pokazał każdy przebieg k6? |

@@ -134,7 +134,7 @@ The consistency promise this buys: the three anonymous reads may be up to one TT
 | consumed | `FundsLockedEvent` | `FundsLockedEventHandler`, inbox `AuctionsProcessedMessages`, compares `RequestId` with `PendingBidRequestId`. A mismatch only requests an unlock, an `Active` auction confirms the bid and appends the `AuctionsBids` row, and any other status rejects the pending bid and requests an unlock |
 | consumed | `FundsLockRejectedEvent` | `FundsLockRejectedEventHandler`, inbox `AuctionsProcessedMessages`, calls `RejectPendingBid` only when `RequestId` matches |
 
-`AuctionActivatedEvent` has an empty recipient list in `IntegrationEventRecipients`, so no module consumes it, but it is not unused. The host's push routes turn `AuctionActivatedEvent`, `AuctionFinishedEvent`, `BidPlacedEvent` and `AuctionCancelledEvent` into `AuctionChanged` nudges for every connected browser, and the first two also send `AuctionListChanged`. With the Rabbit transport the same four events are also published on the topic exchange `auctionserver.market`, which the market bots read ([messaging.md](messaging.md), [../bots.md](../bots.md)).
+`AuctionActivatedEvent` has an empty recipient list in `IntegrationEventRecipients`, so no module consumes it, but it is not unused. The host's push routes turn `AuctionActivatedEvent`, `AuctionFinishedEvent`, `BidPlacedEvent` and `AuctionCancelledEvent` into `AuctionChanged` nudges for every connected browser, and the first two also send `AuctionListChanged`. With the Rabbit transport the same four events are also published on the topic exchange `auctionserver.market`, which the market bots read ([messaging.md](messaging.md), [../bots/market-feed.md](../bots/market-feed.md)).
 
 ## Decisions
 

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Commands and invariants for the Python market bot fleet. The design lives in `docs/en/bots.md`.
+Commands and invariants for the Python market bot fleet. The design lives in `docs/en/bots/README.md`.
 
 ## Commands
 

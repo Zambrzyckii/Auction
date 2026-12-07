@@ -14,7 +14,7 @@ Start 2026-10-14 plikiem Compose. 2026-10-23 stack Compose urósł z trzech usł
 |---|---|---|---|
 | gateway | build `Frontend/` (`nginx:1.31.7-alpine`) | 8080 | jedyne wejście, serwuje bundle Angulara i przekazuje api, opisane w [Gateway](#gateway) |
 | api | build `Backend/` | brak (127.0.0.1:8081 z `compose.debug.yaml`) | host, telemetria włączana sekcją `Observability`, nagłówki forwarded zaufane z sieci `edge`, nieroot na systemie plików tylko do odczytu |
-| bots | build `Bots/` (`python:3.14-slim`) | brak | flota botów rynkowych za profilem `bots`, 100 skryptowych kont na rynkowym feedzie i gatewayu, 256 MB, tylko do odczytu; nakładka produkcyjna uruchamia ją bez profilu z obrazu GHCR ([bots.md](bots.md)) |
+| bots | build `Bots/` (`python:3.14-slim`) | brak | flota botów rynkowych za profilem `bots`, 100 skryptowych kont na rynkowym feedzie i gatewayu, 256 MB, tylko do odczytu; nakładka produkcyjna uruchamia ją bez profilu z obrazu GHCR ([bots/operations.md](bots/operations.md)) |
 | postgres | postgres:16-alpine | 5436 | jedyna baza |
 | pgbouncer | edoburu/pgbouncer:v1.26.1-p0 | brak | transaction pooling między api a postgresem, opisany w [Pooling połączeń](#pooling-połączeń) |
 | pgbackup | prodrigestivill/postgres-backup-local:16-alpine | brak | codzienny `pg_dump` prosto do postgresa z trzykoszykową rotacją, zob. [Backupy](#backupy) |
@@ -76,7 +76,7 @@ Od fazy siódmej host uruchamia limiter z frameworka (`Microsoft.AspNetCore.Rate
 
 ## Broker komunikatów
 
-RabbitMQ 4.1 niesie dwa trwałe exchange'e, deklarowane idempotentnie przez każdą łączącą się stronę poprzez `RabbitTopology` hosta. Exchange direct `auctionserver.events` karmi trwałą kolejkę `auctionserver.deliveries`, wewnętrzny odcinek między procesorami outboxa a magazynem doręczeń: `RabbitEventPublisher` publikuje trwałe wiadomości z metadanymi we właściwościach AMQP `MessageId` i `Type` oraz surowym JSON-em zdarzenia jako body i wraca dopiero na confirm publishera, a `RabbitDeliveryConsumer` karmi `DeliveryDispatcher.AcceptAsync` z ręcznymi ackami, prefetch 20 i 5 s chłodzenia przed oddaniem nieprzyjętej wiadomości do kolejki. Exchange topic `auctionserver.market` publikuje ponownie cztery publiczne zdarzenia aukcyjne z nazwą typu jako kluczem routingu, feed tylko do konsumpcji dla botów rynkowych ([bots.md](bots.md)). Ponowienia i martwe listy zostają w bazie (ADR-011), więc broker nie ma żadnego DLX, a bezczynny stack pokazuje pustą kolejkę. Przełącznikiem transportu jest sekcja `Messaging` hosta z fail-fast, domyślnie `InProcess`, w Compose `Rabbit`. Rekord decyzji to [ADR-013](adr/013-rabbitmq-transport.md).
+RabbitMQ 4.1 niesie dwa trwałe exchange'e, deklarowane idempotentnie przez każdą łączącą się stronę poprzez `RabbitTopology` hosta. Exchange direct `auctionserver.events` karmi trwałą kolejkę `auctionserver.deliveries`, wewnętrzny odcinek między procesorami outboxa a magazynem doręczeń: `RabbitEventPublisher` publikuje trwałe wiadomości z metadanymi we właściwościach AMQP `MessageId` i `Type` oraz surowym JSON-em zdarzenia jako body i wraca dopiero na confirm publishera, a `RabbitDeliveryConsumer` karmi `DeliveryDispatcher.AcceptAsync` z ręcznymi ackami, prefetch 20 i 5 s chłodzenia przed oddaniem nieprzyjętej wiadomości do kolejki. Exchange topic `auctionserver.market` publikuje ponownie cztery publiczne zdarzenia aukcyjne z nazwą typu jako kluczem routingu, feed tylko do konsumpcji dla botów rynkowych ([bots/market-feed.md](bots/market-feed.md)). Ponowienia i martwe listy zostają w bazie (ADR-011), więc broker nie ma żadnego DLX, a bezczynny stack pokazuje pustą kolejkę. Przełącznikiem transportu jest sekcja `Messaging` hosta z fail-fast, domyślnie `InProcess`, w Compose `Rabbit`. Rekord decyzji to [ADR-013](adr/013-rabbitmq-transport.md).
 
 ## Sekrety
 
@@ -117,7 +117,7 @@ Usługa `pgbackup` zrzuca bazę w harmonogramie `@daily` prosto do postgresa, z 
 
 ## API
 
-Warstwa infrastruktury ma jeden własny endpoint, `/gateway-health`, na który nginx odpowiada bez api. Cała reszta na porcie 8080 to API backendu. Wewnętrzna kolejka niesie wszystkie trzydzieści osiem zdarzeń integracyjnych wymienionych w [backend/messaging.md](backend/messaging.md#katalog-zdarzen), a exchange rynkowy publikuje ponownie cztery z nich dla botów ([bots.md](bots.md)).
+Warstwa infrastruktury ma jeden własny endpoint, `/gateway-health`, na który nginx odpowiada bez api. Cała reszta na porcie 8080 to API backendu. Wewnętrzna kolejka niesie wszystkie trzydzieści osiem zdarzeń integracyjnych wymienionych w [backend/messaging.md](backend/messaging.md#katalog-zdarzen), a exchange rynkowy publikuje ponownie cztery z nich dla botów ([bots/market-feed.md](bots/market-feed.md)).
 
 ## Decyzje
 
@@ -163,4 +163,4 @@ Dziś JWT wydaje Identity. Gdy pojawi się social login, MFA albo więcej typów
 - [performance.md](performance.md) - baseline k6 i każdy pomiar przed/po.
 - [ARCHITECTURE.md](ARCHITECTURE.md) - kontekst systemu i pipeline CI.
 - [backend/messaging.md](backend/messaging.md) - outbox, szew publishera i katalog zdarzeń.
-- [frontend.md](frontend.md), [bots.md](bots.md) - klienci zależni od tej warstwy.
+- [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md) - klienci zależni od tej warstwy.

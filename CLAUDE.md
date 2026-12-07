@@ -14,8 +14,8 @@ Bots/             Python market bot fleet, commands in Bots/CLAUDE.md
 Infrastructure/   nginx gateway, telemetry configuration, k6 scenarios, PgBouncer configuration, the OpenBao bootstrap (vault/), the gitignored secret files with their generator (secrets/) and the forced command of the production host (deploy/); Redis and RabbitMQ are defined in the root compose.yaml
 ```
 
-`Bots/` exists since 2026-11-18 and is described in `docs/en/bots.md` and `Bots/CLAUDE.md`.
-`Frontend/` exists since 2026-11-08 and is described in `docs/en/frontend.md` and `Frontend/CLAUDE.md`.
+`Bots/` exists since 2026-11-18 and is described in `docs/en/bots/README.md` and `Bots/CLAUDE.md`.
+`Frontend/` exists since 2026-11-08 and is described in `docs/en/frontend/README.md` and `Frontend/CLAUDE.md`.
 `Infrastructure/` exists since 2026-10-23 and is described in `docs/en/infrastructure.md`.
 
 ## Entry point

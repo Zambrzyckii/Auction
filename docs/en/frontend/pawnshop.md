@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/frontend/pawnshop.md](../../pl/frontend/pawnshop.md)
 
-The pawnshop is one page where a player buys premises, hires a clerk bot and watches its stock, while a canvas scene plays what the polls report. The clerks are rows driven by the host's `PawnshopKeeper`, not the scripted market bots of [bots.md](../bots.md). This chapter covers the shop poll and what a 404 on it means, the three prechecks, the bot and stock sections and the scene that stages the changes. The endpoints are described in [backend/pawnshop.md](../backend/pawnshop.md).
+The pawnshop is one page where a player buys premises, hires a clerk bot and watches its stock, while a canvas scene plays what the polls report. The clerks are rows driven by the host's `PawnshopKeeper`, not the scripted market bots of [bots/README.md](../bots/README.md). This chapter covers the shop poll and what a 404 on it means, the three prechecks, the bot and stock sections and the scene that stages the changes. The endpoints are described in [backend/pawnshop.md](../backend/pawnshop.md).
 
 ## Overview
 

@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/backend/casino.md](../../pl/backend/casino.md)
 
-`AuctionServer.Modules.Casino` is the first continuous money sink of the economy. Every game is statistically lost by the player, and the house edge takes a share of every chip wagered. Entry is free. The player exchanges wallet money 1:1 for casino chips through an asynchronous purchase saga with Wallets, plays european roulette and blackjack synchronously on the chip balance, and cashes chips out 1:1 back to the wallet. Cashed-out money never builds `LifetimeTurnover`, so the casino cannot farm the gates of the bank or the pawnshop. Eight endpoints live under `/api/casino`, all behind JWT. The server rolls every outcome and the Angular client only animates it (see [frontend.md](../frontend.md)).
+`AuctionServer.Modules.Casino` is the first continuous money sink of the economy. Every game is statistically lost by the player, and the house edge takes a share of every chip wagered. Entry is free. The player exchanges wallet money 1:1 for casino chips through an asynchronous purchase saga with Wallets, plays european roulette and blackjack synchronously on the chip balance, and cashes chips out 1:1 back to the wallet. Cashed-out money never builds `LifetimeTurnover`, so the casino cannot farm the gates of the bank or the pawnshop. Eight endpoints live under `/api/casino`, all behind JWT. The server rolls every outcome and the Angular client only animates it (see [frontend/casino.md](../frontend/casino.md)).
 
 ## Overview
 

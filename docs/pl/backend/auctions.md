@@ -134,7 +134,7 @@ Obietnica spójności, którą to kupuje: trzy anonimowe odczyty mogą być do j
 | konsumowane | `FundsLockedEvent` | `FundsLockedEventHandler`, inbox `AuctionsProcessedMessages`, porównuje `RequestId` z `PendingBidRequestId`. Niezgodność tylko prosi o zwrot, aukcja `Active` potwierdza ofertę i dopisuje wiersz `AuctionsBids`, a każdy inny status odrzuca ofertę oczekującą i prosi o zwrot |
 | konsumowane | `FundsLockRejectedEvent` | `FundsLockRejectedEventHandler`, inbox `AuctionsProcessedMessages`, woła `RejectPendingBid` tylko gdy `RequestId` się zgadza |
 
-`AuctionActivatedEvent` ma pustą listę adresatów w `IntegrationEventRecipients`, więc żaden moduł go nie konsumuje, ale nie jest nieużywane. Trasy push hosta zamieniają `AuctionActivatedEvent`, `AuctionFinishedEvent`, `BidPlacedEvent` i `AuctionCancelledEvent` w nudge'e `AuctionChanged` dla każdej podłączonej przeglądarki, a dwa pierwsze wysyłają też `AuctionListChanged`. Przy transporcie Rabbit te same cztery zdarzenia trafiają dodatkowo na exchange tematyczny `auctionserver.market`, który czytają boty rynkowe ([messaging.md](messaging.md), [../bots.md](../bots.md)).
+`AuctionActivatedEvent` ma pustą listę adresatów w `IntegrationEventRecipients`, więc żaden moduł go nie konsumuje, ale nie jest nieużywane. Trasy push hosta zamieniają `AuctionActivatedEvent`, `AuctionFinishedEvent`, `BidPlacedEvent` i `AuctionCancelledEvent` w nudge'e `AuctionChanged` dla każdej podłączonej przeglądarki, a dwa pierwsze wysyłają też `AuctionListChanged`. Przy transporcie Rabbit te same cztery zdarzenia trafiają dodatkowo na exchange tematyczny `auctionserver.market`, który czytają boty rynkowe ([messaging.md](messaging.md), [../bots/market-feed.md](../bots/market-feed.md)).
 
 ## Decyzje
 

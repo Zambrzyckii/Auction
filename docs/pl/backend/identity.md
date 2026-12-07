@@ -126,4 +126,4 @@ Zdarzenie konsumują trzy moduły, jak pokazuje mapa adresatów w [`IntegrationE
 - [README.md](README.md) - przegląd backendu, schematy i polityki uwierzytelniania, kontrakt błędów.
 - [messaging.md](messaging.md) - outbox i polityka ponowień.
 - [wallets.md](wallets.md) - portfel tworzony z `UserRegisteredEvent`.
-- [../bots.md](../bots.md) - do czego służą rola bota i endpoint provisioningu.
+- [../bots/accounts-and-gateway.md](../bots/accounts-and-gateway.md) - do czego służą rola bota i endpoint provisioningu.

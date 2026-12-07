@@ -14,7 +14,7 @@ Started on 2026-10-14 with the Compose file. On 2026-10-23 the Compose stack gre
 |---|---|---|---|
 | gateway | build `Frontend/` (`nginx:1.31.7-alpine`) | 8080 | the only entry point, serves the Angular bundle and proxies the api, described in [Gateway](#gateway) |
 | api | build `Backend/` | none (127.0.0.1:8081 with `compose.debug.yaml`) | the host, telemetry enabled through the `Observability` section, forwarded headers trusted from the `edge` network, non-root on a read-only filesystem |
-| bots | build `Bots/` (`python:3.14-slim`) | none | the market bot fleet behind the `bots` profile, 100 scripted accounts on the market feed and the gateway, 256 MB, read-only; the production override runs it without the profile from the GHCR image ([bots.md](bots.md)) |
+| bots | build `Bots/` (`python:3.14-slim`) | none | the market bot fleet behind the `bots` profile, 100 scripted accounts on the market feed and the gateway, 256 MB, read-only; the production override runs it without the profile from the GHCR image ([bots/operations.md](bots/operations.md)) |
 | postgres | postgres:16-alpine | 5436 | the one database |
 | pgbouncer | edoburu/pgbouncer:v1.26.1-p0 | none | transaction pooling between the api and postgres, described in [Connection pooling](#connection-pooling) |
 | pgbackup | prodrigestivill/postgres-backup-local:16-alpine | none | daily `pg_dump` straight to postgres with three-bucket rotation, see [Backups](#backups) |
@@ -76,7 +76,7 @@ Since phase seven the host runs the framework rate limiter (`Microsoft.AspNetCor
 
 ## Message broker
 
-RabbitMQ 4.1 carries two durable exchanges, declared idempotently by every connecting side through the host's `RabbitTopology`. The direct exchange `auctionserver.events` feeds the durable queue `auctionserver.deliveries`, the internal leg between the outbox processors and the delivery store: `RabbitEventPublisher` publishes persistent messages with the metadata in the AMQP `MessageId` and `Type` properties and the raw event JSON as the body, and returns only on the publisher confirm, while `RabbitDeliveryConsumer` feeds `DeliveryDispatcher.AcceptAsync` with manual acks, prefetch 20 and a 5 s cooldown before a failed message is requeued. The topic exchange `auctionserver.market` re-publishes the four public auction events with the type name as the routing key, the consume-only feed of the market bots ([bots.md](bots.md)). Retries and dead letters stay in the database (ADR-011), so the broker holds no DLX and an idle stack shows an empty queue. The transport switch is the host's fail-fast `Messaging` section, `InProcess` by default and `Rabbit` in Compose. The decision record is [ADR-013](adr/013-rabbitmq-transport.md).
+RabbitMQ 4.1 carries two durable exchanges, declared idempotently by every connecting side through the host's `RabbitTopology`. The direct exchange `auctionserver.events` feeds the durable queue `auctionserver.deliveries`, the internal leg between the outbox processors and the delivery store: `RabbitEventPublisher` publishes persistent messages with the metadata in the AMQP `MessageId` and `Type` properties and the raw event JSON as the body, and returns only on the publisher confirm, while `RabbitDeliveryConsumer` feeds `DeliveryDispatcher.AcceptAsync` with manual acks, prefetch 20 and a 5 s cooldown before a failed message is requeued. The topic exchange `auctionserver.market` re-publishes the four public auction events with the type name as the routing key, the consume-only feed of the market bots ([bots/market-feed.md](bots/market-feed.md)). Retries and dead letters stay in the database (ADR-011), so the broker holds no DLX and an idle stack shows an empty queue. The transport switch is the host's fail-fast `Messaging` section, `InProcess` by default and `Rabbit` in Compose. The decision record is [ADR-013](adr/013-rabbitmq-transport.md).
 
 ## Secrets
 
@@ -117,7 +117,7 @@ The `pgbackup` service dumps the database on the `@daily` schedule straight to p
 
 ## API
 
-The infrastructure layer has one endpoint of its own, `/gateway-health`, which nginx answers without the api. Everything else on port 8080 is the backend API. The internal queue carries all thirty-eight integration events listed in [backend/messaging.md](backend/messaging.md#event-catalog), and the market exchange re-publishes four of them for the bots ([bots.md](bots.md)).
+The infrastructure layer has one endpoint of its own, `/gateway-health`, which nginx answers without the api. Everything else on port 8080 is the backend API. The internal queue carries all thirty-eight integration events listed in [backend/messaging.md](backend/messaging.md#event-catalog), and the market exchange re-publishes four of them for the bots ([bots/market-feed.md](bots/market-feed.md)).
 
 ## Decisions
 
@@ -163,4 +163,4 @@ Identity issues the JWTs today. When social login, MFA or more client types arri
 - [performance.md](performance.md) - the k6 baseline and every before/after measurement.
 - [ARCHITECTURE.md](ARCHITECTURE.md) - the system context and the CI pipeline.
 - [backend/messaging.md](backend/messaging.md) - the outbox, the publisher seam and the event catalog.
-- [frontend.md](frontend.md), [bots.md](bots.md) - the clients that depend on this layer.
+- [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md) - the clients that depend on this layer.

@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/frontend/pawnshop.md](../../en/frontend/pawnshop.md)
 
-Lombard to jedna strona, na której gracz kupuje lokal, zatrudnia bota urzędnika i obserwuje jego zapas, a scena canvas odgrywa to, o czym mówią polle. Urzędnicy to wiersze obsługiwane przez `PawnshopKeeper` hosta, a nie skryptowe boty rynkowe z [bots.md](../bots.md). Ten rozdział opisuje poll lombardu i znaczenie 404 na nim, trzy prechecki, sekcje bota i zapasu oraz scenę, która inscenizuje zmiany. Endpointy opisuje [backend/pawnshop.md](../backend/pawnshop.md).
+Lombard to jedna strona, na której gracz kupuje lokal, zatrudnia bota urzędnika i obserwuje jego zapas, a scena canvas odgrywa to, o czym mówią polle. Urzędnicy to wiersze obsługiwane przez `PawnshopKeeper` hosta, a nie skryptowe boty rynkowe z [bots/README.md](../bots/README.md). Ten rozdział opisuje poll lombardu i znaczenie 404 na nim, trzy prechecki, sekcje bota i zapasu oraz scenę, która inscenizuje zmiany. Endpointy opisuje [backend/pawnshop.md](../backend/pawnshop.md).
 
 ## Przegląd
 

@@ -126,4 +126,4 @@ Three modules consume the event, as the recipient map in [`IntegrationEventRecip
 - [README.md](README.md) - backend overview, the authentication schemes and policies, the error contract.
 - [messaging.md](messaging.md) - outbox and retry policy.
 - [wallets.md](wallets.md) - the wallet created from `UserRegisteredEvent`.
-- [../bots.md](../bots.md) - what the bot role and the provisioning endpoint are for.
+- [../bots/accounts-and-gateway.md](../bots/accounts-and-gateway.md) - what the bot role and the provisioning endpoint are for.

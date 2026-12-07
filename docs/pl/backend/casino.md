@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/backend/casino.md](../../en/backend/casino.md)
 
-`AuctionServer.Modules.Casino` to pierwszy ciągły zlew pieniędzy w gospodarce. Każdą grę gracz statystycznie przegrywa, a przewaga kasyna zabiera udział z każdego postawionego żetonu. Wejście jest darmowe. Gracz wymienia pieniądze z portfela 1:1 na żetony kasyna przez asynchroniczną sagę zakupu z Wallets, gra w ruletkę europejską i blackjacka synchronicznie na saldzie żetonów, a żetony wypłaca 1:1 z powrotem do portfela. Wypłacone pieniądze nigdy nie budują `LifetimeTurnover`, więc kasynem nie da się farmić bramek banku ani lombardu. Osiem endpointów żyje pod `/api/casino`, wszystkie za JWT. Każdy wynik losuje serwer, a klient Angular tylko go animuje (zob. [frontend.md](../frontend.md)).
+`AuctionServer.Modules.Casino` to pierwszy ciągły zlew pieniędzy w gospodarce. Każdą grę gracz statystycznie przegrywa, a przewaga kasyna zabiera udział z każdego postawionego żetonu. Wejście jest darmowe. Gracz wymienia pieniądze z portfela 1:1 na żetony kasyna przez asynchroniczną sagę zakupu z Wallets, gra w ruletkę europejską i blackjacka synchronicznie na saldzie żetonów, a żetony wypłaca 1:1 z powrotem do portfela. Wypłacone pieniądze nigdy nie budują `LifetimeTurnover`, więc kasynem nie da się farmić bramek banku ani lombardu. Osiem endpointów żyje pod `/api/casino`, wszystkie za JWT. Każdy wynik losuje serwer, a klient Angular tylko go animuje (zob. [frontend/casino.md](../frontend/casino.md)).
 
 ## Przegląd
 
