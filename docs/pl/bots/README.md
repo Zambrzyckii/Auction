@@ -79,7 +79,7 @@ Obie sumy czytają `ledger.recent(500)`, ale ledger trzyma co najwyżej 100 wyni
 
 - Funkcje polityk w [`fleet/policies/`](../../../Bots/src/auction_bots/fleet/policies) decydują wyłącznie ze swoich argumentów. Nie importują IO ani zegara, i to samo dotyczy `control_step` dyrektora.
 - Każde żądanie HTTP idzie przez jeden `GatewayClient`, a jego kubełek i bramka logowania to jedyne bramki przed siecią. Kubełek sag to drugi `TokenBucket`, ale dotykają go tylko agenci i dyrektor.
-- Bot jest człowiekiem, gdy jego id nie ma w rejestrze. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) jest prawdziwe dla każdego id, które nie jest `None` i nie jest zarejestrowane, więc backend nie potrzebuje na to flagi.
+- Konto jest człowiekiem, gdy jego id nie ma w rejestrze. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) jest prawdziwe dla każdego id, które nie jest `None` i nie jest zarejestrowane, więc backend nie potrzebuje na to flagi.
 - Sekrety nie trafiają do logów ani do `repr`. Filtr logowania zastępuje klucz API i hasło AMQP, a wyprowadzone hasła botów są trzymane z dala przez `repr=False` na polu i przez to, że nigdy się ich nie loguje.
 - Flota niczego nie zmienia w `Backend/` ani `Frontend/`. Używa publicznego API, endpointów tylko dla botów i feedu rynkowego.
 

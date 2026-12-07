@@ -79,7 +79,7 @@ The two sums read `ledger.recent(500)`, but the ledger keeps at most 100 outcome
 
 - The policy functions in [`fleet/policies/`](../../../Bots/src/auction_bots/fleet/policies) decide from their arguments only. They import no IO and no clock, and the same holds for the director's `control_step`.
 - Every HTTP request goes through one `GatewayClient`, and its bucket and the login gate are the only gates in front of the network. The saga bucket is a second `TokenBucket`, but only agents and the director touch it.
-- A bot is human when its id is not in the registry. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) is true for any id that is not `None` and not registered, so the backend needs no flag for it.
+- An account is human when its id is not in the registry. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) is true for any id that is not `None` and not registered, so the backend needs no flag for it.
 - Secrets stay out of logs and `repr`. The logging filter replaces the API key and the AMQP password, and the derived bot passwords are kept out by `repr=False` on the field and by never being logged.
 - The fleet changes nothing in `Backend/` or `Frontend/`. It uses the public API, the bot-only endpoints and the market feed.
 

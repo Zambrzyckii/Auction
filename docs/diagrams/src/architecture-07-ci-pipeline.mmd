@@ -15,7 +15,7 @@ flowchart LR
     end
 
     Pg[("Testcontainers postgres:16-alpine<br/>one container per test fixture")]:::db
-    Ghcr["ghcr.io/zambrzyckii/auction, auction-gateway, auction-bots<br/>tags latest and the commit sha, a retag adds only the sha"]:::shared
+    Ghcr["ghcr.io/zambrzyckii/auction, auction-gateway, auction-bots<br/>tags latest and the commit sha, a retag adds only the sha"]:::external
     Prod["production host<br/>SSH forced command: auctions commit sha"]:::external
 
     Push --> Build --> Unit

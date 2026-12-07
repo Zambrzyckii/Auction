@@ -95,7 +95,7 @@ The suite runs through the `@angular/build:unit-test` builder, which `angular.js
 | `app.spec.ts` | 1 |
 | total | 158 |
 
-A text search for `it(` and `test(` counts about 2,070 cases, which is approximate because the pattern also matches parameterised forms. Shared test doubles live in [`src/testing/`](../../../Frontend/src/testing), a push client stub, a `localStorage` stub and a token fixture. The `frontend` job in [`ci.yml`](../../../.github/workflows/ci.yml) runs `npm ci`, `npx ng build` and `npx ng test --watch=false` on Node 26.
+A text search for `it(` and `test(` counts about 2,070 cases, which is approximate because the pattern does not match `it.each(`, whose calls expand into several tests at runtime, so the search undercounts. Shared test doubles live in [`src/testing/`](../../../Frontend/src/testing), a push client stub, a `localStorage` stub and a token fixture. The `frontend` job in [`ci.yml`](../../../.github/workflows/ci.yml) runs `npm ci`, `npx ng build` and `npx ng test --watch=false` on Node 26.
 
 ## Chapters
 

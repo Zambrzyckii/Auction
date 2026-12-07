@@ -95,7 +95,7 @@ Zestaw działa przez builder `@angular/build:unit-test`, który `angular.json` d
 | `app.spec.ts` | 1 |
 | razem | 158 |
 
-Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przybliżeniem, bo wzorzec łapie też formy parametryzowane. Wspólne atrapy testowe leżą w [`src/testing/`](../../../Frontend/src/testing), czyli atrapa klienta push, atrapa `localStorage` i fikstura tokena. Job `frontend` w [`ci.yml`](../../../.github/workflows/ci.yml) uruchamia `npm ci`, `npx ng build` i `npx ng test --watch=false` na Node 26.
+Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przybliżeniem, bo wzorzec nie łapie `it.each(`, którego wywołania rozwijają się w czasie działania w wiele testów, więc wyszukiwanie zaniża wynik. Wspólne atrapy testowe leżą w [`src/testing/`](../../../Frontend/src/testing), czyli atrapa klienta push, atrapa `localStorage` i fikstura tokena. Job `frontend` w [`ci.yml`](../../../.github/workflows/ci.yml) uruchamia `npm ci`, `npx ng build` i `npx ng test --watch=false` na Node 26.
 
 ## Rozdziały
 
