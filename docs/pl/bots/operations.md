@@ -59,7 +59,7 @@ docker compose --profile bots stop bots
 
 Wszystkie komendy biegną z korzenia repozytorium po tym, jak `./Infrastructure/secrets/gen-secrets.sh` utworzy pliki sekretów. Start trwa około 4 minuty, aż `logged_in` dojdzie do 100, na świeżej bazie i przy restarcie tak samo. Każdy bot robi dwa wywołania przez bramkę logowania 1,2 sekundy, wywołanie provisioningu, które odpowiada 409 dla istniejącego konta, i logowanie, a 200 wywołań przez bramkę trwa 240 sekund. Praca ticków jest potem rozłożona na `startup_ramp_s`, 600 sekund. Rotacja klucza API tworzy przy następnym starcie nową flotę kont, zobacz [accounts-and-gateway.md](accounts-and-gateway.md).
 
-Plik Compose ma też profil `loadtest` dla scenariuszy k6. Uruchomienie go razem z flotą sprawia, że oba dzielą budżet gatewaya na adres, więc liczby z k6 zawierałyby ruch floty ([performance.md](../performance.md)).
+Plik Compose ma też profil `loadtest` dla scenariuszy k6. Scenariusze celują bezpośrednio w `http://api:8080` i omijają gateway, więc nie dotykają budżetu floty na gatewayu, ale działająca flota nadal dokłada swoje obciążenie do tego samego API. Tylko `gateway-limits.js` idzie przez gateway ([performance.md](../performance.md)).
 
 ## Produkcja
 

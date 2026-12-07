@@ -59,7 +59,7 @@ docker compose --profile bots stop bots
 
 All commands run from the repository root after `./Infrastructure/secrets/gen-secrets.sh` has created the secret files. A start takes about 4 minutes until `logged_in` reaches 100, on a fresh database and on a restart alike. Each bot makes two calls through the 1.2 second login gate, the provisioning call that answers 409 for an existing account and the login, and 200 gated calls take 240 seconds. The tick work is then spread over `startup_ramp_s`, 600 seconds. Rotating the API key creates a new fleet of accounts at the next start, see [accounts-and-gateway.md](accounts-and-gateway.md).
 
-The Compose file also has a profile `loadtest` for the k6 scenarios. Running it together with the fleet makes both share the gateway's per-address budget, so the k6 numbers would include the fleet's traffic ([performance.md](../performance.md)).
+The Compose file also has a profile `loadtest` for the k6 scenarios. The scenarios target `http://api:8080` directly and bypass the gateway, so they do not touch the fleet's gateway budget, but a running fleet still adds its load to the same API. Only `gateway-limits.js` goes through the gateway ([performance.md](../performance.md)).
 
 ## Production
 
