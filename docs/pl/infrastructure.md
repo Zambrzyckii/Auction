@@ -91,7 +91,7 @@ Usługa `pgbackup` zrzuca bazę w harmonogramie `@daily` prosto do postgresa, z 
 - **API gateway nginx** (faza 2): wszedł 2026-10-23, zob. [Gateway](#gateway). Od 2026-12-04 produkcja stoi za krawędziowym Caddym hosta, który terminuje TLS ([deployment.md](deployment.md)).
 - **PgBouncer** (faza 3): wszedł 2026-10-24, zob. [Pooling połączeń](#pooling-połączeń). Migracje też idą przez poolera.
 - **Redis** (faza 4, weszła 2026-11-01): rozproszony poziom cache gorących odczytów aukcji za szwem modułu, samo TTL; szczegóły w [backend/auctions.md](backend/auctions.md) i [ADR-009](adr/009-hybrid-read-cache-in-auctions.md).
-- **RabbitMQ** (faza 5, weszła 2026-11-04): transport AMQP za `IIntegrationEventPublisher` plus rynkowy exchange tylko do konsumpcji dla botów. Ponowienia i martwe listy zostały w bazie, nie w brokerze (ADR-011); zob. [Broker komunikatów](#broker-komunikatow) i [ADR-013](adr/013-rabbitmq-transport.md).
+- **RabbitMQ** (faza 5, weszła 2026-11-04): transport AMQP za `IIntegrationEventPublisher` plus rynkowy exchange tylko do konsumpcji dla botów. Ponowienia i martwe listy zostały w bazie, nie w brokerze (ADR-011); zob. [Broker komunikatów](#broker-komunikatów) i [ADR-013](adr/013-rabbitmq-transport.md).
 - **OpenBao** (faza 6, weszła 2026-11-04): usługa sekretów czytana na starcie przez własny provider konfiguracji, z sekretami plikowymi compose dla kontenerów infrastruktury; zob. [Sekrety](#sekrety) i [ADR-014](adr/014-openbao-secrets.md).
 - **Hardening** (faza 7, weszła 2026-11-07): nierootowy obraz api tylko do odczytu z warstwowym restore, usługa `pgbackup` ze zweryfikowanym ćwiczeniem restore, budowa obrazu do GHCR w CI, limiter per użytkownik, poprawka awarii brokera w outboxie (zaktualizowany [ADR-013](adr/013-rabbitmq-transport.md)) z alertami Prometheusa, warunkowy GET awatarów, opcjonalny overlay Loki, Dependabot oraz notatki o k8s i OIDC poniżej. Plan jest ukończony.
 
@@ -117,7 +117,7 @@ Usługa `pgbackup` zrzuca bazę w harmonogramie `@daily` prosto do postgresa, z 
 
 ## API
 
-Warstwa infrastruktury ma jeden własny endpoint, `/gateway-health`, na który nginx odpowiada bez api. Cała reszta na porcie 8080 to API backendu. Wewnętrzna kolejka niesie wszystkie trzydzieści osiem zdarzeń integracyjnych wymienionych w [backend/messaging.md](backend/messaging.md#katalog-zdarzen), a exchange rynkowy publikuje ponownie cztery z nich dla botów ([bots/market-feed.md](bots/market-feed.md)).
+Warstwa infrastruktury ma jeden własny endpoint, `/gateway-health`, na który nginx odpowiada bez api. Cała reszta na porcie 8080 to API backendu. Wewnętrzna kolejka niesie wszystkie trzydzieści osiem zdarzeń integracyjnych wymienionych w [backend/messaging.md](backend/messaging.md#katalog-zdarzeń), a exchange rynkowy publikuje ponownie cztery z nich dla botów ([bots/market-feed.md](bots/market-feed.md)).
 
 ## Decyzje
 
