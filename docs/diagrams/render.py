@@ -34,9 +34,11 @@ PALETTE = {
     "#E2E8F0": "#334155", "#475569": "#94A3B8", "#0F172A": "#F1F5F9",  # shared (slate)
     "#F4F4F5": "#27272A", "#71717A": "#A1A1AA", "#27272A": "#F4F4F5",  # planned (zinc, dashed)
     "#F3E8FF": "#581C87", "#9333EA": "#C084FC", "#581C87": "#F3E8FF",  # db (purple)
+    "#F5F5F4": "#292524", "#57534E": "#A8A29E", "#292524": "#F5F5F4",  # external (stone, outside the repository)
     "#EEF2FF": "#1E1B4B", "#FFFBEB": "#451A03", "#F0FDF4": "#022C22",  # subgraph fills: host, identity, wallets
     "#F0F9FF": "#082F49", "#FFF1F2": "#4C0519", "#F8FAFC": "#1E293B", "#FAFAFA": "#18181B",  # subgraph fills: auctions, inventory, shared, planned
     "#F0FDFA": "#042F2E", "#F7FEE7": "#1A2E05", "#FDF4FF": "#4A044E", "#ECFEFF": "#083344",  # subgraph fills: warehouses, banking, pawnshop, casino
+    "#F5F3FF": "#2E1065", "#FAF5FF": "#3B0764", "#FAFAF9": "#1C1917",  # subgraph fills: profiles, db, external
 }
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 

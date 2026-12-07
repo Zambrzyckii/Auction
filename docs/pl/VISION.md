@@ -23,34 +23,33 @@ AuctionServer to zgamifikowany dom aukcyjny: zarejestrowani użytkownicy dostaj�
 | bot | konto z `Role.Bot`: zakładane kluczem API, tokeny 24-godzinne, może tworzyć przedmioty i dodawać środki |
 | zdarzenie integracyjne | rekord w `Shared.Integration/Events/`, który jeden moduł publikuje, a inne konsumują |
 | outbox, inbox | tabele per moduł, które czynią publikację atomową ze zmianą stanu, a konsumpcję idempotentną |
-| martwa wiadomość | wiersz outboxa, który zawiódł pięć razy i nie jest już ponawiany |
+| martwa wiadomość | wiersz, który zawiódł pięć razy i nie jest już ponawiany, wiersz doręczenia, gdy handler jednego adresata ciągle zawodzi, oraz wiersz outboxa, gdy zawodzi przekazanie do transportu |
 | saga | łańcuch zdarzeń między modułami bez centralnego koordynatora, każdy krok to lokalna transakcja |
 | snapshot przedmiotu | nazwa, rzadkość i cena oficjalna kopiowane na aukcję przy jej aktywacji |
 
 ## 3. Aktorzy
 
 - **Gracz** (`Role.User`): rejestruje się, loguje po 15-minutowy token, wystawia przedmioty, licytuje, craftuje i sprzedaje do sklepu.
-- **Bot** (`Role.Bot`): konto zakładane przez provisioning, z 24-godzinnym tokenem, które dodatkowo może wołać `POST /api/wallets/funds` i `POST /api/inventory/items`; przeznaczone dla planowanych botów rynkowych AI.
+- **Bot** (`Role.Bot`): konto zakładane przez provisioning, z 24-godzinnym tokenem, które dodatkowo może wołać `POST /api/wallets/funds` i `POST /api/inventory/items`; na tych kontach działa skryptowa flota botów rynkowych ([bots/README.md](bots/README.md)).
 - **Provisioner botów**: ktokolwiek, kto ma `Bots:ApiKey`; zakłada konta botów przez `POST /api/users/bots` i nie ma rekordu użytkownika.
 - `Role.Admin` istnieje w enumie, ale nigdy nie jest przypisywane ani sprawdzane.
 
 ## 4. Docelowy system
 
-Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15) i poprzedniego README; 2026-10-22 właściciel rozszerzył go o plan infrastruktury serwerowej. Diagram poniżej pokazuje pełny obraz, łącznie z częściami celowo odłożonymi z tyłu głowy. Ciągła obwódka działa dziś, przerywana jest celem.
+Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15) i poprzedniego README, a 2026-10-22 właściciel rozszerzył go o plan infrastruktury serwerowej. Każda część tego celu działa dziś, poza dwiema odłożonymi z tyłu głowy. System w takiej postaci, w jakiej działa, rysuje [diagram kontekstu systemu](ARCHITECTURE.md#kontekst-systemu), a spis komponentów leży w [ARCHITECTURE.md](ARCHITECTURE.md), więc ta sekcja wymienia tylko to, z czego cel się składa.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../diagrams/vision-01-target-architecture.dark.svg">
-  <img alt="Target architecture diagram" src="../diagrams/vision-01-target-architecture.svg">
-</picture>
+- **frontend Angular** jako interfejs użytkownika, wbudowany w obraz gatewaya ([frontend/README.md](frontend/README.md));
+- **gateway nginx** jako jedyny punkt wejścia dla frontendu i botów, niosący limity IP, limity rozmiaru body i kompresję, podczas gdy limity per użytkownik i CORS zostają w backendzie. Nasłuchuje na zwykłym HTTP, a na produkcji TLS kończy przed nim brzegowy Caddy hosta, poza tym repozytorium ([deployment.md](deployment.md));
+- **backend API**, czyli modular monolith, utrzymany jako jeden artefakt wdrożeniowy i oprzyrządowany OpenTelemetry;
+- **warstwa danych** wewnątrz sieci Compose: PostgreSQL za PgBouncerem (pooling transakcyjny, migracje też przez poolera), Redis jako rozproszony poziom cache gorących odczytów aukcji, SeaweedFS na awatary i OpenBao na sekrety, z codziennym `pg_dump` z `pgbackup` oraz, na produkcji, kopią zrzutów i awatarów poza hostem do Backblaze B2 przez `restic` ([infrastructure.md](infrastructure.md));
+- **RabbitMQ** jako transport zdarzeń integracyjnych opuszczających monolit, wpięty w szew `IIntegrationEventPublisher` i zasilający tego samego dyżurnego doręczania po stronie hosta (weszło 2026-11-04, domyślnie in-process, a w stacku Compose na RabbitMQ), który prowadzi ponowienia i martwe listy per adresat;
+- **skryptowe boty rynkowe** napisane w Pythonie, które nasłuchują zdarzeń rynkowych na własnej kolejce RabbitMQ i działają przez gateway, dowiezione 2026-11-19 jako flota z [ADR-018](adr/018-scripted-market-bots.md) ([bots/README.md](bots/README.md));
+- **stack obserwowalności** (OTel Collector, Prometheus, Tempo, Grafana) zasilany po OTLP w stacku deweloperskim i wyłączony na produkcji, z testami obciążeniowymi k6 jako narzędziem pomiaru każdej zmiany wydajnościowej.
 
-- **frontend Angular** jako interfejs użytkownika;
-- **gateway nginx** jako jedyny publikowany adres i punkt wejścia dla frontendu i botów, niosący TLS, limity IP, limity rozmiaru body i kompresję, podczas gdy limity per użytkownik i CORS zostają w backendzie;
-- **backend API**, czyli istniejący dziś modular monolith, utrzymany jako jeden artefakt wdrożeniowy i oprzyrządowany OpenTelemetry;
-- **warstwa danych** osiągalna tylko wewnątrz sieci Compose: PostgreSQL za PgBouncerem (pooling transakcyjny, migracje też przez poolera, kopie `pg_dump` z crona), Redis jako rozproszony poziom cache gorących odczytów aukcji, SeaweedFS na awatary i OpenBao na sekrety;
-- **RabbitMQ** jako transport zdarzeń integracyjnych opuszczających monolit, wpięty w szew `IIntegrationEventPublisher` i zasilający tego samego dyżurnego doręczania po stronie hosta (weszło 2026-11-04, domyślnie in-process, a w stacku Compose na RabbitMQ), który już prowadzi ponowienia i martwe listy per adresat;
-- **boty AI** napisane w Pythonie, które nasłuchują zdarzeń rynkowych na własnej kolejce RabbitMQ i działają przez gateway, dowiezione 2026-11-19 jako skryptowa flota z [ADR-018](adr/018-scripted-market-bots.md);
-- **stack obserwowalności** (OTel Collector, Prometheus, Tempo, Grafana) zasilany po OTLP, z testami obciążeniowymi k6 jako narzędziem pomiaru każdej zmiany wydajnościowej;
-- z tyłu głowy i celowo jeszcze nieplanowane: **Kubernetes** (Deploymenty z HPA, Ingress, operatory Postgresa i RabbitMQ) oraz opcjonalny **Keycloak/OIDC** zastępujący własnoręczne wydawanie JWT.
+Odłożone celowo, bez rozpoczętej pracy:
+
+- **Kubernetes**: Deploymenty z HPA, Ingress, operatory Postgresa i RabbitMQ, opisane w [infrastructure.md](infrastructure.md#przyszły-deployment-na-kubernetes);
+- opcjonalny **Keycloak/OIDC** zastępujący własnoręczne wydawanie JWT, opisany w [infrastructure.md](infrastructure.md#przyszły-dostawca-oidc).
 
 ## 5. Co istnieje dziś
 
@@ -62,7 +61,11 @@ Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15
 - Banking: stałe oferty pożyczek bramkowane skumulowanym obrotem portfela, asynchroniczne sagi udzielenia i pobrania z Wallets, jedna spłata w terminie zapadalności ściągana przez keepera, częściowe pobranie z jednorazową karą i automatycznymi ponowieniami, wcześniejsza ręczna spłata, inbox i outbox.
 - Pawnshop: lokal bramkowany skumulowanym obrotem portfela, skonfigurowana drabinka botów z jednym miejscem na bota, towar tworzony przez bota i wyceniany przez Inventory, okno wycofania, po którym następuje automatyczna sprzedaż za stały ułamek ceny, zdarzenia płatności i wypłat wymieniane z Wallets, inbox i outbox.
 - Casino: żetony wymieniane 1:1 z portfelem przez sagę zakupu i zdarzenia wypłat, ruletka europejska i blackjack grane synchronicznie na saldzie żetonów z przewagą kasyna gwarantowaną stałymi domeny, keeper wygaszający przeterminowane zakupy i pasujący porzucone rozdania, wypłaty wyłączone ze skumulowanego obrotu, inbox i outbox.
+- Profiles: profil na użytkownika, poziomy graczy odzwierciedlane z Wallets, awatary w SeaweedFS, konta społecznościowe per platforma, znajomi z zaproszeniami do wojen magazynowych i prezentami gotówkowymi przez otwarty endpoint przelewów oraz opcja profilu prywatnego, która ukrywa przed obcymi wszystko poza nazwą i awatarem; pierwszy moduł tylko do konsumpcji, z inboxem i bez outboxa.
 - Przekrojowo: pipeline FluentValidation, globalny kontrakt błędów, optymistyczna współbieżność, GitHub Actions CI z Testcontainers.
+- Frontend: klient Angular 22 z widokami dla każdego modułu, klientem push na Server-Sent Events i wyglądem w pixel arcie, serwowany przez gateway ([frontend/README.md](frontend/README.md)).
+- Boty rynkowe: pythonowa flota 100 skryptowych kont, która handluje przez gateway, część stacku Compose i produkcji ([bots/README.md](bots/README.md)).
+- Platforma: gateway nginx, PgBouncer, Redis, RabbitMQ, SeaweedFS i OpenBao w Compose, stack telemetrii w stacku deweloperskim, `pgbackup` oraz, na produkcji, `restic`, a także ciągłe wdrażanie każdego zielonego pusha do `main` za brzegowym Caddy hosta ([infrastructure.md](infrastructure.md), [deployment.md](deployment.md)).
 
 ## 6. Planowane dalej
 
@@ -78,11 +81,11 @@ Tego samego dnia właściciel zdecydował, że przed startem frontendu Angular b
 6. **Kasyno** z prostymi zabawowymi grami jak ruletka i blackjack (średnie, weszło 2026-10-17 jako moduł Casino: pieniądze z portfela wymieniane 1:1 na żetony, ruletka europejska i blackjack z przewagą kasyna zmierzoną symulacją, wypłaty wyłączone z obrotu, więc kasyno nie karmi bramek banku i lombardu; pierwszy ciągły zlew pieniędzy, bilansujący punkty 4 i 5).
 7. **Profile użytkowników**: znajomi, avatar, podpięte prawdziwe konta społecznościowe i opcja profilu prywatnego, który ukrywa wszystko poza zdjęciem profilowym (średnie, dotyka danych osobowych, więc prywatność jest częścią projektu od początku; dostarczone 2026-10-22 jako moduł Profiles z poziomami graczy napędzanymi obrotem i nagrodami poza konfiguracją, awatarami w SeaweedFS, kontami społecznościowymi per platforma, znajomymi z zaproszeniami do wojen magazynowych i prezentami gotówkowymi przez otwarty endpoint przelewów; opcja profilu prywatnego weszła tego samego dnia, ukrywając przed obcymi wszystko poza nazwą i awatarem, podczas gdy właściciel i zaakceptowani znajomi zachowują pełny widok).
 
-Planowane nadal po nich:
+Po nich nic nie jest planowane.
 
-- Boty rynkowe AI weszły na `main` 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), a przejście UI/UX w pixel arcie nad frontendem, wymieniane tu do 2026-11-29, weszło tego dnia po pracy na gałęzi `ui-ux` od 2026-11-17 (zobacz [CHANGELOG.md](CHANGELOG.md)). Nie zapisano tu dalszej pozycji.
+- Skryptowe boty rynkowe weszły na `main` 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), a przejście UI/UX w pixel arcie nad frontendem, wymieniane tu do 2026-11-29, weszło tego dnia po pracy na gałęzi `ui-ux` od 2026-11-17 (zobacz [CHANGELOG.md](CHANGELOG.md)). Ciągłe wdrażanie weszło 2026-11-21, a publiczny start za brzegowym Caddy 2026-12-04 (zobacz [deployment.md](deployment.md)). Jedyne otwarte cele to dwa odłożone z sekcji [4](#4-docelowy-system).
 
-RabbitMQ, wymieniany tu do 2026-11-04, wszedł tego dnia jako transport zdarzeń za `IIntegrationEventPublisher` z rynkowym exchange'em tylko do konsumpcji dla botów (zobacz [ADR-013](adr/013-rabbitmq-transport.md)). Frontend Angular, wymieniany tu do 2026-11-10, wszedł tego dnia jako widoki MVP na istniejącym API (zobacz [frontend.md](frontend.md)). Widoki dla pozostałych modułów, wymieniane tu do 2026-11-14, weszły tego dnia na tym samym API (zobacz [frontend.md](frontend.md)). Braki API z kanałem push na Server-Sent Events, wymieniane tu do 2026-11-15, weszły tego dnia z klientem Angular, który je konsumuje (zobacz [frontend.md](frontend.md) i [ADR-016](adr/016-server-sent-events-push.md)). Przejście UI/UX nie czekało na boty, biegło na własnej gałęzi od 2026-11-17 i weszło 2026-11-29 (zobacz [DECISIONS.md](DECISIONS.md)).
+RabbitMQ, wymieniany tu do 2026-11-04, wszedł tego dnia jako transport zdarzeń za `IIntegrationEventPublisher` z rynkowym exchange'em tylko do konsumpcji dla botów (zobacz [ADR-013](adr/013-rabbitmq-transport.md)). Frontend Angular, wymieniany tu do 2026-11-10, wszedł tego dnia jako widoki MVP na istniejącym API (zobacz [frontend/navigation.md](frontend/navigation.md)). Widoki dla pozostałych modułów, wymieniane tu do 2026-11-14, weszły tego dnia na tym samym API (zobacz [frontend/navigation.md](frontend/navigation.md)). Braki API z kanałem push na Server-Sent Events, wymieniane tu do 2026-11-15, weszły tego dnia z klientem Angular, który je konsumuje (zobacz [frontend/data-flow.md](frontend/data-flow.md) i [ADR-016](adr/016-server-sent-events-push.md)). Przejście UI/UX nie czekało na boty, biegło na własnej gałęzi od 2026-11-17 i weszło 2026-11-29 (zobacz [DECISIONS.md](DECISIONS.md)).
 
 ## 7. Zasady projektu
 
@@ -97,4 +100,4 @@ RabbitMQ, wymieniany tu do 2026-11-04, wszedł tego dnia jako transport zdarzeń
 - [ARCHITECTURE.md](ARCHITECTURE.md) - jak zbudowana jest istniejąca część.
 - [STATE.md](STATE.md) - gdzie projekt stoi w tej chwili.
 - [DECISIONS.md](DECISIONS.md) i [adr/](adr) - dlaczego jest zbudowany w ten sposób.
-- [frontend.md](frontend.md), [bots.md](bots.md), [infrastructure.md](infrastructure.md) - moduły planowane.
+- [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md), [infrastructure.md](infrastructure.md), [deployment.md](deployment.md) - klient, boty rynkowe, infrastruktura serwerowa i wdrażanie.

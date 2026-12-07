@@ -1,0 +1,48 @@
+flowchart TB
+
+    Market["Auction market through MarketState<br/>finished auctions and live listings"]:::client
+    Ledger["OutcomeLedger<br/>human_bought, human_sold, human_won_war<br/>the last 50 are used, each with its margin"]:::client
+    Lat["Saga latencies<br/>fleet-wide deque of the last 200"]:::client
+
+    subgraph Step ["Director.step(), every interval_s = 60 s"]
+        C["control_step<br/>needs 5 outcomes or more<br/>error = 0.15 - median margin<br/>no change when the error is within 0.03<br/>generosity += 0.5 x error, kept in 0 to 1"]:::client
+        L["liveness_step<br/>under 20 live: listing_rate x 1.25<br/>over 30 live: listing_rate x 0.75<br/>kept in 1.0 to 10.0"]:::client
+        S["saga_rate_step<br/>median over 12 s: rate / 2<br/>median under 9 s: back to 0.5 r/s<br/>otherwise unchanged"]:::client
+        K["Knobs.from_generosity<br/>buy_cap = 0.95 - 0.45 g<br/>sell_bonus = 1.0 + 0.6 g<br/>yield_base = 0.3 + 0.5 g<br/>listing_rate passes through"]:::client
+    end
+
+    Bucket["saga TokenBucket<br/>set_rate"]:::client
+    Agents["100 BotAgents<br/>decide_bid, listing allowance<br/>take the saga bucket before bids and listings"]:::client
+    Watcher["WarehouseWatcher<br/>human_cap, decide_raise"]:::client
+
+    Market -->|"human outcomes"| Ledger
+    Market -->|"live listings"| L
+    Ledger --> C
+    Lat --> S
+    C -->|"generosity"| K
+    L -->|"listing_rate"| K
+    S --> Bucket
+    K -->|"buy_cap, sell_bonus,<br/>yield_base, listing_rate"| Agents
+    K -->|"buy_cap, yield_base"| Watcher
+    Bucket -->|"limits the saga rate"| Agents
+    Agents -.->|"bids and listings<br/>shape the prices"| Market
+    Agents -.->|"saga latency of each<br/>confirmed bid"| Lat
+    Watcher -.->|"human_won_war"| Ledger
+
+    style Step fill:#EEF2FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
+
+    classDef client    fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
+    classDef host      fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
+    classDef identity  fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+    classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
+    classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
+    classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+    classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
+    classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

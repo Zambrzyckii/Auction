@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 This file covers the Angular client in `Frontend/`. The backend reference is `Backend/CLAUDE.md`,
-the API contract a client must handle is `docs/en/frontend.md` with `docs/en/backend/README.md`,
+the API contract a client must handle is `docs/en/frontend/README.md` with `docs/en/backend/README.md`,
 and the stack decision is `docs/en/adr/015-angular-frontend-stack.md`.
 
 ## Commands

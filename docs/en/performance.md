@@ -53,7 +53,7 @@ The bot fleet is a client of the stack, not a change to it, so this entry record
 - Bids follow listings. Bots bid on a fleet listing only until one of them stands one below the cap under the official price, so the bid rate is a few bids per new listing and fell with the listing rate from 25 a minute to 1. A human in the market raises it, because every human listing draws an opening bid at the official price within the reaction delays.
 - The saga median held at 7.29 to 7.30 s for the whole window, under the 12 s line at which `saga_rate_step` halves the saga bucket, so the bucket never moved. That is the pipeline the hardening entry measured, two polls and the bids TTL, seen from the client side.
 - The container used 47.5 MiB of its 256 MiB and 0.7 % CPU at the end of the window. The eight outboxes and the delivery table had zero dead rows before and after, with 10 and then 1 row in flight, and `auctionserver_outbox_dead_total` had no series at all, because a counter appears only on its first increment.
-- Through the probe's player the fleet paid 108 over the official price for one item and took 44 for an item capped at 63, the mercy rules on the live stack. Top-ups added 278 k to bot wallets in the window, the cost of bots buying from bots with wallets refilled through the bots API, listed in [bots.md](bots.md) as a known gap.
+- Through the probe's player the fleet paid 108 over the official price for one item and took 44 for an item capped at 63, the mercy rules on the live stack. Top-ups added 278 k to bot wallets in the window, the cost of bots buying from bots with wallets refilled through the bots API, listed in [bots/README.md](bots/README.md#known-gaps) as a known gap.
 
 ## Hardening — 2026-11-07, commit `d766780`
 

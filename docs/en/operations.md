@@ -1,16 +1,18 @@
 # Operations
 
-Hands-on procedures for running the compose stack. Every step on this page was exercised against the live stack on 2026-11-04.
+> English version. Polish 1:1 counterpart: [../pl/operations.md](../pl/operations.md)
+
+Hands-on procedures for running the compose stack. The secret files, the dev vault lifecycle without the reseeder, the unseal drill, the database backups and the restore drill were exercised against the live stack on 2026-11-04. The outbox revival came with the hardening of 2026-11-07, the bot fleet on 2026-11-19, and the vault reseeder and the off-host copies on 2026-12-04, so the 2026-11-04 run did not cover them.
 
 ## Secret files
 
-`Infrastructure/secrets/gen-secrets.sh` creates everything the stack needs. Run it once before the first `docker compose up`. Six random values land in `*.secret` files, and two derived files are rebuilt on every run, the PgBouncer userlist and the RabbitMQ defaults config. Existing `.secret` files are never overwritten, so re-running is safe.
+`Infrastructure/secrets/gen-secrets.sh` creates everything the stack needs. Run it once before the first `docker compose up`. Seven random values land in `*.secret` files, three placeholders for the Backblaze values sit beside them for the production host to overwrite, and two derived files are rebuilt on every run, the PgBouncer userlist and the RabbitMQ defaults config. Existing `.secret` files are never overwritten, so re-running is safe.
 
 Git ignores the whole directory except the generator and the `*.example` templates.
 
 The stack consumes the files in three ways.
 
-- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and both vault containers read the dev root token.
+- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and all three vault containers read the dev root token.
 - Plain read-only mounts for the two derived files. PgBouncer gets `pgbouncer-userlist.txt` as its `auth_file`, RabbitMQ gets `rabbitmq-defaults.conf` as a `conf.d` entry (the image hard-rejects the `RABBITMQ_DEFAULT_PASS_FILE` variable, so a config file is the supported route).
 - `vault-init` reads the same files and seeds the application secrets into OpenBao under `secret/auction/api`.
 
@@ -91,7 +93,7 @@ The eight outbox tables are `OutboxMessages` (Auctions), `IdentityOutboxMessages
 
 ## Running the bot fleet
 
-The market bot fleet is the Compose service `bots` behind the `bots` profile, so a plain `docker compose up -d` never starts it. The production override takes the service out of the profile and pins the fleet at 100, so the deployed stack always runs it ([deployment.md](deployment.md#production-override)). `docker compose --profile bots up -d --build bots` builds `Bots/Dockerfile` and starts 100 bots, `BOTS_FLEET_SIZE=10 docker compose --profile bots up -d bots` starts a smaller fleet for a laptop, `docker compose logs -f bots` shows JSON lines with one `fleet summary` a minute, and `docker compose --profile bots stop bots` stops it. The fleet mounts the same `bots-api-key.secret` the api reads as `Bots:ApiKey` and the `rabbitmq-password.secret`. Rerunning `gen-secrets.sh` rotates the key, and the next start provisions a new fleet of accounts because the identities embed the key's fingerprint, while the old accounts stay in the database with their wallets and items. Do not run the `bots` and `loadtest` profiles together: both share the gateway's per-address budget and the k6 thresholds were measured without the fleet. The live probe `Bots/scripts/live_probe.py` checks a running fleet end to end, see [bots.md](bots.md#running-the-fleet).
+The market bot fleet is the Compose service `bots` behind the `bots` profile, so a plain `docker compose up -d` never starts it. The production override takes the service out of the profile and pins the fleet at 100, so the deployed stack always runs it ([deployment.md](deployment.md#production-override)). `docker compose --profile bots up -d --build bots` builds `Bots/Dockerfile` and starts 100 bots, `BOTS_FLEET_SIZE=10 docker compose --profile bots up -d bots` starts a smaller fleet for a laptop, `docker compose logs -f bots` shows JSON lines with one `fleet summary` a minute, and `docker compose --profile bots stop bots` stops it. The fleet mounts the same `bots-api-key.secret` the api reads as `Bots:ApiKey` and the `rabbitmq-password.secret`. Rerunning `gen-secrets.sh` rotates the key, and the next start provisions a new fleet of accounts because the identities embed the key's fingerprint, while the old accounts stay in the database with their wallets and items. Do not run the `bots` and `loadtest` profiles together: both share the gateway's per-address budget and the k6 thresholds were measured without the fleet. The live probe `Bots/scripts/live_probe.py` checks a running fleet end to end, see [bots/operations.md](bots/operations.md).
 
 ## Troubleshooting
 

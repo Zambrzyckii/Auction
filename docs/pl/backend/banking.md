@@ -13,7 +13,7 @@
 | Opcje | `Application/Options/BankingOptions.cs` (`BankingOptions`, `LoanOfferDefinition`) |
 | Handlery zdarzeń | `Application/Handlers/LoanApprovedEventHandler.cs`, `LoanRejectedEventHandler.cs`, `LoanRepaymentCollectedEventHandler.cs` |
 | Domena | [`Domain/Entities/Loan.cs`](../../../Backend/src/AuctionServer.Modules.Banking/Domain/Entities/Loan.cs), `Domain/Enums/LoanStatus.cs`, [`Domain/Exceptions/BankingExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Banking/Domain/Exceptions/BankingExceptions.cs) |
-| Infrastruktura | `Persistence/` (`BankingDbContext`, `BankingRepository`, `Migrations/`), `Configuration/`, `Inbox/`, [`Background/BankKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Banking/Infrastructure/Background/BankKeeper.cs) |
+| Infrastruktura | `Persistence/` (`BankingDbContext`, `BankingRepository`, `Migrations/`), `Configuration/` (mapowania pożyczki, outboxa i inboxa, to ostatnie w `ProcessedMessageConfiguration`), [`Background/BankKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Banking/Infrastructure/Background/BankKeeper.cs) |
 
 [`BankingModuleExtensions.AddBankingModule`](../../../Backend/src/AuctionServer.Modules.Banking/BankingModuleExtensions.cs) przyjmuje connection string i instancję `BankingOptions` i waliduje ją na starcie: oferty niepuste z unikalnymi nazwami do 64 znaków, `Principal > 0`, `0 < InterestRate <= 1`, `Term >= 10 s`, `RequiredTurnover >= 0`, `PenaltyRate` w przedziale `[0, 1]`, `CollectionRetryInterval > 0` oraz zarówno `ApprovalTimeout`, jak i `CollectionPendingTimeout` co najmniej 10 minut (horyzont dead letter, zobacz Decyzje). Rejestruje `BankingDbContext`, hosted services `OutboxProcessor<BankingDbContext>` (przez `AddOutboxProcessor`) i `BankKeeper`, singleton opcji oraz `IBankingRepository` jako scoped. Jak Wallets moduł czyta i pisze przez EF Core (bez Dappera): zapytania używają `AsNoTracking`, zapisy ładują śledzoną pożyczkę chronioną tokenem współbieżności `Version`.
 
@@ -28,7 +28,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Banking --startup-
 dotnet test tests/AuctionServer.Modules.Banking.Tests
 ```
 
-Migracje żyją w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Banking/Infrastructure/Persistence/Migrations): `20261015110057_Initial_Banking` tworzy wszystkie trzy tabele z filtrowanym unikalnym indeksem.
+Migracje żyją w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Banking/Infrastructure/Persistence/Migrations). `20261015110057_Initial_Banking` tworzy wszystkie trzy tabele z filtrowanym unikalnym indeksem, a po niej idą `20261101143646_Add_Outbox_Lease` i `20261205123046_Tune_Outbox_Autovacuum`, która surowym SQL-em ustawia parametry autovacuum tabeli `BankingOutboxMessages` (zob. [messaging.md](messaging.md)).
 
 ## Konfiguracja
 
@@ -51,7 +51,7 @@ Cała sekcja `Banking` z `appsettings.json` binduje się do `BankingOptions`; br
 | `Id` | `integer` | klucz główny, identity |
 | `PublicLoanId` | `uuid` | unikalny identyfikator publiczny, używany w trasach i zdarzeniach |
 | `UserId` | `uuid` | unikalny dopóki `Status IN (0, 1, 2, 3)` - jedna otwarta pożyczka na gracza, surowe liczby całkowite w filtrze, nigdy nie renumeruj `LoanStatus` |
-| `OfferName` | `text(64)` | snapshot oferty |
+| `OfferName` | `varchar(64)` | snapshot oferty |
 | `Principal`, `RequiredTurnover` | `numeric(18,2)` | snapshot |
 | `InterestRate`, `PenaltyRate` | `numeric(5,4)` | snapshot |
 | `Term` | `interval` | snapshot |
@@ -64,7 +64,7 @@ Cała sekcja `Banking` z `appsettings.json` binduje się do `BankingOptions`; br
 | `LastCollectionRequestedOn` | `timestamptz?` | granica ponowienia i przerwania; decyduje też, czy pobranie jest wczesne, czy późne, w `ApplyCollection` |
 | `OverdueSince` | `timestamptz?` | znacznik naliczonej kary, ustawiany raz, nigdy czyszczony |
 | `RepaidOn` | `timestamptz?` | ustawiane, gdy `Outstanding` dochodzi do zera |
-| `RejectionReason` | `text(256)?` | z Wallets albo od keepera |
+| `RejectionReason` | `varchar(256)?` | z Wallets albo od keepera |
 | `Version` | `uuid` | token współbieżności odnawiany każdą metodą mutującą |
 
 `Outstanding => TotalDue + Penalty - AmountRepaid` jest liczone w encji i niemapowane. `BankingOutboxMessages` i `BankingProcessedMessages` to tabele outboxa i inboxa modułu.
@@ -77,8 +77,8 @@ Wszystkie cztery trasy wymagają JWT.
 |---|---|---|---|
 | `GET /api/bank/offers` | - | 200 z listą `LoanOfferDto` prosto z konfiguracji (bez bazy): nazwa, kapitał, oprocentowanie, `TotalDue` policzone z góry przez `Loan.ComputeTotalDue`, termin, wymagany obrót | `GetOffersQueryHandler` |
 | `GET /api/bank/loans` | - | 200 z listą `LoanDto` wołającego, najnowsze pierwsze, maksymalnie 50 | `GetLoansQueryHandler` |
-| `POST /api/bank/loans` | `{ offerName }` | 201 z `PublicLoanId` natychmiast; zatwierdzenie jest asynchroniczne - odrzucenie (niewystarczający obrót) pojawia się w GET po ~6-9 s. Nieznana oferta odpowiada 404 przed sprawdzeniem otwartej pożyczki, więc literówka nie może ujawnić stanu konta; druga otwarta pożyczka odpowiada 409 przez filtrowany unikalny indeks | `CreateLoanCommandHandler` |
-| `POST /api/bank/loans/{id}/repayments` | puste body | 202; pobranie jest asynchroniczne. Cudza pożyczka odpowiada 404 dokładnie jak brakująca, przed jakimkolwiek strażnikiem encji, więc nie da się sondować id pożyczek; `LoanCollectionInProgressException` i `LoanAlreadyRepaidException` odpowiadają 409 | `RepayLoanCommandHandler` |
+| `POST /api/bank/loans` | `{ offerName }` | 201 z `PublicLoanId` natychmiast; zatwierdzenie jest asynchroniczne - odrzucenie (niewystarczający obrót) pojawia się w GET po obiegu sagi, czyli po dwóch cyklach outboxa i dwóch cyklach doręczania, w najgorszym razie do 12 s (zob. [ARCHITECTURE.md](../ARCHITECTURE.md)). Nieznana oferta odpowiada 404 przed sprawdzeniem otwartej pożyczki, więc literówka nie może ujawnić stanu konta; druga otwarta pożyczka odpowiada 409 przez filtrowany unikalny indeks | `CreateLoanCommandHandler` |
+| `POST /api/bank/loans/{id}/repayments` | puste body | 202; pobranie jest asynchroniczne. Cudza pożyczka odpowiada 404 dokładnie jak brakująca, przed jakimkolwiek strażnikiem encji, więc nie da się sondować id pożyczek; `LoanCollectionInProgressException` i `LoanAlreadyRepaidException` odpowiadają 409, tak samo jak pożyczka nadal w `PendingApproval` albo już `Rejected` (`InvalidLoanStateTransitionException`) | `RepayLoanCommandHandler` |
 
 ## Zdarzenia
 
@@ -92,9 +92,11 @@ Wszystkie cztery trasy wymagają JWT.
 
 Spóźnione odpowiedzi do pożyczki, która już poszła dalej, nie są tolerowane: handlery nie łapią `InvalidLoanStateTransitionException`, więc wiadomość jest ponawiana i trafia do martwych widocznie, zamiast zostać po cichu pominięta.
 
+Trzy zdarzenia wokół pożyczki mają też trasę push w `PushRoutes` hosta, a każdy nudge wychodzi w chwili przekazania zdarzenia do doręczenia, zanim jakikolwiek konsument zadziała. `LoanRepaymentRequestedEvent` (pisane przez Banking) wysyła `LoanChanged` do pożyczkobiorcy. `LoanApprovedEvent` i `LoanRepaymentCollectedEvent` (oba pisane przez Wallets) wysyłają `WalletChanged`. `LoanRejectedEvent` i `LoanRequestedEvent` nie mają trasy. Mechanizm push opisuje [messaging.md](messaging.md).
+
 ## Keeper
 
-[`BankKeeper`](../../../Backend/src/AuctionServer.Modules.Banking/Infrastructure/Background/BankKeeper.cs) to `BackgroundService` z pętlą 5000 ms. Każdy cykl wykonuje cztery zamiatania w kolejności najpierw siatek bezpieczeństwa, każde ładujące najwyżej 50 pożyczek i zapisujące mutacje agregatów razem z wierszami outboxa w jednym `SaveChangesAsync`: odrzuca pożyczki `PendingApproval` starsze niż `ApprovalTimeout` ("Approval timed out"), przerywa pożyczki `CollectionPending` starsze niż `CollectionPendingTimeout` (`AbortCollection` zwraca pożyczkę do `Active` albo `Overdue` według `OverdueSince` i niczego nie nalicza - zgubiona wiadomość nie jest winą gracza), zleca pobranie dla pożyczek `Active` z `DueOn` w przeszłości oraz ponawia pożyczki `Overdue`, których ostatnie żądanie jest starsze niż `CollectionRetryInterval`. Keeper nie ma testów zgodnie z konwencją repozytorium; każda decyzja żyje w `Loan` i jest tam testowana.
+[`BankKeeper`](../../../Backend/src/AuctionServer.Modules.Banking/Infrastructure/Background/BankKeeper.cs) to `BackgroundService` z pętlą 5000 ms. Każdy cykl wykonuje cztery zamiatania w kolejności najpierw siatek bezpieczeństwa, każde ładujące najwyżej 50 pożyczek i zapisujące w jednym `SaveChangesAsync`. Dwa zamiatania pobrań zapisują wiersze outboxa razem ze zmianą agregatu, a dwa zamiatania timeoutów zapisują tylko stan pożyczki. Po kolei odrzucają pożyczki `PendingApproval` starsze niż `ApprovalTimeout` ("Approval timed out"), przerywają pożyczki `CollectionPending` starsze niż `CollectionPendingTimeout`, zlecają pobranie dla pożyczek `Active` z `DueOn` w przeszłości oraz ponawiają pożyczki `Overdue`, których ostatnie żądanie jest starsze niż `CollectionRetryInterval`. `AbortCollection` zwraca pożyczkę do `Active` albo `Overdue` według `OverdueSince` i niczego nie nalicza, bo zgubiona wiadomość nie jest winą gracza. Keeper nie ma testów zgodnie z konwencją repozytorium, a każda decyzja żyje w `Loan` i jest tam testowana.
 
 ## Decyzje
 

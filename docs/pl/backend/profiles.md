@@ -14,7 +14,7 @@
 | Handlery zdarzeń | `Application/Handlers/UserRegisteredEventHandler.cs`, `PlayerLevelledUpEventHandler.cs` |
 | Szew storage | [`Application/Interfaces/IAvatarStorage.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Application/Interfaces/IAvatarStorage.cs), [`Infrastructure/Storage/S3AvatarStorage.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Infrastructure/Storage/S3AvatarStorage.cs) |
 | Domena | [`Domain/Entities/UserProfile.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/Entities/UserProfile.cs), [`SocialLink.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/Entities/SocialLink.cs), [`Friendship.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/Entities/Friendship.cs), [`WarehouseInvite.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/Entities/WarehouseInvite.cs), [`Domain/SocialLinkPolicy.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/SocialLinkPolicy.cs), [`Domain/FriendshipPair.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/FriendshipPair.cs), [`Domain/AvatarImage.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/AvatarImage.cs), `Domain/Enums/` (`SocialPlatform`, `FriendshipStatus`), [`Domain/Exceptions/ProfilesExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Profiles/Domain/Exceptions/ProfilesExceptions.cs) |
-| Infrastruktura | `Persistence/` (`ProfilesDbContext`, `ProfilesRepository`, `Migrations/`), `Configuration/`, `Inbox/`. Bez folderu `Background/`: moduł nie uruchamia żadnego hosted service |
+| Infrastruktura | `Persistence/` (`ProfilesDbContext`, `ProfilesRepository`, `Migrations/`), `Configuration/` (mapowania profilu, znajomości, zaproszenia i inboxa, to ostatnie w `ProcessedMessageConfiguration`, i brak mapowania outboxa), `Storage/`. Nie ma folderu `Background/`, bo moduł nie uruchamia żadnego hosted service |
 
 [`ProfilesModuleExtensions.AddProfilesModule`](../../../Backend/src/AuctionServer.Modules.Profiles/ProfilesModuleExtensions.cs) przyjmuje connection string i instancję `ProfilesOptions` i waliduje ją z góry: sekcje `Avatar`, `Invites` i `Storage` muszą istnieć, `MaxBytes` w `[1 KiB, 5 MiB]`, `Lifetime` co najmniej minuta, `ServiceUrl` jako absolutny url http lub https (sprawdzenie schematu ma znaczenie, `Uri.TryCreate` chętnie parsuje `seaweedfs:8333` ze schematem `seaweedfs`) i nazwa bucketa od 3 do 63 znaków. Metoda rejestruje `ProfilesDbContext`, singleton opcji, scoped `IProfilesRepository` oraz singleton `IAvatarStorage`. Nie rejestruje żadnych hosted services, co czyni Profiles pierwszym modułem bez `OutboxProcessor`a; zobacz [messaging.md](messaging.md).
 
@@ -39,7 +39,7 @@ Cała sekcja `Profiles` z `appsettings.json` binduje się do `ProfilesOptions`, 
 
 | Klucz | Domyślnie | Działanie |
 |---|---|---|
-| `Profiles:Avatar:MaxBytes` | `2097152` | maksymalny rozmiar pliku awatara, walidowany w `[1 KiB, 5 MiB]`; endpoint ogranicza body żądania do tej wartości plus 8 KiB narzutu multipart |
+| `Profiles:Avatar:MaxBytes` | `2097152` | maksymalny rozmiar pliku awatara, walidowany w `[1 KiB, 5 MiB]`; sam endpoint ogranicza body żądania do tej wartości plus 8 KiB narzutu multipart, zanim odczyta formularz |
 | `Profiles:Invites:Lifetime` | `00:15:00` | jak długo widoczne jest zaproszenie magazynowe, walidowane `>= 1 min`; wygasanie jest odczytowe, nic nie działa w tle |
 | `Profiles:Storage:ServiceUrl` | `http://localhost:8333` | bramka S3 SeaweedFS; Compose nadpisuje na `http://seaweedfs:8333` |
 | `Profiles:Storage:Bucket` | `auctionserver-avatars` | tworzony leniwie przy pierwszym uploadzie |
@@ -52,16 +52,16 @@ Cała sekcja `Profiles` z `appsettings.json` binduje się do `ProfilesOptions`, 
 | Kolumna | Typ | Uwagi |
 |---|---|---|
 | `UserId` | `uuid` | klucz główny, publiczne id użytkownika z Identity |
-| `Username` | `text(64)` | snapshot z `UserRegisteredEvent`, fallback `Player` dla starych payloadów bez nazwy; relacje zawsze po id |
+| `Username` | `varchar(64)` | snapshot z `UserRegisteredEvent`, fallback `Player` dla starych payloadów bez nazwy; relacje zawsze po id |
 | `Level` | `integer` | nakładany z `PlayerLevelledUpEvent`, monotonicznie |
 | `IsPrivate` | `boolean` | domyślnie `false`; profil prywatny pokazuje obcym tylko nazwę i awatar |
-| `AvatarContentType?` | `text(32)` | typ ze sniffowania, nigdy deklaracja klienta |
-| `AvatarHash?` | `text(64)` | SHA-256 zapisanych bajtów, hex; napędza cache-buster `?v=` i ETag |
+| `AvatarContentType?` | `varchar(32)` | typ ze sniffowania, nigdy deklaracja klienta |
+| `AvatarHash?` | `varchar(64)` | SHA-256 zapisanych bajtów, hex; napędza cache-buster `?v=` i ETag |
 | `AvatarUpdatedOn?` | `timestamptz` | |
 | `CreatedOn` | `timestamptz` | |
 | `Version` | `uuid` | token współbieżności, regenerowany przez każdą metodę mutującą |
 
-`ProfilesSocialLinks` (owned przez profil): złożony klucz główny (`ProfileUserId`, `Platform`), `Url` `text(200)`, kasowanie kaskadowe z profilu. `SocialPlatform` (`Twitch = 0` ... `Website = 7`) jest zapisywany jako liczba i nigdy nie przenumerowywany.
+`ProfilesSocialLinks` jest owned przez profil, ze złożonym kluczem głównym (`ProfileUserId`, `Platform`), `Url` `varchar(200)`, kasowanie kaskadowe z profilu. `SocialPlatform` (`Twitch = 0` ... `Website = 7`) jest zapisywany jako liczba i nigdy nie przenumerowywany.
 
 `ProfilesFriendships`:
 
@@ -79,7 +79,7 @@ Cała sekcja `Profiles` z `appsettings.json` binduje się do `ProfilesOptions`, 
 
 ## API
 
-Wszystkie szesnaście tras wymaga JWT poza pobraniem awatara, które od 2026-11-15 jest anonimowe.
+Wszystkie szesnaście tras wymaga JWT poza pobraniem awatara, które od 2026-11-15 jest anonimowe. Gdy limiter jest włączony, `PUT /api/profiles/me/avatar` liczy się do bucketu `uploads` per użytkownik, a każda inna trasa zapisu do `writes`, natomiast GET-y, także pobranie awatara, nigdy nie są limitowane (zob. [infrastructure.md](../infrastructure.md#limity-per-użytkownik)).
 
 | Metoda i trasa | Żądanie | Odpowiedź | Handler |
 |---|---|---|---|
@@ -91,7 +91,7 @@ Wszystkie szesnaście tras wymaga JWT poza pobraniem awatara, które od 2026-11-
 | `PUT /api/profiles/me/privacy` | `{ isPrivate }` | 204; idempotentnie, ustawienie wartości już obowiązującej nie rusza tokenu `Version` | `SetProfilePrivacyCommandHandler` |
 | `PUT /api/profiles/me/avatar` | multipart `file` | 200; endpoint sam ogranicza body i czyta formularz, bajty są sniffowane, deklarowany typ ignorowany. 400 za wszystko poza jpeg, png i webp, 413 ponad limit rozmiaru, 503 gdy storage nieosiągalny | `UploadAvatarCommandHandler` |
 | `DELETE /api/profiles/me/avatar` | brak | 204, idempotentnie | `DeleteAvatarCommandHandler` |
-| `GET /api/profiles/{publicUserId}/avatar` | brak, bez JWT | 200 streamując bajty ze sniffowanym `Content-Type`, `X-Content-Type-Options: nosniff`, `ETag` z hasha i `Cache-Control: public, max-age=86400`; 404 bez awatara albo gdy obiekt zniknął ze storage | `GetAvatarQueryHandler` |
+| `GET /api/profiles/{publicUserId}/avatar` | brak, bez JWT | 200 streamując bajty ze sniffowanym `Content-Type`, `X-Content-Type-Options: nosniff`, `ETag` z hasha i `Cache-Control: public, max-age=86400`. 304 bez body i z tymi samymi nagłówkami, gdy `If-None-Match` niesie aktualny hash (pasuje też słaby tag `W/` albo `*`), a storage nie jest dotykany. 404 bez awatara albo gdy obiekt zniknął ze storage | `GetAvatarQueryHandler` |
 | `POST /api/profiles/friends/requests` | `{ userId }` | 201 z `publicFriendshipId` i `status`. Krzyżowe zaproszenie (cel już zaprosił wołającego) auto-akceptuje i zwraca istniejącą relację jako `Accepted`. 400 za samego siebie, 404 za nieznanego gracza, 409 za duplikat albo pełną listę znajomych (100) | `RequestFriendshipCommandHandler` |
 | `POST /api/profiles/friends/requests/{publicFriendshipId}/accept` | brak | 200; akceptować może tylko adresat, każdy inny dostaje 404, więc trasa niczego nie zdradza | `AcceptFriendRequestCommandHandler` |
 | `POST /api/profiles/friends/requests/{publicFriendshipId}/decline` | brak | 200; kasuje wiersz, więc późniejsze ponowne zaproszenie działa. Tylko adresat, inni dostają 404 | `DeclineFriendRequestCommandHandler` |
@@ -133,18 +133,18 @@ Nazwa pozostaje widoczna celowo: i tak pojawia się na listach znajomych innych 
 | konsumowane | `UserRegisteredEvent` | `UserRegisteredEventHandler` tworzy profil ze snapshotem nazwy; `Username` null (stare payloady sprzed istnienia pola) dostaje fallback `Player`. Idempotentnie przez inbox, profil i wiersz inboxa zapisują się razem |
 | konsumowane | `PlayerLevelledUpEvent` | `PlayerLevelledUpEventHandler` ładuje profil (brak profilu rzuca 404, więc zdarzenie retryuje i dead-letteruje, widoczna porażka zamiast cichego pominięcia) i nakłada absolutny poziom monotonicznie |
 
-Moduł niczego nie publikuje. Konta społecznościowe, awatary, znajomi i zaproszenia to synchroniczne zapisy wewnątrz modułu, więc Profiles jest pierwszym modułem z inboxem bez outboxa.
+Moduł niczego nie publikuje. Konta społecznościowe, awatary, znajomi i zaproszenia to synchroniczne zapisy wewnątrz modułu, więc Profiles jest pierwszym modułem z inboxem bez outboxa. Z tego samego powodu nie ma własnej trasy push. Host kieruje `PlayerLevelledUpEvent` jako nudge `WalletChanged` do gracza w chwili przekazania (zob. [wallets.md](wallets.md)), więc zmieniony profil dociera do klienta tylko przez GET.
 
 ## Decyzje
 
-- Moduł wyłącznie konsumujący. Profiles nie posiada faktu potrzebnego innemu modułowi, więc nie niesie outboxa, `OutboxProcessor`a ani keepera i jako jedyny moduł nie referencuje `Shared.Infrastructure`; przyszły publikator doda referencję i zarejestruje własną instancję procesora.
+- Moduł wyłącznie konsumujący. Profiles nie posiada faktu potrzebnego innemu modułowi, więc nie niesie outboxa, `OutboxProcessor`a ani keepera i używa `Shared.Infrastructure` tylko dla inboxa. Przyszły publikator doda tabelę outboxa i zarejestruje własną instancję procesora.
 - Poziomy żyją w Wallets, prezentacja w Profiles. Nagroda musi być atomowa z pieniędzmi, więc logika poziomów siedzi obok `LifetimeTurnover` za tym samym zapisem, a Profiles tylko odbija wynik.
 - SeaweedFS za szwem. `IAvatarStorage` trzyma typy AWS z dala od Domain i Application; dialekt S3 czyni storage wymienialnym (MinIO, prawdziwe S3) przez zmianę jednego adaptera i jednej sekcji opcji.
 - Object storage trzyma bajty, PostgreSQL trzyma fakty. Storage jest odpytywany wyłącznie po stabilnym kluczu `avatars/{userId:N}`; wszystko, po czym API filtruje albo wersjonuje (typ, hash, data), jest kolumną profilu, bo magazyn w stylu S3 nie umie filtrować po metadanych.
 - Sniffing treści ponad deklarowane typy. `Content-Type` klienta kontroluje atakujący; decydują magic bytes, SVG jest zakazane jako XSS, a proxy dodaje `nosniff`, żeby przeglądarki nie zgadywały.
 - Pieniądze znajomych zostają w Wallets. Prezenty używają otwartego endpointu przelewów, który już dziś omija opłaty i obrót, więc zero nowej ścieżki pieniędzy i nowej bramy do audytu.
 - Zaproszenia są wskaźnikami. Bez rezerwacji miejsca i bez sagi z Warehouses; nieświeże zaproszenie kosztuje jeden klik w martwe lobby, rezerwacja kosztowałaby protokół między modułami.
-- Nazwa użytkownika jest snapshotem. Nic dziś nie aktualizuje nazw (`UpdateCredentials` bez wywołań), nazwy nie są unikalne, a każda relacja używa id; przyszła zmiana nazwy to nowe zdarzenie, nie join do Identity.
+- Nazwa użytkownika jest snapshotem. Nic dziś nie aktualizuje nazw (`UpdateCredentials` bez wywołań). Nazwy użytkowników są unikalne w Identity od 2026-11-14, ale każda relacja używa id, więc przyszła zmiana nazwy to nowe zdarzenie, nie join do Identity.
 - Prywatność to reguła odczytu, nie zmiana danych (decyzja właściciela, 2026-10-22). Zaakceptowani znajomi widzą pełny profil prywatny, bo znajomość wymaga zgody obu stron, a obcy zachowuje nazwę, bo listy znajomych i oczekujące zaproszenia i tak ją ujawniają; ukrycie jej w jednej trasie byłoby fałszywą obietnicą.
 - Wyszukiwanie po nazwie bez indeksu (2026-11-15). `SearchProfileSummariesAsync` wykonuje `ILIKE 'prefix%'` z escapowanymi `\`, `%` i `_` w zapytaniu i jawnym `ESCAPE '\'`; zwykły B-tree nie obsłuży prefiksu bez rozróżniania wielkości liter, a indeks wyrażeniowy wymagałby surowego SQL w migracji, więc przy skali projektu (dziesiątki profili) skan sekwencyjny jest zaakceptowany, a walidator ogranicza zapytanie do 2 do 32 znaków i 20 wierszy.
 
@@ -154,7 +154,7 @@ Zaakceptowane ryzyka, zapisane przez właściciela 2026-10-22:
 - Gracze zarejestrowani przed modułem nie mają profilu: ich `GET /api/profiles/{id}` to 404, a ich zdarzenia poziomów dead-letterują. Stanowisko repozytorium to czyszczenie bazy dev, widoczna porażka bije ciche pominięcie.
 - Zaproszenie może wskazywać wojnę, która się zapełniła albo skończyła, a wygasłe wiersze leżą w tabeli do następnego czyszczenia przy tworzeniu.
 - Awatary zachowują metadane EXIF (bez re-enkodowania w v1), GET awatara jest anonimowy od 2026-11-15 (URL awatara da się zgadnąć z id użytkownika, co reguła prywatności i tak akceptuje), SeaweedFS to jeden kontener z lokalnym wolumenem, a zgubiony obiekt zamienia awatar profilu w 404.
-- Brak rate limitu na zaproszenia znajomych i brak block listy w v1; odrzucenie kasuje wiersz, więc ten sam gracz może zapytać ponownie.
+- Brak osobnego rate limitu dla zaproszeń znajomych i brak block listy w v1. Przy włączonym limiterze zaproszenie liczy się tylko do ogólnego bucketu `writes` per użytkownik, a odrzucenie kasuje wiersz, więc ten sam gracz może zapytać ponownie.
 
 ## Powiązane dokumenty
 

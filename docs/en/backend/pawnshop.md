@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/backend/pawnshop.md](../../pl/backend/pawnshop.md)
 
-`AuctionServer.Modules.Pawnshop` gives an established player a source of passive income. Once the lifetime wallet turnover reaches the configured threshold the player can buy premises, and the premises hold one bot. On a fixed interval the bot "buys" goods (in reality the server spawns them, priced by Inventory), keeps each item in stock for a fixed window and then sells it automatically. A sold item disappears from the economy and the owner receives a fixed share of its price. Within the window the owner can withdraw an item instead, and it becomes an ordinary Inventory item worth its full price. Bot goods never touch the auction market. The only sinks are one-time purchases (premises, bots and the bot replaced by an upgrade), so the pawnshop is a faucet whose rate is set entirely by configuration. Five endpoints live under `/api/pawnshop`, all behind JWT.
+`AuctionServer.Modules.Pawnshop` gives an established player a source of passive income. Once the lifetime wallet turnover reaches the configured threshold the player can buy premises, and the premises hold one bot. On a fixed interval the bot "buys" goods (in reality the server spawns them, priced by Inventory), keeps each item in stock for a fixed window and then sells it automatically. A sold item disappears from the economy and the owner receives a fixed share of its price. Within the window the owner can withdraw an item instead, and it becomes an ordinary Inventory item worth its full price. Bot goods never touch the auction market. These bots are rows driven by `PawnshopKeeper`, not the scripted market bots described in [bots/README.md](../bots/README.md). The only sinks are one-time purchases (premises, bots and the bot replaced by an upgrade), so the pawnshop is a faucet whose rate is set entirely by configuration. Five endpoints live under `/api/pawnshop`, all behind JWT.
 
 ## Overview
 
@@ -13,7 +13,7 @@
 | Options | `Application/Options/PawnshopOptions.cs` (`PawnshopOptions`, `BotTierDefinition`) |
 | Event handlers | `Application/Handlers/PawnshopPaymentCompletedEventHandler.cs`, `PawnshopPaymentRejectedEventHandler.cs`, `PawnshopStockedEventHandler.cs` |
 | Domain | [`Domain/Entities/Shop.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Domain/Entities/Shop.cs), [`Domain/Entities/StockItem.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Domain/Entities/StockItem.cs) (with the `PayoutBatch` record), `Domain/Enums/` (`ShopStatus`, `StockItemStatus`, `PawnshopRarity`), [`Domain/Exceptions/PawnshopExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Domain/Exceptions/PawnshopExceptions.cs) |
-| Infrastructure | `Persistence/` (`PawnshopDbContext`, `PawnshopRepository`, `Migrations/`), `Configuration/`, `Inbox/`, [`Background/PawnshopKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Background/PawnshopKeeper.cs) |
+| Infrastructure | `Persistence/` (`PawnshopDbContext`, `PawnshopRepository`, `Migrations/`), `Configuration/` (the shop, stock item, outbox and inbox mappings, the inbox one in `ProcessedMessageConfiguration`), [`Background/PawnshopKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Background/PawnshopKeeper.cs) |
 
 [`PawnshopModuleExtensions.AddPawnshopModule`](../../../Backend/src/AuctionServer.Modules.Pawnshop/PawnshopModuleExtensions.cs) takes the connection string and a `PawnshopOptions` instance and validates it up front. The checks require `PremisesPrice > 0`, `PremisesRequiredTurnover >= 0`, `StockSellDelay` within `[30 s, 7 d]`, both `StockRequestTimeout` and `PaymentTimeout` at least 10 minutes (the dead-letter horizon, see Decisions) and at least one bot tier. Tier names must be unique ignoring case and at most 64 characters long, rarities must be defined and unique across tiers, and every tier needs `Price > 0`, `SpawnInterval >= 10 s`, `PayoutRate` within `[0.01, 1)` and `StockSellDelay <= SpawnInterval * 100`. The method registers `PawnshopDbContext`, the shared `OutboxProcessor<PawnshopDbContext>` (through `AddOutboxProcessor`) and `PawnshopKeeper` hosted services, the options singleton and `IPawnshopRepository` as scoped. Like Banking the module reads and writes through EF Core. Queries use `AsNoTracking`, writes load tracked entities guarded by their `Version` concurrency tokens.
 
@@ -28,7 +28,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Pawnshop --startup
 dotnet test tests/AuctionServer.Modules.Pawnshop.Tests
 ```
 
-Migrations live in [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Persistence/Migrations). `20261015145524_Initial_Pawnshop` creates the shops table with the filtered unique index plus the outbox and inbox tables, `20261015152831_Add_Pawnshop_Bot` adds the bot and pending-bot snapshot columns with `NextSpawnOn` and its index, `20261015153604_Add_Pawnshop_Stock` adds the pending stock-request columns and the `PawnshopStockItems` table, and `20261015161815_Set_Pawnshop_Stock_Rate_Precision` narrows `PendingStockPayoutRate` to `numeric(5,4)` like the other rates.
+Migrations live in [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Persistence/Migrations). `20261015145524_Initial_Pawnshop` creates the shops table with the filtered unique index plus the outbox and inbox tables, `20261015152831_Add_Pawnshop_Bot` adds the bot and pending-bot snapshot columns with `NextSpawnOn` and its index, `20261015153604_Add_Pawnshop_Stock` adds the pending stock-request columns and the `PawnshopStockItems` table, `20261015161815_Set_Pawnshop_Stock_Rate_Precision` narrows `PendingStockPayoutRate` to `numeric(5,4)` like the other rates, `20261101143649_Add_Outbox_Lease` adds the lease column to the outbox table and `20261205123057_Tune_Outbox_Autovacuum` sets the autovacuum storage parameters of `PawnshopOutboxMessages` with raw SQL (see [messaging.md](messaging.md)).
 
 ## Configuration
 
@@ -64,10 +64,10 @@ The default ladder pays out 0.5 of the price on every tier. Hourly income is `36
 | `Status` | `integer` | `PendingPayment = 0`, `Active = 1`, `Rejected = 2` |
 | `RequestedOn` | `timestamptz` | when the premises were requested, orders GET to the newest pawnshop |
 | `ActivatedOn` | `timestamptz?` | set when the premises payment completes |
-| `RejectionReason` | `text(256)?` | from Wallets or the keeper. Reused for a rejected bot purchase and cleared by the next purchase or a completed payment |
+| `RejectionReason` | `varchar(256)?` | from Wallets or the keeper. Reused for a rejected bot purchase and cleared by the next purchase or a completed payment |
 | `PendingPaymentId`, `PendingPaymentRequestedOn` | `uuid?`, `timestamptz?` | the one payment in flight. A reply must carry this id, and both rejection and expiry clear it |
-| `BotTierName`, `BotRarity`, `BotSpawnInterval`, `BotPayoutRate`, `BotPurchasedOn` | `text(64)?`, `integer?`, `interval?`, `numeric(5,4)?`, `timestamptz?` | snapshot of the installed bot |
-| `PendingBotTierName`, `PendingBotRarity`, `PendingBotSpawnInterval`, `PendingBotPayoutRate` | `text(64)?`, `integer?`, `interval?`, `numeric(5,4)?` | snapshot of the bot being paid for, frozen at request time |
+| `BotTierName`, `BotRarity`, `BotSpawnInterval`, `BotPayoutRate`, `BotPurchasedOn` | `varchar(64)?`, `integer?`, `interval?`, `numeric(5,4)?`, `timestamptz?` | snapshot of the installed bot |
+| `PendingBotTierName`, `PendingBotRarity`, `PendingBotSpawnInterval`, `PendingBotPayoutRate` | `varchar(64)?`, `integer?`, `interval?`, `numeric(5,4)?` | snapshot of the bot being paid for, frozen at request time |
 | `NextSpawnOn` | `timestamptz?` | when the keeper requests the next spawn. With `Status` in a composite index for the spawn sweep |
 | `PendingStockRequestId`, `PendingStockRequestedOn` | `uuid?`, `timestamptz?` | the one spawn request in flight |
 | `PendingStockPayoutRate` | `numeric(5,4)?` | the bot's payout rate frozen for the goods of that request |
@@ -81,7 +81,7 @@ The default ladder pays out 0.5 of the price on every tier. Hourly income is `36
 | `PublicStockItemId` | `uuid` | unique public identifier, used in the withdraw route and the withdrawn event |
 | `PublicPawnshopId` | `uuid` | the owning pawnshop, no foreign key |
 | `UserId` | `uuid` | the owner, copied from the pawnshop so the ownership check needs no join. With `Status` in a composite index |
-| `Name` | `text(100)` | `Pawned {Rarity} Good` |
+| `Name` | `varchar(100)` | `Pawned {Rarity} Good` |
 | `Rarity` | `integer` | `PawnshopRarity`, a local copy of Inventory's `ItemRarity` |
 | `Price` | `numeric(18,2)` | full price quoted by Inventory, also the price of a withdrawn item |
 | `PayoutRate` | `numeric(5,4)` | frozen per item from the request that spawned it |
@@ -101,7 +101,7 @@ All five routes require a JWT.
 |---|---|---|---|
 | `GET /api/pawnshop/offers` | none | 200 with `PawnshopOffersDto` straight from configuration (no database): premises price and turnover threshold, `StockSellDelay` and the tier list | `GetOffersQueryHandler` |
 | `GET /api/pawnshop` | none | 200 with the caller's newest pawnshop, `Rejected` included with its reason. It carries the installed bot, the name of a bot being paid for, `NextSpawnOn` and the stock (every `InStock` item ordered by `SellAfter` plus the 20 most recently resolved with their `PayoutAmount`). 404 when the player never asked for premises | `GetPawnshopQueryHandler` |
-| `POST /api/pawnshop` | empty body | 201 with `PublicPawnshopId` at once. The payment is asynchronous, so a rejection (turnover or funds) shows up in GET after two outbox polls. A second live pawnshop answers 409 through the filtered unique index | `OpenPawnshopCommandHandler` |
+| `POST /api/pawnshop` | empty body | 201 with `PublicPawnshopId` at once. The payment is asynchronous, so a rejection (turnover or funds) shows up in GET after the saga round trip of two outbox polls and two delivery polls. A second live pawnshop answers 409 through the filtered unique index | `OpenPawnshopCommandHandler` |
 | `POST /api/pawnshop/bot` | `{ tierName }` | 202, the payment is asynchronous. An unknown tier answers 404 before the pawnshop lookup, so a typo cannot reveal account state. 404 without a live pawnshop. 409 when the premises are still being paid for, another payment is in flight or the tier is not strictly higher than the installed bot | `BuyBotCommandHandler` |
 | `POST /api/pawnshop/stock/{id}/withdraw` | empty body | 202, the item reaches Inventory asynchronously. A foreign item answers 404 exactly like a missing one, before any state guard, so stock ids cannot be probed. 409 when the item is no longer in stock or its window has closed | `WithdrawStockItemCommandHandler` |
 
@@ -118,6 +118,8 @@ All five routes require a JWT.
 | published | `PawnshopItemWithdrawnEvent` | written by `WithdrawStockItemCommandHandler` in the same save as the item change. Consumed by Inventory, which mints an `Available` item for the owner at the stock price through `Item.CreateWithPrice` |
 
 Late replies are not tolerated. A payment reply whose `PaymentId` differs from `PendingPaymentId`, or a stock reply whose `RequestId` differs from `PendingStockRequestId`, throws `InvalidShopStateTransitionException`. The handlers do not catch it, so the message retries and dead-letters visibly instead of being skipped silently.
+
+Three of the events around a pawnshop also have a push route in the host's `PushRoutes`, and each nudge goes out when the event is handed off for delivery, before any consumer has run. `PawnshopPayoutEvent` and `PawnshopItemWithdrawnEvent` (both written by Pawnshop) send `PawnshopChanged` to the owner. `PawnshopPaymentCompletedEvent` (written by Wallets) sends `WalletChanged`. The payment request, the rejection and the two stock events have no route. The push mechanism is described in [messaging.md](messaging.md).
 
 ## The keeper
 

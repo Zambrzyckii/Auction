@@ -6,10 +6,10 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 
 ## 1. Repozytorium i git
 
-- Jedna długowieczna gałąź, `main`; praca nad funkcją została raz zmergowana przez merge request GitLaba (`Create-Identity-Endpoint`), poza tym commity idą bezpośrednio.
+- Jedna długowieczna gałąź, `main`. Praca idzie na krótkich gałęziach funkcji nazwanych od zmiany (`outbox-factory`, `image-retag`) i trafia do `main` przez pull request na GitHubie, na którym przed mergem działa CI.
 - Komunikaty commitów to krótkie angielskie zdania opisujące zmianę (`Add inbox to Inventory Module`), bez prefiksów typu.
-- Sekrety nigdy nie trafiają do repozytorium: connection string, klucz JWT i klucz API botów żyją w user secrets albo zmiennych środowiskowych; `.env` jest ignorowany, a `.env.example` dokumentuje dwie zmienne, których nic jeszcze nie czyta.
-- `bin/`, `obj/`, `.idea/` i `CLAUDE.md` są ignorowane; `AuctionServer.sln.DotSettings.user` jest śledzony.
+- Sekrety nigdy nie trafiają do repozytorium. Hasła dla stosu Compose generuje `Infrastructure/secrets/gen-secrets.sh`, uruchamiany raz ręcznie albo przez CI, do ignorowanego przez git katalogu `Infrastructure/secrets/`, api czyta swoje sekrety aplikacyjne z OpenBao, a uruchomienie poza Compose bierze je z user secrets albo zmiennych środowiskowych.
+- `bin/`, `obj/`, `.idea/`, `.env`, cache'e Pythona i wirtualne środowisko, wyniki k6 oraz wygenerowane pliki sekretów są ignorowane. Cztery pliki `CLAUDE.md` (korzeń repozytorium, `Backend/`, `Frontend/` i `Bots/`) oraz `Backend/AuctionServer.sln.DotSettings.user` są śledzone.
 
 ## 2. Dokumentacja
 
@@ -24,7 +24,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 ## 3. Konwencje kodu
 
 - Jeden moduł to jeden `.csproj` z `Presentation/`, `Application/`, `Domain/` i `Infrastructure/`; host podpina go przez `Add<Name>Module` i `Map<Name>Endpoints`.
-- Moduły referencują `AuctionServer.Shared.Integration` dla kontraktów oraz, gdy publikują, `AuctionServer.Shared.Infrastructure` dla implementacji outboxa; nigdy nie referencują się nawzajem i nigdy nie odpytują tabel innego modułu.
+- Każdy moduł referencuje `AuctionServer.Shared.Integration` dla kontraktów oraz `AuctionServer.Shared.Infrastructure` dla implementacji outboxa i inboxa (Profiles używa go tylko dla inboxa). Moduły nigdy nie referencują się nawzajem i nigdy nie odpytują tabel innego modułu.
 - Zdarzenia integracyjne to typy `record` z `Guid EventId` jako pierwszym parametrem, rejestrowane po nazwie w `IntegrationEventTypes`; `Id` wiersza outboxa to `EventId` zdarzenia.
 - Wyjątki domenowe to klasy zagnieżdżone w jednym statycznym kontenerze na moduł (`AuctionExceptions`, `WalletExceptions`, `InventoryException`, `IdentityException`) dziedziczącym po `AppException(message, statusCode)`; endpointy nie zawierają try/catch.
 - Walidatory leżą obok swojej komendy (`<Command>Validator : AbstractValidator<Command>`), używają przeciążeń z lambdą dla reguł zależnych od czasu i są wykonywane przez `ValidationBehaviour`.
@@ -41,11 +41,11 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 - Każdy moduł ma jeden projekt xUnit z testami offline (`Application/`, `Domain/`, `Infrastructure/`) i namespace `IntegrationTests/`, który działa na PostgreSQL uruchamianym przez Testcontainers (`postgres:16-alpine` przez wspólną stałą `TestDatabase.Image`), nigdy na zamockowanej bazie.
 - Fixtury integracyjne to fixtury kolekcji o nazwie `<Module>PostgresFixture`; testy na poziomie API używają `WebApplicationFactory<Program>` (`CustomApi`).
 - Metody testowe mają nazwy `Method_WhenCondition_ShouldResult` i układ arrange, act, assert.
-- CI uruchamia testy offline Auctions w `unit-tests`, całą resztę w `integration-tests`, `nginx -t` na konfiguracji gatewaya w `gateway-config` i build Angulara z Vitestem w `frontend`, a każdy job musi przejść.
+- CI działa przy każdym pushu i pull requeście do `main`. `build` kompiluje solucję, `unit-tests` uruchamia testy offline Auctions, `integration-tests` całą resztę, `gateway-config` uruchamia `nginx -t` na konfiguracji gatewaya dev i edge, `compose-config` waliduje `compose.yaml` osobno i z nakładką produkcyjną, `frontend` buduje Angulara i uruchamia Vitest, `bots` uruchamia ruff i pytest, a `image` buduje trzy obrazy i publikuje je tylko przy pushu do `main`. `deploy` następuje przy pushu i czeka na wszystkie pozostałe, a każdy job musi przejść.
 
 ## 5. Konfiguracja i sekrety
 
-- Ustawienia są czytane przez `IConfiguration`; wartości lokalne pochodzą z `dotnet user-secrets` na `src/AuctionServer.Api`, CI i kontenery używają zmiennych środowiskowych z `__`.
+- Ustawienia są czytane przez `IConfiguration`. Wartości lokalne pochodzą z `dotnet user-secrets` na `src/AuctionServer.Api`, CI i kontenery używają zmiennych środowiskowych z `__`, a przy włączonej sekcji `Vault` OpenBao jest dodawany jako ostatnie źródło, więc jego wartości wygrywają ze zmiennymi środowiskowymi.
 - Klucze wymagane: `ConnectionStrings:DefaultConnection`, `Jwt:Key` (co najmniej 32 znaki), `Bots:ApiKey`, `Wallets:StartingFunds`; `Jwt:Issuer` i `Jwt:Audience` mają domyślne wartości w `appsettings.json`.
 - Migracje są aplikowane przez `dotnet ef database update` w developmencie. Host aplikuje je też przy starcie, gdy `Database:MigrateOnStartup` jest true, co `compose.yaml` ustawia dla kontenera api.
 

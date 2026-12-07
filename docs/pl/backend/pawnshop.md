@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/backend/pawnshop.md](../../en/backend/pawnshop.md)
 
-`AuctionServer.Modules.Pawnshop` daje doświadczonemu graczowi źródło pasywnego dochodu. Gdy skumulowany obrót portfela osiągnie skonfigurowany próg, gracz może kupić lokal, a w lokalu pracuje jeden bot. W stałym interwale bot "kupuje" towar (w rzeczywistości serwer go tworzy, a wycenia Inventory), trzyma każdy przedmiot w magazynie przez stałe okno, a potem sprzedaje go automatycznie. Sprzedany przedmiot znika z gospodarki, a właściciel dostaje stały ułamek jego ceny. W oknie właściciel może zamiast tego wycofać przedmiot, który staje się zwykłym przedmiotem Inventory wartym pełną cenę. Towar botów nigdy nie dotyka rynku aukcji. Jedynymi zlewami są jednorazowe zakupy (lokal, boty i bot wymieniony przy ulepszeniu), więc lombard jest kranem, którego tempo wyznacza wyłącznie konfiguracja. Pięć endpointów żyje pod `/api/pawnshop`, wszystkie za JWT.
+`AuctionServer.Modules.Pawnshop` daje doświadczonemu graczowi źródło pasywnego dochodu. Gdy skumulowany obrót portfela osiągnie skonfigurowany próg, gracz może kupić lokal, a w lokalu pracuje jeden bot. W stałym interwale bot "kupuje" towar (w rzeczywistości serwer go tworzy, a wycenia Inventory), trzyma każdy przedmiot w magazynie przez stałe okno, a potem sprzedaje go automatycznie. Sprzedany przedmiot znika z gospodarki, a właściciel dostaje stały ułamek jego ceny. W oknie właściciel może zamiast tego wycofać przedmiot, który staje się zwykłym przedmiotem Inventory wartym pełną cenę. Towar botów nigdy nie dotyka rynku aukcji. Te boty to wiersze obsługiwane przez `PawnshopKeeper`, a nie skryptowe boty rynkowe opisane w [bots/README.md](../bots/README.md). Jedynymi zlewami są jednorazowe zakupy (lokal, boty i bot wymieniony przy ulepszeniu), więc lombard jest kranem, którego tempo wyznacza wyłącznie konfiguracja. Pięć endpointów żyje pod `/api/pawnshop`, wszystkie za JWT.
 
 ## Przegląd
 
@@ -13,7 +13,7 @@
 | Opcje | `Application/Options/PawnshopOptions.cs` (`PawnshopOptions`, `BotTierDefinition`) |
 | Handlery zdarzeń | `Application/Handlers/PawnshopPaymentCompletedEventHandler.cs`, `PawnshopPaymentRejectedEventHandler.cs`, `PawnshopStockedEventHandler.cs` |
 | Domena | [`Domain/Entities/Shop.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Domain/Entities/Shop.cs), [`Domain/Entities/StockItem.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Domain/Entities/StockItem.cs) (z rekordem `PayoutBatch`), `Domain/Enums/` (`ShopStatus`, `StockItemStatus`, `PawnshopRarity`), [`Domain/Exceptions/PawnshopExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Domain/Exceptions/PawnshopExceptions.cs) |
-| Infrastruktura | `Persistence/` (`PawnshopDbContext`, `PawnshopRepository`, `Migrations/`), `Configuration/`, `Inbox/`, [`Background/PawnshopKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Background/PawnshopKeeper.cs) |
+| Infrastruktura | `Persistence/` (`PawnshopDbContext`, `PawnshopRepository`, `Migrations/`), `Configuration/` (mapowania lombardu, przedmiotu zapasu, outboxa i inboxa, to ostatnie w `ProcessedMessageConfiguration`), [`Background/PawnshopKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Background/PawnshopKeeper.cs) |
 
 [`PawnshopModuleExtensions.AddPawnshopModule`](../../../Backend/src/AuctionServer.Modules.Pawnshop/PawnshopModuleExtensions.cs) przyjmuje connection string i instancję `PawnshopOptions` i waliduje ją na starcie. Kontrole wymagają `PremisesPrice > 0`, `PremisesRequiredTurnover >= 0`, `StockSellDelay` w przedziale `[30 s, 7 d]`, zarówno `StockRequestTimeout`, jak i `PaymentTimeout` co najmniej 10 minut (horyzont dead letter, zobacz Decyzje) oraz co najmniej jednego tieru bota. Nazwy tierów muszą być unikalne bez względu na wielkość liter i mieć najwyżej 64 znaki, rzadkości muszą być zdefiniowane i unikalne między tierami, a każdy tier wymaga `Price > 0`, `SpawnInterval >= 10 s`, `PayoutRate` w przedziale `[0.01, 1)` i `StockSellDelay <= SpawnInterval * 100`. Metoda rejestruje `PawnshopDbContext`, hosted services `OutboxProcessor<PawnshopDbContext>` (przez `AddOutboxProcessor`) i `PawnshopKeeper`, singleton opcji oraz `IPawnshopRepository` jako scoped. Jak Banking moduł czyta i pisze przez EF Core. Zapytania używają `AsNoTracking`, zapisy ładują śledzone encje chronione tokenami współbieżności `Version`.
 
@@ -28,7 +28,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Pawnshop --startup
 dotnet test tests/AuctionServer.Modules.Pawnshop.Tests
 ```
 
-Migracje żyją w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Persistence/Migrations). `20261015145524_Initial_Pawnshop` tworzy tabelę lombardów z filtrowanym unikalnym indeksem oraz tabele outboxa i inboxa, `20261015152831_Add_Pawnshop_Bot` dodaje kolumny snapshotu bota i oczekującego bota wraz z `NextSpawnOn` i jego indeksem, `20261015153604_Add_Pawnshop_Stock` dodaje kolumny oczekującego żądania towaru oraz tabelę `PawnshopStockItems`, a `20261015161815_Set_Pawnshop_Stock_Rate_Precision` zawęża `PendingStockPayoutRate` do `numeric(5,4)`, tak jak pozostałe stawki.
+Migracje żyją w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Pawnshop/Infrastructure/Persistence/Migrations). `20261015145524_Initial_Pawnshop` tworzy tabelę lombardów z filtrowanym unikalnym indeksem oraz tabele outboxa i inboxa, `20261015152831_Add_Pawnshop_Bot` dodaje kolumny snapshotu bota i oczekującego bota wraz z `NextSpawnOn` i jego indeksem, `20261015153604_Add_Pawnshop_Stock` dodaje kolumny oczekującego żądania towaru oraz tabelę `PawnshopStockItems`, `20261015161815_Set_Pawnshop_Stock_Rate_Precision` zawęża `PendingStockPayoutRate` do `numeric(5,4)`, tak jak pozostałe stawki, `20261101143649_Add_Outbox_Lease` dodaje kolumnę dzierżawy do tabeli outboxa, a `20261205123057_Tune_Outbox_Autovacuum` surowym SQL-em ustawia parametry autovacuum tabeli `PawnshopOutboxMessages` (zob. [messaging.md](messaging.md)).
 
 ## Konfiguracja
 
@@ -64,10 +64,10 @@ Domyślna drabinka wypłaca 0.5 ceny na każdym tierze. Dochód godzinowy to `36
 | `Status` | `integer` | `PendingPayment = 0`, `Active = 1`, `Rejected = 2` |
 | `RequestedOn` | `timestamptz` | kiedy zażądano lokalu, porządkuje GET do najnowszego lombardu |
 | `ActivatedOn` | `timestamptz?` | ustawiane, gdy płatność za lokal się zakończy |
-| `RejectionReason` | `text(256)?` | z Wallets albo od keepera. Używane ponownie dla odrzuconego zakupu bota i czyszczone przez następny zakup lub zakończoną płatność |
+| `RejectionReason` | `varchar(256)?` | z Wallets albo od keepera. Używane ponownie dla odrzuconego zakupu bota i czyszczone przez następny zakup lub zakończoną płatność |
 | `PendingPaymentId`, `PendingPaymentRequestedOn` | `uuid?`, `timestamptz?` | jedyna płatność w locie. Odpowiedź musi nieść to id, a zarówno odrzucenie, jak i wygaśnięcie je czyszczą |
-| `BotTierName`, `BotRarity`, `BotSpawnInterval`, `BotPayoutRate`, `BotPurchasedOn` | `text(64)?`, `integer?`, `interval?`, `numeric(5,4)?`, `timestamptz?` | snapshot zainstalowanego bota |
-| `PendingBotTierName`, `PendingBotRarity`, `PendingBotSpawnInterval`, `PendingBotPayoutRate` | `text(64)?`, `integer?`, `interval?`, `numeric(5,4)?` | snapshot opłacanego bota, zamrożony w chwili żądania |
+| `BotTierName`, `BotRarity`, `BotSpawnInterval`, `BotPayoutRate`, `BotPurchasedOn` | `varchar(64)?`, `integer?`, `interval?`, `numeric(5,4)?`, `timestamptz?` | snapshot zainstalowanego bota |
+| `PendingBotTierName`, `PendingBotRarity`, `PendingBotSpawnInterval`, `PendingBotPayoutRate` | `varchar(64)?`, `integer?`, `interval?`, `numeric(5,4)?` | snapshot opłacanego bota, zamrożony w chwili żądania |
 | `NextSpawnOn` | `timestamptz?` | kiedy keeper zleca następny spawn. Ze `Status` w indeksie złożonym dla zamiatania spawnów |
 | `PendingStockRequestId`, `PendingStockRequestedOn` | `uuid?`, `timestamptz?` | jedyne żądanie spawnu w locie |
 | `PendingStockPayoutRate` | `numeric(5,4)?` | stawka wypłaty bota zamrożona dla towaru z tego żądania |
@@ -81,7 +81,7 @@ Domyślna drabinka wypłaca 0.5 ceny na każdym tierze. Dochód godzinowy to `36
 | `PublicStockItemId` | `uuid` | unikalny identyfikator publiczny, używany w trasie wycofania i w zdarzeniu wycofania |
 | `PublicPawnshopId` | `uuid` | lombard właściciel, bez klucza obcego |
 | `UserId` | `uuid` | właściciel, skopiowany z lombardu, więc sprawdzenie własności nie potrzebuje joina. Ze `Status` w indeksie złożonym |
-| `Name` | `text(100)` | `Pawned {Rarity} Good` |
+| `Name` | `varchar(100)` | `Pawned {Rarity} Good` |
 | `Rarity` | `integer` | `PawnshopRarity`, lokalna kopia `ItemRarity` z Inventory |
 | `Price` | `numeric(18,2)` | pełna cena wyceniona przez Inventory, zarazem cena wycofanego przedmiotu |
 | `PayoutRate` | `numeric(5,4)` | zamrożona per przedmiot z żądania, które go utworzyło |
@@ -101,7 +101,7 @@ Wszystkie pięć tras wymaga JWT.
 |---|---|---|---|
 | `GET /api/pawnshop/offers` | brak | 200 z `PawnshopOffersDto` prosto z konfiguracji (bez bazy): cena lokalu i próg obrotu, `StockSellDelay` oraz lista tierów | `GetOffersQueryHandler` |
 | `GET /api/pawnshop` | brak | 200 z najnowszym lombardem wołającego, razem z `Rejected` i jego powodem. Niesie zainstalowanego bota, nazwę opłacanego bota, `NextSpawnOn` i magazyn (każdy przedmiot `InStock` uporządkowany po `SellAfter` plus 20 ostatnio rozliczonych z ich `PayoutAmount`). 404, gdy gracz nigdy nie zażądał lokalu | `GetPawnshopQueryHandler` |
-| `POST /api/pawnshop` | puste body | 201 z `PublicPawnshopId` natychmiast. Płatność jest asynchroniczna, więc odrzucenie (obrót lub środki) pojawia się w GET po dwóch odpytaniach outboxa. Drugi żywy lombard odpowiada 409 przez filtrowany unikalny indeks | `OpenPawnshopCommandHandler` |
+| `POST /api/pawnshop` | puste body | 201 z `PublicPawnshopId` natychmiast. Płatność jest asynchroniczna, więc odrzucenie (obrót lub środki) pojawia się w GET po obiegu sagi, czyli po dwóch cyklach outboxa i dwóch cyklach doręczania. Drugi żywy lombard odpowiada 409 przez filtrowany unikalny indeks | `OpenPawnshopCommandHandler` |
 | `POST /api/pawnshop/bot` | `{ tierName }` | 202, płatność jest asynchroniczna. Nieznany tier odpowiada 404 przed wyszukaniem lombardu, więc literówka nie może ujawnić stanu konta. 404 bez żywego lombardu. 409, gdy lokal jest jeszcze opłacany, w locie jest inna płatność albo tier nie jest ściśle wyższy od zainstalowanego bota | `BuyBotCommandHandler` |
 | `POST /api/pawnshop/stock/{id}/withdraw` | puste body | 202, przedmiot trafia do Inventory asynchronicznie. Cudzy przedmiot odpowiada 404 dokładnie jak brakujący, przed jakimkolwiek strażnikiem stanu, więc id towaru nie da się sondować. 409, gdy przedmiotu nie ma już w magazynie albo jego okno się zamknęło | `WithdrawStockItemCommandHandler` |
 
@@ -118,6 +118,8 @@ Wszystkie pięć tras wymaga JWT.
 | publikowane | `PawnshopItemWithdrawnEvent` | pisane przez `WithdrawStockItemCommandHandler` w tym samym zapisie co zmiana przedmiotu. Konsumowane przez Inventory, które mintuje przedmiot `Available` dla właściciela w cenie z magazynu przez `Item.CreateWithPrice` |
 
 Spóźnione odpowiedzi nie są tolerowane. Odpowiedź płatności, której `PaymentId` różni się od `PendingPaymentId`, albo odpowiedź towaru, której `RequestId` różni się od `PendingStockRequestId`, rzuca `InvalidShopStateTransitionException`. Handlery go nie łapią, więc wiadomość jest ponawiana i trafia do martwych widocznie, zamiast zostać po cichu pominięta.
+
+Trzy zdarzenia wokół lombardu mają też trasę push w `PushRoutes` hosta, a każdy nudge wychodzi w chwili przekazania zdarzenia do doręczenia, zanim jakikolwiek konsument zadziała. `PawnshopPayoutEvent` i `PawnshopItemWithdrawnEvent` (oba pisane przez Pawnshop) wysyłają `PawnshopChanged` do właściciela. `PawnshopPaymentCompletedEvent` (pisane przez Wallets) wysyła `WalletChanged`. Żądanie płatności, odrzucenie i oba zdarzenia towaru nie mają trasy. Mechanizm push opisuje [messaging.md](messaging.md).
 
 ## Keeper
 

@@ -1,7 +1,7 @@
 # auction-frontend
 
 The Angular client of AuctionServer. The target, the API contract and the views live in
-[docs/en/frontend.md](../docs/en/frontend.md); the stack decision is
+[docs/en/frontend/README.md](../docs/en/frontend/README.md); the stack decision is
 [ADR-015](../docs/en/adr/015-angular-frontend-stack.md).
 
 ## Commands

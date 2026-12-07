@@ -3,31 +3,40 @@ sequenceDiagram
     participant A as Auctions - PlaceBidCommandHandler
     participant AH as Auctions - FundsLocked / FundsLockRejected handlers
     participant ADB as Auctions tables
-    participant AOP as Auctions OutboxProcessor
+    participant OP as OutboxProcessors - Auctions and Wallets, 3 s poll
+    participant DEL as Delivery (dispatcher, store, processor)
     participant W as Wallets - FundsLockRequested / BidPlaced / FundsUnlockRequested handlers
     participant WDB as Wallets tables
-    participant WOP as Wallets OutboxProcessor
 
     C->>A: POST /api/auctions/{id}/bid {amount} with a JWT
     A->>ADB: GetAuctionByIdAsync (tracked entity)
     A->>A: Auction.RequestBid: Active, not ended, amount above CurrentPrice, not the seller, not the leader, no pending bid (else 409)
-    A->>A: EndsOn += 30 s when less than AntiSnipingWindow remains, PendingBidderId + PendingBidAmount set, new Version
+    A->>A: EndsOn += 30 s when less than AntiSnipingWindow remains, PendingBidderId + PendingBidAmount + PendingBidRequestId set, new Version
     A->>ADB: UPDATE Auctions + OutboxMessages(FundsLockRequestedEvent) in one SaveChangesAsync
     A-->>C: 200 - the bid is requested, not yet confirmed
-    AOP->>W: Publish(FundsLockRequestedEvent) on the next poll
+    OP->>DEL: Publish(FundsLockRequestedEvent) from the Auctions outbox, a DeliveryMessages row for Wallets
+    DEL->>W: DeliveryProcessor claims the row and calls the Wallets handler
     W->>WDB: ApplyOnceAsync: EventId already in the inbox?
     W->>W: Wallet.LockFunds(auctionId, amount): new Active row in the FundsLock ledger
     alt funds locked
-        W->>WDB: UPDATE Wallets + WalletsFundsLocks + inbox + WalletsOutboxMessages(FundsLockedEvent)
+        W->>WDB: UPDATE Wallets + WalletsFundsLocks + inbox + WalletsOutboxMessages(FundsLockedEvent with RequestId)
     else InsufficientFunds or LockAlreadyExists
-        W->>WDB: inbox + WalletsOutboxMessages(FundsLockRejectedEvent)
+        W->>WDB: inbox + WalletsOutboxMessages(FundsLockRejectedEvent with RequestId)
     end
-    WOP->>AH: Publish(FundsLockedEvent) on the next Wallets poll
-    alt auction still Active
-        AH->>ADB: Auction.ConfirmPendingBid: bidder becomes leader + OutboxMessages(BidPlacedEvent) + inbox
-    else auction no longer Active
+    OP->>DEL: Publish(the reply) on the next Wallets poll, a DeliveryMessages row for Auctions
+    DEL->>AH: DeliveryProcessor claims the row and calls the Auctions handler
+    alt FundsLockedEvent, RequestId equals PendingBidRequestId, auction Active
+        AH->>ADB: Auction.ConfirmPendingBid: bidder becomes leader + AuctionsBids row + OutboxMessages(BidPlacedEvent) + inbox
+    else FundsLockedEvent, RequestId equals PendingBidRequestId, auction no longer Active
         AH->>ADB: Auction.RejectPendingBid + OutboxMessages(FundsUnlockRequestedEvent) + inbox
+    else FundsLockedEvent, RequestId differs
+        AH->>ADB: pending bid untouched, OutboxMessages(FundsUnlockRequestedEvent) + inbox
+    else FundsLockRejectedEvent
+        AH->>ADB: Auction.RejectPendingBid only when RequestId equals PendingBidRequestId + inbox
     end
-    AOP->>W: Publish(BidPlacedEvent): ReleaseLock on the previous leader, amount from the ledger
-    AOP->>W: Publish(FundsUnlockRequestedEvent): ReleaseLock, a missing lock is a valid outcome
-    Note over C,WOP: FundsLockRejectedEvent only clears the pending bid - a bid becomes visible after ~3-9 s (two outbox polls)
+    OP->>DEL: Publish(BidPlacedEvent), a DeliveryMessages row for Wallets
+    DEL->>W: ReleaseLock on the previous leader, amount from the ledger
+    OP->>DEL: Publish(FundsUnlockRequestedEvent), a DeliveryMessages row for Wallets
+    DEL->>W: ReleaseLock, a missing lock is a valid outcome
+    Note over A,ADB: AuctionCloser rejects a pending bid older than 1 minute: RejectPendingBid + FundsUnlockRequestedEvent
+    Note over C,WDB: a bid is confirmed after up to four 3 s polls at worst, two outbox polls and two delivery polls

@@ -1,10 +1,10 @@
 sequenceDiagram
     participant AC as AuctionCloser
     participant ADB as Auctions tables
-    participant AOP as Auctions OutboxProcessor
+    participant OP as OutboxProcessors - Auctions and Wallets, 3 s poll
+    participant DEL as Delivery (dispatcher, store, processor)
     participant WH as Wallets - AuctionFinishedEventHandler
     participant WDB as Wallets tables
-    participant WOP as Wallets OutboxProcessor
     participant IH as Inventory - AuctionFinishedEventHandler / AuctionSettledEventHandler
     participant IDB as Inventory tables
 
@@ -12,20 +12,22 @@ sequenceDiagram
         AC->>ADB: Auctions with Status = Active and EndsOn in the past, max 20
     end
     AC->>ADB: Auction.CloseAuction + OutboxMessages(AuctionFinishedEvent) per auction, one SaveChangesAsync per batch
-    AOP->>WH: Publish(AuctionFinishedEvent) - the Wallets handler runs first
+    OP->>DEL: Publish(AuctionFinishedEvent): rows for Wallets (Position 0) and Inventory (Position 1)
+    DEL->>WH: claims rows by CreatedOn, Position - the Wallets handler runs first
     alt WinnerUserId present
         WH->>WDB: ApplyOnceAsync: EventId already in the inbox?
         WH->>WH: amount = winner.ConsumeLock(auctionId) from the FundsLock ledger, seller.AddFunds(amount)
         WH->>WDB: UPDATE Wallets x2 + WalletsFundsLocks + WalletsProcessedMessages + WalletsOutboxMessages(AuctionSettledEvent with the amount)
     else no winner
-        WH-->>AOP: return without changes
+        WH-->>DEL: return without changes
     end
-    AOP->>IH: the same event - the Inventory handler runs second
+    DEL->>IH: the Inventory row of the same event - runs second
     alt no winner
         IH->>IDB: GetItemLockedForAuctionAsync, Item.UnlockItem + InventoryProcessedMessages
     else WinnerUserId present
-        IH-->>AOP: return without changes
+        IH-->>DEL: return without changes
     end
-    WOP->>IH: Publish(AuctionSettledEvent) on the next Wallets poll
+    OP->>DEL: Publish(AuctionSettledEvent) on the next Wallets outbox poll, a DeliveryMessages row for Inventory
+    DEL->>IH: DeliveryProcessor claims the row and calls the Inventory handler
     IH->>IDB: GetItemLockedForAuctionAsync, Item.TransferTo(WinnerUserId) + InventoryProcessedMessages
     Note over WH,IH: the item moves only after the money moved

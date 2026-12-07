@@ -1,0 +1,39 @@
+sequenceDiagram
+    participant C as Caller<br/>effect timer or auth interceptor
+    participant R as SessionRefresher<br/>and Session
+    participant L as Web Lock<br/>auction.refresh
+    participant S as localStorage<br/>TokenStorage
+    participant API as POST<br/>/api/users/refresh
+    participant T as Other tab
+
+    C->>R: ensureFresh()<br/>at startup, from the timer 60 s before exp,<br/>and from the interceptor before an /api call
+    R->>S: shouldRefresh()<br/>refresh token stored, access token within 60 s of exp,<br/>last rotation 30 s or more ago
+    alt shouldRefresh() is false
+        R-->>C: the stored access token, no request
+    else shouldRefresh() is true
+        R->>L: withRefreshLock(rotate)<br/>one shared in-flight promise per tab
+        Note over L,T: another tab may hold the lock and rotate first, this tab waits<br/>without navigator.locks the task runs at once
+        L-->>R: lock granted
+        R->>S: rotate() reads the pair again
+        alt access token fresh again, or refresh token gone
+            R->>R: Session.syncFromStorage()<br/>adopt what the other tab wrote
+            R-->>C: the stored access token
+        else the pair still needs rotating
+            R->>API: {refreshToken: the stored value, called posted}
+            alt stored refresh token no longer equals posted<br/>(on a 200 or on an error)
+                R->>R: another tab rotated meanwhile<br/>syncFromStorage(), adopt its pair
+                R-->>C: the stored access token
+            else 200
+                API-->>R: new token and refresh token
+                R->>S: Session.applyTokens() writes both<br/>lastRotationAt is set
+                S-->>T: storage event<br/>the other tab runs syncFromStorage()
+                R-->>C: the new access token
+            else 400 and the pair is unchanged
+                R->>S: endSession()<br/>Session.clear(), ProfileDirectory.clear()
+                R-->>C: null, and a redirect to /login<br/>only when on a guarded route
+            else any other error: network, 429, 5xx
+                R-->>C: the stored token<br/>the pair is kept for the next attempt
+            end
+        end
+    end
+    Note over C,API: a 401 on an /api call is a separate path, handleUnauthorized()<br/>clears the session and redirects to /login, it takes no lock and does not rotate

@@ -13,7 +13,7 @@
 | Zapytania | `Application/Queries/GetUserItemsQuery/` (zapytanie, handler, `UserItemsDto`) |
 | Handlery zdarzeń | `Application/Handlers/ItemLockRequestedEventHandler.cs`, `AuctionFinishedEventHandler.cs`, `AuctionCancelledEventHandler.cs`, `AuctionSettledEventHandler.cs`, `UserRegisteredEventHandler.cs`, `WarehouseStockRequestedEventHandler.cs`, `WarehouseSettledEventHandler.cs`, `PawnshopStockRequestedEventHandler.cs`, `PawnshopItemWithdrawnEventHandler.cs` |
 | Domena | [`Domain/Entities/Item.cs`](../../../Backend/src/AuctionServer.Modules.Inventory/Domain/Entities/Item.cs), `Domain/Enums/ItemRarity.cs`, `Domain/Enums/ItemStatus.cs`, [`Domain/Exceptions/InventoryException.cs`](../../../Backend/src/AuctionServer.Modules.Inventory/Domain/Exceptions/InventoryException.cs) |
-| Infrastruktura | `Persistence/` (`InventoryDbContext`, `ItemRepository`, `Migrations/`), `Configuration/`, `Inbox/` |
+| Infrastruktura | `Persistence/` (`InventoryDbContext`, `ItemRepository`, `Migrations/`), `Configuration/` (mapowania przedmiotu, outboxa i inboxa, to ostatnie w `ProcessedMessageConfiguration`) |
 
 [`InventoryModuleExtension.AddInventoryModule`](../../../Backend/src/AuctionServer.Modules.Inventory/InventoryModuleExtension.cs) rejestruje `InventoryDbContext` z Npgsql, `IItemRepository` jako scoped, współdzielony hosted service `OutboxProcessor<InventoryDbContext>` (przez `AddOutboxProcessor`) i singleton `InventoryOptions` z przedmiotami startowymi przekazanymi z `Program.cs` (wpis z pustą nazwą jest odrzucany na starcie); `MapInventoryEndpoints` mapuje grupę z `RequireAuthorization()` na samej grupie.
 
@@ -26,7 +26,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Inventory --startu
 dotnet test tests/AuctionServer.Modules.Inventory.Tests
 ```
 
-Migracje leżą w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Inventory/Infrastructure/Persistence/Migrations): `20260826153902_Initial_Inventory`, `20260829121224_Add_Item_LockedForAuctionId` i `20260829174118_Add_Inventory_Inbox`.
+Migracje leżą w [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Inventory/Infrastructure/Persistence/Migrations): `20260826153902_Initial_Inventory`, `20260829121224_Add_Item_LockedForAuctionId`, `20260829174118_Add_Inventory_Inbox`, `20261101143637_Add_Outbox_Lease` i `20261205123024_Tune_Outbox_Autovacuum`, która surowym SQL-em ustawia parametry autovacuum tabeli `InventoryOutboxMessages` (zob. [messaging.md](messaging.md)).
 
 ## Konfiguracja
 
@@ -41,14 +41,16 @@ Moduł ma jeden klucz konfiguracji: `Inventory:StarterItems`, listę wpisów `{ 
 
 ## Model danych
 
-Diagram pokazuje cztery statusy przedmiotu i metody, które między nimi przechodzą.
+Diagram pokazuje cztery statusy przedmiotu, sposoby tworzenia przedmiotu i metody, które przenoszą go między statusami.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../diagrams/backend-inventory-01-item-status-lifecycle.dark.svg">
   <img alt="Diagram: cykl życia statusu przedmiotu" src="../../diagrams/backend-inventory-01-item-status-lifecycle.svg">
 </picture>
 
-`LockForAuction`, `SellToOfficialShop` i prywatne `Consume` najpierw wołają `EnsureAvailable` i w przeciwnym razie rzucają `ItemNotAvailableException` (400, z bieżącym statusem w komunikacie); `UnlockItem` i `TransferTo` wymagają `LockedForAuction` i rzucają `ItemNotLockedException`. Każda metoda mutująca generuje `Version` na nowo. `SoldToShop` i `Consumed` są końcowe, a `GetUserItemsReadOnlyAsync` odfiltrowuje oba z `GET /api/inventory`.
+`LockForAuction`, `SellToOfficialShop` i prywatne `Consume` najpierw wołają `EnsureAvailable` i w przeciwnym razie rzucają `ItemNotAvailableException` (400, z bieżącym statusem w komunikacie). `UnlockItem` i `TransferTo` wymagają `LockedForAuction` i rzucają `ItemNotLockedException`. `UnlockItem` działa na `AuctionFinishedEvent` bez zwycięzcy i na `AuctionCancelledEvent`, a `TransferTo` na `AuctionSettledEvent`. Każda metoda mutująca generuje `Version` na nowo. `SoldToShop` i `Consumed` są końcowe, a `GetUserItemsReadOnlyAsync` odfiltrowuje oba z `GET /api/inventory`.
+
+Przedmiot rodzi się jako `Available` na pięć sposobów. `Item.Create` losuje cenę dla paczki startowej na `UserRegisteredEvent`, dla `GrantItem` (`POST /api/inventory/items`, polityka `Bot`) i wewnątrz `Item.Craft` dla wycraftowanego przedmiotu. `Item.CreateWithPrice` przyjmuje cenę wycenioną wcześniej dla przedmiotów wygranego magazynu (`WarehouseSettledEvent`) i dla wycofanego przedmiotu z lombardu (`PawnshopItemWithdrawnEvent`).
 
 | Kolumna | Typ | Uwagi |
 |---|---|---|
@@ -92,7 +94,7 @@ Walidacja działa przed handlerami: `CraftItemCommandValidator` wymaga dokładni
 | Kierunek | Zdarzenie | Gdzie |
 |---|---|---|
 | konsumowane | `ItemLockRequestedEvent` | `ItemLockRequestedEventHandler`: `GetUserItemAsync` plus `LockForAuction`, odpowiada `ItemLockedEvent` albo, przy `UserOrItemDoesntExistException` / `ItemNotAvailableException`, `ItemLockRejectedEvent` z komunikatem jako `Reason` |
-| konsumowane | `AuctionFinishedEvent` | `AuctionFinishedEventHandler`: tylko gdy `WinnerUserId` jest null, `GetItemLockedForAuctionAsync` plus `UnlockItem` |
+| konsumowane | `AuctionFinishedEvent` | `AuctionFinishedEventHandler`: tylko gdy `WinnerUserId` jest null, `GetItemLockedForAuctionAsync` plus `UnlockItem`. Przy zwycięzcy handler wraca przed inboxem, bo przedmiot przechodzi na `AuctionSettledEvent` |
 | konsumowane | `AuctionCancelledEvent` | `AuctionCancelledEventHandler`: `FindItemLockedForAuctionAsync` plus `UnlockItem`; brak blokady jest poprawnym wynikiem |
 | konsumowane | `AuctionSettledEvent` | `AuctionSettledEventHandler`: `GetItemLockedForAuctionAsync` plus `TransferTo(WinnerUserId)` |
 | konsumowane | `UserRegisteredEvent` | `UserRegisteredEventHandler`: jedno `Item.Create` na wpis `Inventory:StarterItems`, zapis atomowy z wierszem inboxa |
@@ -103,9 +105,9 @@ Walidacja działa przed handlerami: `CraftItemCommandValidator` wymaga dokładni
 | publikowane | `ItemLockedEvent`, `ItemLockRejectedEvent` | odpowiedzi zapisywane w tym samym `SaveChangesAsync` co blokada i wiersz inboxa |
 | publikowane | `WarehouseStockedEvent` | odpowiedź wyceny, zapisywana w tym samym `SaveChangesAsync` co wiersz inboxa |
 | publikowane | `PawnshopStockedEvent` | odpowiedź wyceny lombardu, zapisywana w tym samym `SaveChangesAsync` co wiersz inboxa |
-| publikowane | `ItemSoldToShopEvent` | `SellItemToShopCommandHandler`; `Id` wiersza outboxa i `EventId` zdarzenia to dwa różne Guidy |
+| publikowane | `ItemSoldToShopEvent` | `SellItemToShopCommandHandler`, z jednym świeżym Guidem jako `Id` wiersza outboxa i `EventId` zdarzenia |
 
-Każdy konsument używa tabeli inboxa `InventoryProcessedMessages`; w konsumentach aukcyjnych nieznany przedmiot lub aukcja to 404, który propaguje do wiersza doręczenia adresata i jest ponawiany.
+Każdy konsument używa tabeli inboxa `InventoryProcessedMessages`, poza gałęzią zwycięzcy w `AuctionFinishedEventHandler`, który wraca wcześniej. W konsumentach aukcyjnych nieznany przedmiot lub aukcja to 404, który propaguje do wiersza doręczenia adresata i jest ponawiany.
 
 ## Decyzje
 

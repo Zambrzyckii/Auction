@@ -1,0 +1,47 @@
+flowchart TB
+
+    Scene["Scene component, RouletteScene as the example<br/>afterNextRender calls boot()<br/>reduced = prefersReducedMotion()"]:::client
+    Start["RoomHost.start(opts)<br/>calls bootStreet with roomDeps<br/>and an alive check"]:::shared
+    Chain["bootStreet, in this order<br/>1 canRun: matchMedia, IntersectionObserver and a<br/>2d context exist, roomDeps also needs ResizeObserver<br/>2 await fontsReady(), gives up waiting after 4 s<br/>3 alive check<br/>4 loadScene(): dynamic import of roulette-room<br/>5 alive check<br/>6 factory(canvas, opts) builds the room"]:::shared
+    Null["null<br/>no room, boot() returns<br/>and the page keeps working"]:::client
+    Wire["RoomHost wires the room<br/>ResizeObserver on the frame, window resize,<br/>IntersectionObserver on the canvas,<br/>visibilitychange, then fit() and sync()"]:::shared
+    Visible{"sync(): on screen<br/>and tab not hidden?"}:::shared
+    Pause["room.pause()<br/>stage.hidden() ends a roll in progress"]:::client
+    Resume["room.resume()"]:::client
+    Attach["Scene: stage.attach(room, spin, reduced)<br/>room signal is set, effects push bets, chips, history"]:::client
+    Spin["spin input changes<br/>SpinStage.see(spin, visible)"]:::client
+    Roll["Visible and not reduced motion<br/>rolling class on, 8 s watchdog, room.roll(spin)<br/>the room calls onSettled, stage.settled() ends the roll"]:::client
+    Instant["No room yet, hidden tab or reduced motion<br/>room.roll(spin) if a room exists<br/>the roll ends at once"]:::client
+    Settled["settled output emits the spin<br/>the page onSettled releases its hold on the balance<br/>otherwise RESULT_HOLD_MS, 10 s, releases it"]:::client
+    Destroy["Component destroyed<br/>stage.stop(), RoomHost.stop(), room.destroy()"]:::client
+    Others["Street, door, war yard and item scenes<br/>call bootStreet directly, without RoomHost"]:::client
+
+    Scene --> Start --> Chain
+    Others -.-> Chain
+    Chain -->|"a check fails, an import rejects<br/>or the factory throws"| Null
+    Chain -->|"all steps pass"| Wire
+    Wire --> Visible
+    Visible -->|"no"| Pause
+    Visible -->|"yes"| Resume
+    Wire --> Attach --> Spin
+    Spin -->|"visible and not reduced"| Roll
+    Spin -->|"otherwise"| Instant
+    Roll --> Settled
+    Instant --> Settled
+    Scene -.-> Destroy
+
+    classDef client    fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
+    classDef host      fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
+    classDef identity  fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+    classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
+    classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
+    classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+    classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
+    classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

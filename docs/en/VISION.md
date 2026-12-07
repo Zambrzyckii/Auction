@@ -23,34 +23,33 @@ AuctionServer is a gamified auction house: registered users receive a wallet wit
 | bot | an account with `Role.Bot`: provisioned with an API key, 24-hour tokens, allowed to mint items and add funds |
 | integration event | a record in `Shared.Integration/Events/` that one module publishes and others consume |
 | outbox, inbox | the per-module tables that make publishing atomic with the state change and consumption idempotent |
-| dead letter | an outbox row that failed five times and is no longer retried |
+| dead letter | a row that failed five times and is no longer retried, a delivery row when one recipient's handler keeps failing and an outbox row when the hand-off to the transport does |
 | saga | a chain of events across modules with no central coordinator, each step a local transaction |
 | item snapshot | the name, rarity and official price copied onto an auction when it is activated |
 
 ## 3. Actors
 
 - **Player** (`Role.User`): registers, logs in for a 15-minute token, lists items, bids, crafts and sells to the shop.
-- **Bot** (`Role.Bot`): a provisioned account with a 24-hour token that can additionally call `POST /api/wallets/funds` and `POST /api/inventory/items`; intended for the planned AI market bots.
+- **Bot** (`Role.Bot`): a provisioned account with a 24-hour token that can additionally call `POST /api/wallets/funds` and `POST /api/inventory/items`; the scripted market bot fleet runs on these accounts ([bots/README.md](bots/README.md)).
 - **Bot provisioner**: whoever holds `Bots:ApiKey`; creates bot accounts through `POST /api/users/bots` and has no user record.
 - `Role.Admin` exists in the enum but is never assigned or checked.
 
 ## 4. Target system
 
-The original target comes from the project's design note (`AGENTS.md`, deleted on 2026-08-15) and the previous README; on 2026-10-22 the owner extended it with the server-infrastructure plan. The diagram below shows the full picture, including the parts deliberately parked at the back of the head. A solid border runs today, a dashed border is the target.
+The original target comes from the project's design note (`AGENTS.md`, deleted on 2026-08-15) and the previous README, and on 2026-10-22 the owner extended it with the server-infrastructure plan. Every part of that target now runs, except the two parked at the back of the head. The system as it runs today is drawn in the [system context diagram](ARCHITECTURE.md#system-context), and the component inventory lives in [ARCHITECTURE.md](ARCHITECTURE.md), so this section only lists what the target consists of.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../diagrams/vision-01-target-architecture.dark.svg">
-  <img alt="Target architecture diagram" src="../diagrams/vision-01-target-architecture.svg">
-</picture>
+- an **Angular frontend** as the user interface, built into the gateway image ([frontend/README.md](frontend/README.md));
+- an **nginx API gateway** as the single entry point for the frontend and the bots, carrying IP rate limits, body caps and compression, while per-user limits and CORS stay in the backend. It listens on plain HTTP, and in production the host's edge Caddy, outside this repository, terminates TLS in front of it ([deployment.md](deployment.md));
+- the **backend API**, the modular monolith, kept as one deployable and instrumented with OpenTelemetry;
+- a **data plane** inside the Compose network: PostgreSQL behind PgBouncer (transaction pooling, migrations through the pooler too), Redis as the distributed level of the hot-auction-read cache, SeaweedFS for avatars and OpenBao for secrets, with a daily `pg_dump` by `pgbackup` and, in production, an off-host copy of the dumps and avatars to Backblaze B2 by `restic` ([infrastructure.md](infrastructure.md));
+- **RabbitMQ** as the transport for integration events leaving the monolith, plugged into the `IIntegrationEventPublisher` seam and feeding the same host-side delivery dispatcher (shipped 2026-11-04, in-process by default and on RabbitMQ in the Compose stack), which keeps per-recipient retries and dead letters;
+- **scripted market bots** written in Python that listen to market events on their own RabbitMQ queue and act through the gateway, shipped on 2026-11-19 as the fleet of [ADR-018](adr/018-scripted-market-bots.md) ([bots/README.md](bots/README.md));
+- an **observability stack** (OTel Collector, Prometheus, Tempo, Grafana) fed over OTLP in the dev stack and switched off in production, with k6 load tests as the measurement tool for every performance change.
 
-- an **Angular frontend** as the user interface;
-- an **nginx API gateway** as the single published address and entry point for the frontend and the bots, carrying TLS, IP rate limits, body caps and compression, while per-user limits and CORS stay in the backend;
-- the **backend API**, the modular monolith that exists today, kept as one deployable and instrumented with OpenTelemetry;
-- a **data plane** reachable only inside the Compose network: PostgreSQL behind PgBouncer (transaction pooling, migrations through the pooler too, cron `pg_dump` backups), Redis as the distributed level of the hot-auction-read cache, SeaweedFS for avatars and OpenBao for secrets;
-- **RabbitMQ** as the transport for integration events leaving the monolith, plugged into the `IIntegrationEventPublisher` seam and feeding the same host-side delivery dispatcher (shipped 2026-11-04, in-process by default and on RabbitMQ in the Compose stack), which already keeps per-recipient retries and dead letters;
-- **AI bots** written in Python that listen to market events on their own RabbitMQ queue and act through the gateway, shipped on 2026-11-19 as the scripted fleet of [ADR-018](adr/018-scripted-market-bots.md);
-- an **observability stack** (OTel Collector, Prometheus, Tempo, Grafana) fed over OTLP, with k6 load tests as the measurement tool for every performance change;
-- at the back of the head and deliberately not planned yet: **Kubernetes** (Deployments with HPA, an Ingress, Postgres and RabbitMQ operators) and an optional **Keycloak/OIDC** issuer replacing the hand-rolled JWT.
+Parked on purpose, with no work started:
+
+- **Kubernetes**: Deployments with HPA, an Ingress, Postgres and RabbitMQ operators, mapped in [infrastructure.md](infrastructure.md#a-future-kubernetes-deployment);
+- an optional **Keycloak/OIDC** issuer replacing the hand-rolled JWT, described in [infrastructure.md](infrastructure.md#a-future-oidc-provider).
 
 ## 5. What exists today
 
@@ -62,7 +61,11 @@ The original target comes from the project's design note (`AGENTS.md`, deleted o
 - Banking: fixed loan offers gated by the lifetime wallet turnover, asynchronous grant and collection sagas with Wallets, a single repayment at maturity pulled by a keeper, partial collection with a one-time penalty and automatic retries, early manual repayment, inbox and outbox.
 - Pawnshop: premises gated by the lifetime wallet turnover, a configured bot ladder with one bot slot, goods spawned by the bot and priced by Inventory, a withdrawal window followed by an automatic sale for a fixed share of the price, payment and payout events exchanged with Wallets, inbox and outbox.
 - Casino: chips exchanged 1:1 with the wallet through a purchase saga and cash-out events, european roulette and blackjack played synchronously on the chip balance with the house edge guaranteed by domain constants, a keeper that expires stale purchases and auto-stands abandoned hands, cash-outs excluded from the lifetime turnover, inbox and outbox.
+- Profiles: a profile per user, player levels mirrored from Wallets, avatars in SeaweedFS, per-platform social links, friends with warehouse-war invites and cash gifts through the open transfers endpoint, and a private-profile option that hides everything except the username and the avatar from strangers; the first consume-only module, with an inbox and no outbox.
 - Cross-cutting: FluentValidation pipeline, global error contract, optimistic concurrency, GitHub Actions CI with Testcontainers.
+- Frontend: the Angular 22 client with views for every module, the Server-Sent Events push client and the pixel-art look, served by the gateway ([frontend/README.md](frontend/README.md)).
+- Market bots: the Python fleet of 100 scripted accounts that trades through the gateway, part of the Compose stack and of production ([bots/README.md](bots/README.md)).
+- Platform: the nginx gateway, PgBouncer, Redis, RabbitMQ, SeaweedFS and OpenBao in Compose, the telemetry stack in the dev stack, `pgbackup` and, in production, `restic`, and continuous deployment of every green push to `main` behind the host's edge Caddy ([infrastructure.md](infrastructure.md), [deployment.md](deployment.md)).
 
 ## 6. Planned next
 
@@ -78,11 +81,11 @@ Later the same day the owner decided to keep growing the backend with gameplay f
 6. **Casino** with simple playful games such as roulette and blackjack (medium, shipped 2026-10-17 as the Casino module: wallet money exchanged 1:1 for chips, european roulette and blackjack with the house edge measured by simulation, cash-outs excluded from the turnover so the casino cannot feed the bank and pawnshop gates; the first continuous money sink, balancing items 4 and 5).
 7. **User profiles**: friends, avatar, linked real-world social accounts and a private-profile option that hides everything except the profile picture (medium, touches personal data, so privacy is part of the design from the start; shipped 2026-10-22 as the Profiles module with turnover-driven player levels paying configured-free rewards, avatars in SeaweedFS, per-platform social links, friends with warehouse-war invites and cash gifts through the open transfers endpoint; the private-profile option followed the same day, hiding everything except the username and the avatar from strangers while the owner and accepted friends keep the full view).
 
-Still planned after these:
+Nothing is planned after these.
 
-- The AI market bots shipped on `main` on 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), and the pixel-art UI/UX pass over the frontend, listed here until 2026-11-29, shipped that day after running on branch `ui-ux` since 2026-11-17 (see [CHANGELOG.md](CHANGELOG.md)). No further item is recorded here.
+- The scripted market bots shipped on `main` on 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), and the pixel-art UI/UX pass over the frontend, listed here until 2026-11-29, shipped that day after running on branch `ui-ux` since 2026-11-17 (see [CHANGELOG.md](CHANGELOG.md)). Continuous deployment followed on 2026-11-21 and the public launch behind the edge Caddy on 2026-12-04 (see [deployment.md](deployment.md)). The only open targets are the two parked ones in [section 4](#4-target-system).
 
-RabbitMQ, listed here until 2026-11-04, shipped that day as the event transport behind `IIntegrationEventPublisher` with the consume-only market exchange for the bots (see [ADR-013](adr/013-rabbitmq-transport.md)). The Angular frontend, listed here until 2026-11-10, shipped that day as the MVP views over the existing API (see [frontend.md](frontend.md)). The views for the remaining modules, listed here until 2026-11-14, shipped that day on the same API (see [frontend.md](frontend.md)). The API gaps with the push channel over Server-Sent Events, listed here until 2026-11-15, shipped that day with the Angular client consuming them (see [frontend.md](frontend.md) and [ADR-016](adr/016-server-sent-events-push.md)). The UI/UX pass no longer waited for the bots, ran on its own branch from 2026-11-17 and shipped on 2026-11-29 (see [DECISIONS.md](DECISIONS.md)).
+RabbitMQ, listed here until 2026-11-04, shipped that day as the event transport behind `IIntegrationEventPublisher` with the consume-only market exchange for the bots (see [ADR-013](adr/013-rabbitmq-transport.md)). The Angular frontend, listed here until 2026-11-10, shipped that day as the MVP views over the existing API (see [frontend/navigation.md](frontend/navigation.md)). The views for the remaining modules, listed here until 2026-11-14, shipped that day on the same API (see [frontend/navigation.md](frontend/navigation.md)). The API gaps with the push channel over Server-Sent Events, listed here until 2026-11-15, shipped that day with the Angular client consuming them (see [frontend/data-flow.md](frontend/data-flow.md) and [ADR-016](adr/016-server-sent-events-push.md)). The UI/UX pass no longer waited for the bots, ran on its own branch from 2026-11-17 and shipped on 2026-11-29 (see [DECISIONS.md](DECISIONS.md)).
 
 ## 7. Ground rules
 
@@ -97,4 +100,4 @@ RabbitMQ, listed here until 2026-11-04, shipped that day as the event transport 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - how the existing part is built.
 - [STATE.md](STATE.md) - where the project stands right now.
 - [DECISIONS.md](DECISIONS.md) and [adr/](adr) - why it is built this way.
-- [frontend.md](frontend.md), [bots.md](bots.md), [infrastructure.md](infrastructure.md) - the planned modules.
+- [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md), [infrastructure.md](infrastructure.md), [deployment.md](deployment.md) - the client, the market bots, the server infrastructure and the deployment.

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This file covers the .NET backend in `Backend/`. The Angular client lives in `Frontend/`
 (`Frontend/CLAUDE.md`); `Bots/` holds the Python market bot fleet since 2026-11-18
-(`Bots/CLAUDE.md`, `docs/en/bots.md`).
+(`Bots/CLAUDE.md`, `docs/en/bots/README.md`).
 `Infrastructure/` holds the nginx gateway, the telemetry
 configuration and the k6 scenarios (`docs/en/infrastructure.md`).
 
