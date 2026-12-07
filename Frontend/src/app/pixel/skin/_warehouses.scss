@@ -549,10 +549,6 @@
         0 0 0 var(--u) var(--m-ink),
         var(--u) calc(var(--u) * 2) 0 rgba(13, 11, 18, 0.5);
     }
-    section.invites li a {
-      color: var(--y-ballpoint);
-      text-decoration-color: var(--y-ballpoint);
-    }
     section.invites .invite-expiry {
       display: block;
       margin-top: calc(var(--u) * 3);
@@ -724,10 +720,6 @@
     table.history td:nth-child(9) {
       border: 0;
       margin-top: calc(var(--u) * 2);
-    }
-    table.history td:nth-child(9) a {
-      color: var(--m-ink);
-      text-decoration-color: var(--m-ink);
     }
     table.history td.outcome::after {
       position: absolute;

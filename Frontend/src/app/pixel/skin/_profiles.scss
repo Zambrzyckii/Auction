@@ -115,7 +115,7 @@
 
     app-player-profile:has(> app-player-card) {
       grid-template-columns: max-content minmax(0, 1fr);
-      grid-template-rows: auto auto repeat(7, auto) 1fr;
+      grid-template-rows: auto repeat(7, auto) 1fr;
       align-items: start;
       column-gap: calc(var(--u) * 8);
 
@@ -129,7 +129,7 @@
 
       > app-player-card {
         grid-column: 1;
-        grid-row: 3 / 11;
+        grid-row: 2 / 10;
       }
 
       > button {

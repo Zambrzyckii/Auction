@@ -2,13 +2,22 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../en/deployment.md](../en/deployment.md)
 
-Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcznego kroku. CI buduje na commit dwa obrazy, api i gateway z bundlem Angulara, host pobiera dokładnie te obrazy i uruchamia stos z nakładką produkcyjną, która trzyma każdy publikowany port na interfejsie loopback. Wejściem z internetu jest współdzielona krawędź hosta, Caddy spoza tego repozytorium, który terminuje TLS dla domeny gry i przekazuje ruch do gatewaya na `127.0.0.1:8080` ([Przygotowanie hosta](#przygotowanie-hosta)).
+Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcznego kroku. CI buduje na commit trzy obrazy, api, gateway z bundlem Angulara i flotę botów rynkowych, host pobiera dokładnie te obrazy i uruchamia stos z nakładką produkcyjną, która trzyma każdy publikowany port na interfejsie loopback. Wejściem z internetu jest współdzielona krawędź hosta, Caddy spoza tego repozytorium, który terminuje TLS dla domeny gry i przekazuje ruch do gatewaya na `127.0.0.1:8080` ([Przygotowanie hosta](#przygotowanie-hosta)).
 
 ## Status
 
 Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako projekt Compose `auctions` z wyłączonymi usługami telemetrii. Od 2026-12-04 stos jest wystawiony do internetu przez krawędziowego Caddy'ego hosta, który terminuje TLS i jest właścicielem certyfikatów.
 
 ## Pipeline
+
+Diagram pokazuje, jak push do `main` staje się działającym stosem produkcyjnym oraz jak docierają do niego gracze i backupy, a systemy spoza tego repozytorium (CI, GHCR, Caddy krawędzi i Backblaze B2) są narysowane w kolorze kamienia.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../diagrams/deployment-01-production-path.dark.svg">
+  <img alt="Diagram: ścieżka wdrożenia produkcyjnego" src="../diagrams/deployment-01-production-path.svg">
+</picture>
+
+CI wypycha trzy obrazy do GHCR (`auction`, `auction-gateway` i `auction-bots`) i wysyła sha commita przez SSH do wymuszonej komendy, czyli skryptu wdrożeniowego na hoście produkcyjnym, który pobiera obrazy z tym sha i uruchamia stos. Gracze trafiają po HTTPS do Caddy krawędzi, który działa na hoście poza repozytorium, terminuje TLS i przekazuje ruch do gatewaya nginx na `127.0.0.1:8080`. W stosie gateway siedzi w sieci `edge`, api i boty w obu sieciach, a PostgreSQL za PgBouncerem, `pgbackup` i `restic` w sieci `data`. `pgbackup` robi codzienny zrzut bazy prosto z postgresa, omijając PgBouncera, a `restic` kopiuje zrzuty i awatary do Backblaze B2 co 24 godziny. Usługi telemetrii, narysowane przerywaną linią, pozostają wyłączone, dopóki nie uruchomi ich profil `observability`. Numerowane kroki poniżej prowadzą jeden push przez CI i host.
 
 1. Każdy job z [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) uruchamia się przy pushu do `main`.
 2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest` i sha commita. Job to trzynożny matrix: noga, której źródeł (kontekstu builda plus pliku workflow) push nie dotknął, przetagowuje obraz poprzedniego commita pod nowe sha zamiast budować.

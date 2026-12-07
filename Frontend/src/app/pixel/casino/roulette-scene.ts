@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -15,6 +16,7 @@ import type { RouletteRoom, RouletteRoomOpts } from './roulette-room';
 import { SpinStage } from './roulette-stage';
 import { FeltBet, SpinView, ToteSpin } from './roulette-watch';
 import { prefersReducedMotion, RoomHost, roomDeps } from './room-host';
+import { loadSkin } from '../skin/lazy-skin';
 import type { StreetBootDeps } from '../street/street-boot';
 
 export function rouletteRoomDeps(): StreetBootDeps<RouletteRoomOpts, RouletteRoom> {
@@ -54,6 +56,7 @@ export class RouletteScene {
   });
 
   constructor() {
+    void loadSkin(inject(DOCUMENT), 'casino-skin');
     effect(() => {
       const spin = this.spin();
       untracked(() => this.stage.see(spin, this.host.visible));

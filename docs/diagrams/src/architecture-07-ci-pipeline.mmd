@@ -1,24 +1,32 @@
 flowchart LR
 
-    Push["git push to github.com<br/>runner ubuntu-latest"]:::client
+    Push["push or pull request to main<br/>runner ubuntu-latest"]:::client
 
     subgraph S1 ["workflow: CI"]
         Build["build<br/>dotnet build Backend/AuctionServer.slnx<br/>NuGet cache keyed on csproj hashes"]:::host
         Unit["unit-tests (offline tests only)<br/>Auctions.Tests --filter FullyQualifiedName!~IntegrationTests"]:::host
         Integ["integration-tests<br/>Auctions.Tests ~IntegrationTests,<br/>then the other ten test projects"]:::host
-        Gateway["gateway-config<br/>nginx -t on the gateway configuration"]:::host
-        Compose["compose-config<br/>gen-secrets.sh, docker compose config -q"]:::host
-        Image["image<br/>buildx with cache type=gha,<br/>push only on main"]:::host
+        Gateway["gateway-config<br/>nginx -t on the dev and edge gateway configurations"]:::host
+        Compose["compose-config<br/>gen-secrets.sh, docker compose config -q,<br/>also with compose.production.yaml"]:::host
+        Frontend["frontend<br/>npm ci, ng build, ng test"]:::host
+        Bots["bots<br/>pip install, ruff check, ruff format --check, pytest"]:::host
+        Image["image, matrix of three images<br/>buildx with cache type=gha, push only on a push event.<br/>Context and ci.yml unchanged, previous image published:<br/>retag the previous sha instead of building"]:::host
+        Deploy["deploy, push only, environment production<br/>needs unit-tests, integration-tests, gateway-config,<br/>compose-config, frontend, bots and image"]:::host
     end
 
     Pg[("Testcontainers postgres:16-alpine<br/>one container per test fixture")]:::db
-    Ghcr["ghcr.io/zambrzyckii/auction + auction-gateway<br/>tags latest and the commit sha"]:::shared
+    Ghcr["ghcr.io/zambrzyckii/auction, auction-gateway, auction-bots<br/>tags latest and the commit sha, a retag adds only the sha"]:::external
+    Prod["production host<br/>SSH forced command: auctions commit sha"]:::external
 
     Push --> Build --> Unit
     Build --> Integ --> Pg
     Build --> Image --> Ghcr
     Push --> Gateway
     Push --> Compose
+    Push --> Frontend
+    Push --> Bots
+    Unit & Integ & Gateway & Compose & Frontend & Bots & Image --> Deploy
+    Deploy --> Prod
 
     style S1 fill:#EEF2FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
 
@@ -31,3 +39,4 @@ flowchart LR
     classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
     classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
     classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

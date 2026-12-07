@@ -1,0 +1,56 @@
+flowchart LR
+
+    Url["Navigation to a URL"]:::client
+    Root["Empty path, pathMatch full<br/>redirectTo a function"]:::client
+    Wild["Wildcard path ** (any other URL)<br/>redirectTo auctions"]:::client
+    Check{"Session.isLoggedIn()"}:::shared
+    Guard{"authGuard<br/>live JWT or<br/>stored refresh token?"}:::shared
+    Login["/login?returnUrl=the requested URL<br/>after login: returnUrl if sanitizeReturnUrl<br/>accepts it, otherwise /hub"]:::client
+    Shell["App shell: top bar, HubStrip, router-outlet<br/>HubStrip shows only when the first URL<br/>segment maps to a building"]:::client
+
+    subgraph Public ["Public routes, lazy loadComponent, no guard"]
+        PubA["/auctions, /auctions/:id<br/>strip: Auction hall"]:::client
+        PubB["/login, /register, /welcome<br/>no strip"]:::client
+    end
+
+    subgraph Guarded ["Behind authGuard, lazy loadComponent"]
+        Hub["/hub<br/>no strip"]:::client
+        GA["/auctions/new, /auctions/mine<br/>declared before /auctions/:id<br/>strip: Auction hall"]:::client
+        GR["/inventory, /wallet, /profile, /profiles/:id<br/>strip: Your room"]:::client
+        GB["/transfers, /bank<br/>strip: Checks cashed"]:::client
+        GC["/casino, /casino/roulette, /casino/blackjack<br/>strip: Card room"]:::client
+        GP["/pawnshop<br/>strip: Pawnshop"]:::client
+        GW["/warehouses, /warehouses/mine, /warehouses/:id<br/>strip: Storage yard"]:::client
+    end
+
+    Url -->|"path is empty"| Root
+    Url -->|"no route matches"| Wild
+    Url -->|"public route"| Public
+    Url -->|"guarded route"| Guard
+    Root --> Check
+    Check -->|"logged in: redirect to hub"| Guard
+    Check -->|"not logged in:<br/>redirect to welcome"| Public
+    Wild -->|"redirect to auctions"| Public
+    Guard -->|"yes"| Guarded
+    Guard -->|"no"| Login
+    Public --> Shell
+    Guarded --> Shell
+
+    style Public fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
+    style Guarded fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
+
+    classDef client    fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
+    classDef host      fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
+    classDef identity  fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#78350F
+    classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
+    classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
+    classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
+    classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
+    classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
+    classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

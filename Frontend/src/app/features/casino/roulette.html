@@ -8,9 +8,13 @@
   (settled)="onSettled($event)"
 />
 @if (casinoPoller.value(); as casino) {
-  <p class="chip-balance">Chip balance: {{ shownBalance() | number }}</p>
+  <p class="chip-balance">
+    Chip balance: <span class="chip-count">{{ shownBalance() | number }}</span>
+  </p>
   @if (shownBalance() === 0) {
-    <p class="buy-first">Buy chips first. <a routerLink="/casino">Go to the casino</a></p>
+    <p class="buy-first">
+      Buy chips first. <a routerLink="/casino" class="chip-link">Go to the casino</a>
+    </p>
   } @else {
     <form class="bet-form" (submit)="$event.preventDefault(); addBet()">
       <label>
@@ -47,16 +51,16 @@
         </tr>
         @for (bet of bets(); track $index) {
           <tr>
-            <td>{{ bet.type }}</td>
-            <td>{{ bet.selection }}</td>
-            <td>{{ bet.stake | number }}</td>
-            <td>
+            <td class="bet-type">{{ bet.type }}</td>
+            <td class="bet-selection">{{ bet.selection }}</td>
+            <td class="bet-stake">{{ bet.stake | number }}</td>
+            <td class="bet-act">
               <button type="button" class="remove-bet" (click)="removeBet($index)">Remove</button>
             </td>
           </tr>
         }
       </table>
-      <p>Total stake: {{ totalStake() | number }}</p>
+      <p class="total-stake">Total stake: {{ totalStake() | number }}</p>
     }
     <button
       type="button"
@@ -79,10 +83,12 @@
   <p>Loading the table…</p>
 }
 
-@if (lastSpin(); as result) {
+@if (shownLastSpin(); as result) {
   <section class="last-spin">
     <h3>Last spin</h3>
-    <p class="pocket">Pocket {{ result.pocket }} ({{ result.color }})</p>
+    <p class="pocket" [attr.data-color]="result.color">
+      Pocket {{ result.pocket }} ({{ result.color }})
+    </p>
     <table>
       <tr>
         <th>Bet</th>
@@ -91,20 +97,26 @@
         <th>Payout</th>
       </tr>
       @for (bet of result.bets; track $index) {
-        <tr>
-          <td>{{ bet.type }}</td>
-          <td>{{ bet.selection }}</td>
-          <td>{{ bet.stake | number }}</td>
-          <td>{{ bet.payout | number }}</td>
+        <tr [class.won]="bet.payout > 0">
+          <td class="bet-type">{{ bet.type }}</td>
+          <td class="bet-selection">{{ bet.selection }}</td>
+          <td class="bet-stake">{{ bet.stake | number }}</td>
+          <td class="bet-payout">{{ bet.payout | number }}</td>
         </tr>
       }
     </table>
-    <p class="net">Net {{ result.totalPayout - result.totalStake | number }}</p>
+    <p
+      class="net"
+      [class.won]="result.totalPayout > result.totalStake"
+      [class.lost]="result.totalPayout < result.totalStake"
+    >
+      Net {{ result.totalPayout - result.totalStake | number }}
+    </p>
   </section>
 }
 
 <h3>History</h3>
-@if (historyPoller.value(); as spins) {
+@if (shownHistory(); as spins) {
   @if (spins.length === 0) {
     <p>No spins yet.</p>
   } @else {
@@ -117,17 +129,17 @@
         <th>Payout</th>
       </tr>
       @for (row of spins; track row.publicSpinId) {
-        <tr>
-          <td>{{ row.placedOn | date: 'medium' }}</td>
-          <td>{{ row.pocket }}</td>
-          <td>{{ row.color }}</td>
-          <td>{{ row.totalStake | number }}</td>
-          <td>{{ row.totalPayout | number }}</td>
+        <tr [attr.data-color]="row.color" [class.won]="row.totalPayout > row.totalStake">
+          <td class="spin-placed">{{ row.placedOn | date: 'medium' }}</td>
+          <td class="spin-pocket">{{ row.pocket }}</td>
+          <td class="spin-color">{{ row.color }}</td>
+          <td class="spin-stake">{{ row.totalStake | number }}</td>
+          <td class="spin-payout">{{ row.totalPayout | number }}</td>
         </tr>
       }
     </table>
   }
-} @else if (historyPoller.error(); as error) {
+} @else if (shownHistoryError(); as error) {
   <p class="error">{{ error.message }}</p>
 } @else {
   <p>Loading the history…</p>

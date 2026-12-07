@@ -4,6 +4,7 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { actionState } from '../../core/actions/action-state';
+import { ApiError } from '../../core/api/api-error';
 import {
   Casino as CasinoDto,
   RouletteBet,
@@ -15,7 +16,7 @@ import { startPolling } from '../../core/polling/poll';
 import { refreshOn } from '../../core/push/refresh-on';
 import { RouletteScene } from '../../pixel/casino/roulette-scene';
 import type { SpinView } from '../../pixel/casino/roulette-watch';
-import { casinoPollMs, RESULT_HOLD_MS } from './casino-rules';
+import { casinoPollMs, PENDING_HOLD_CAP_MS, RESULT_HOLD_MS } from './casino-rules';
 import { ROULETTE_BET_TYPES, betProblem, spinProblem } from './roulette-rules';
 
 const HISTORY_POLL_MS = 10_000;
@@ -62,7 +63,13 @@ export class Roulette {
     return casino === this.staleCasino && seeded !== null ? seeded : casino.balance;
   });
 
-  private readonly held = signal<{ readonly balance: number | null } | null>(null);
+  private readonly held = signal<{
+    readonly balance: number | null;
+    readonly lastSpin: RouletteSpinResult | null;
+    readonly history: RouletteSpin[] | null;
+    readonly historyError: ApiError | null;
+  } | null>(null);
+  private holdStartedAt = 0;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly holding = computed(() => this.held() !== null);
@@ -73,6 +80,30 @@ export class Roulette {
       return held.balance;
     }
     return this.balance();
+  });
+
+  readonly shownLastSpin = computed<RouletteSpinResult | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.lastSpin;
+    }
+    return this.lastSpin();
+  });
+
+  readonly shownHistory = computed<RouletteSpin[] | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.history;
+    }
+    return this.historyPoller.value();
+  });
+
+  readonly shownHistoryError = computed<ApiError | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.historyError;
+    }
+    return this.historyPoller.error();
   });
 
   private readonly betModel = signal({
@@ -145,13 +176,27 @@ export class Roulette {
     if (this.held() !== null) {
       return;
     }
-    this.held.set({ balance: this.shownBalance() });
+    this.held.set({
+      balance: this.shownBalance(),
+      lastSpin: this.lastSpin(),
+      history: this.historyPoller.value(),
+      historyError: this.historyPoller.error(),
+    });
+    this.holdStartedAt = Date.now();
     this.armHoldTimer();
   }
 
   private armHoldTimer(): void {
     clearTimeout(this.holdTimer);
-    this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
+    this.holdTimer = setTimeout(() => this.onHoldTimer(), RESULT_HOLD_MS);
+  }
+
+  private onHoldTimer(): void {
+    if (this.action.pending() && Date.now() - this.holdStartedAt < PENDING_HOLD_CAP_MS) {
+      this.armHoldTimer();
+      return;
+    }
+    this.release();
   }
 
   private release(): void {

@@ -8,7 +8,7 @@
   [format]="timeLeft"
 />
 @if (walletPoller.value(); as wallet) {
-  <p>
+  <p class="funds">
     Available funds: {{ wallet.availableFunds | number }}, lifetime turnover:
     {{ wallet.lifetimeTurnover | number }}
   </p>
@@ -16,7 +16,7 @@
 
 <h3>Loan offers</h3>
 @if (offers(); as catalog) {
-  <table>
+  <table class="offers">
     <tr>
       <th>Offer</th>
       <th>Principal</th>
@@ -28,13 +28,13 @@
     </tr>
     @for (offer of catalog; track offer.name) {
       <tr>
-        <td>{{ offer.name }}</td>
-        <td>{{ offer.principal | number }}</td>
-        <td>{{ offer.interestRate | number }}</td>
-        <td>{{ offer.totalDue | number }}</td>
-        <td>{{ offer.term }}</td>
-        <td>{{ offer.requiredTurnover | number }}</td>
-        <td>
+        <td class="offer-name">{{ offer.name }}</td>
+        <td class="offer-principal">{{ offer.principal | number }}</td>
+        <td class="offer-rate">{{ offer.interestRate | number }}</td>
+        <td class="offer-total">{{ offer.totalDue | number }}</td>
+        <td class="offer-term">{{ offer.term }}</td>
+        <td class="offer-turnover">{{ offer.requiredTurnover | number }}</td>
+        <td class="offer-act">
           <button
             type="button"
             class="request-loan"
@@ -76,14 +76,14 @@
         <th></th>
       </tr>
       @for (loan of loans; track loan.publicLoanId) {
-        <tr>
-          <td>{{ loan.offerName }}</td>
-          <td>{{ loan.status }}</td>
-          <td>{{ loan.totalDue | number }}</td>
-          <td>{{ loan.penalty | number }}</td>
-          <td>{{ loan.amountRepaid | number }}</td>
-          <td>{{ loan.outstanding | number }}</td>
-          <td>
+        <tr [attr.data-status]="loan.status">
+          <td class="loan-name">{{ loan.offerName }}</td>
+          <td class="loan-status">{{ loan.status }}</td>
+          <td class="loan-total">{{ loan.totalDue | number }}</td>
+          <td class="loan-penalty">{{ loan.penalty | number }}</td>
+          <td class="loan-repaid">{{ loan.amountRepaid | number }}</td>
+          <td class="loan-outstanding">{{ loan.outstanding | number }}</td>
+          <td class="loan-due">
             @if (loan.status === 'Active' && loan.dueOn !== null) {
               {{ timeLeft(loan.dueOn, now()) }}
             } @else if (loan.status === 'Overdue' && loan.overdueSince !== null) {
@@ -92,7 +92,7 @@
               repaid {{ loan.repaidOn | date: 'medium' }}
             }
           </td>
-          <td>
+          <td class="loan-act">
             @if (showsRepay(loan)) {
               <button
                 type="button"

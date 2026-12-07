@@ -1,0 +1,42 @@
+sequenceDiagram
+    participant W as WarehouseWatcher<br/>run loop, WarState per war
+    participant API as Warehouse API<br/>through GatewayClient
+    participant A as BotAgent<br/>persona, wallet hint, token
+    participant P as warehouse.py<br/>policies
+    participant D as Director<br/>knobs
+    participant L as OutcomeLedger
+
+    Note over W,A: run() wakes every detail_poll_s, 1 s, and polls the list when list_poll_s, 3 s, has passed
+    W->>API: list_warehouses(coordinator token, 100)
+    API-->>W: summaries
+    W->>W: more players than known fleet members<br/>means humans_seen = true
+    loop each Open war, each bot not yet in it or rejected
+        Note over W,A: a war without humans stops filling at 3 players
+        W->>A: persona, wallet_hint()
+        W->>D: knobs
+        W->>P: decide_join(summary, fleet members, persona, wallet, knobs)
+        alt the bot joins
+            W->>API: join_warehouse(bot token)
+            Note over W,API: a 409 puts the bot on the war's rejected list
+        end
+    end
+    loop each war with fleet members that is not settled
+        W->>API: get_warehouse(token of the first member)
+        API-->>W: details
+        W->>W: a price change we did not cause is a human raise<br/>human_leads = true
+        alt status is Bidding
+            W->>D: knobs
+            W->>P: human_cap(), decide_raise() for a random member<br/>that was not the last raiser
+            opt a step is chosen
+                W->>API: raise_warehouse(raiser token, step)
+                Note over W,API: raises do not pass the saga bucket<br/>human_leads = false afterwards
+            end
+        else status is Settled or Cancelled
+            opt Settled and a human was leading
+                W->>API: get_warehouse(each member token)
+                API-->>W: is_leader for each member
+                W->>L: record human_won_war, only if no member leads<br/>official = sum of the manifest prices
+            end
+            W->>W: settled = true, the war is not visited again
+        end
+    end

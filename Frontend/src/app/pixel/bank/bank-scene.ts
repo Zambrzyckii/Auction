@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -14,6 +15,7 @@ import type { BankRoom, BankRoomOpts } from './bank-room';
 import { BankStage } from './bank-stage';
 import type { BankLoan, BankOffer, BankWallet, DueFormat, WireRow } from './bank-watch';
 import { prefersReducedMotion, RoomHost, roomDeps } from '../casino/room-host';
+import { loadSkin } from '../skin/lazy-skin';
 import type { StreetBootDeps } from '../street/street-boot';
 
 export function bankRoomDeps(): StreetBootDeps<BankRoomOpts, BankRoom> {
@@ -53,6 +55,7 @@ export class BankScene {
   });
 
   constructor() {
+    void loadSkin(inject(DOCUMENT), 'bank-skin');
     effect(() => {
       const loans = this.loans();
       untracked(() => this.stage.seeLoans(loans, this.host.visible));

@@ -1,29 +1,34 @@
-flowchart LR
+flowchart TB
 
-    Client["HTTP client<br/>(curl, integration tests)"]:::client -->|"HTTP/JSON"| Api
+    Browser["Player's browser<br/>(Angular SPA)"]:::client
+    Bots["Bot fleet<br/>(Python, 100 personas)"]:::client
+    Gateway["nginx gateway<br/>serves the SPA bundle, proxies /api,<br/>rate limits"]:::shared
 
-    subgraph Host ["AuctionServer.Api - one process, Kestrel, http://localhost:5244"]
-        Api["Program.cs<br/>JwtBearer + ApiKey schemes, policies Bot / BotProvisioning,<br/>GlobalExceptionHandler, IIntegrationEventPublisher chain"]:::host
-        Identity["Modules.Identity<br/>/api/users"]:::identity
-        Wallets["Modules.Wallets<br/>/api/wallets"]:::wallets
-        Auctions["Modules.Auctions<br/>/api/auctions"]:::auctions
-        Inventory["Modules.Inventory<br/>/api/inventory"]:::inventory
-        Warehouses["Modules.Warehouses<br/>/api/warehouses"]:::warehouses
-        Banking["Modules.Banking<br/>/api/bank"]:::banking
-        Pawnshop["Modules.Pawnshop<br/>/api/pawnshop"]:::pawnshop
-        Casino["Modules.Casino<br/>/api/casino"]:::casino
-        Profiles["Modules.Profiles<br/>/api/profiles"]:::profiles
-        Api --> Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino & Profiles
+    subgraph Host [" "]
+        Api["AuctionServer.Api, one process<br/>Nine modules<br/>Identity, Wallets, Auctions, Inventory,<br/>Warehouses, Banking, Pawnshop,<br/>Casino, Profiles<br/><br/>Outbox, delivery and push"]:::host
     end
 
-    Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino & Profiles --> Db[("PostgreSQL<br/>one database, 39 tables<br/>EF Core via Npgsql, Dapper reads in Auctions")]:::db
-    Profiles --> Seaweed[("SeaweedFS<br/>avatar objects via the S3 gateway,<br/>compose network only")]:::db
+    Broker["RabbitMQ<br/>auctionserver.events, auctionserver.market"]:::shared
+    Vault["OpenBao<br/>secrets, AppRole"]:::shared
+    Telemetry["Telemetry<br/>OTel Collector, Prometheus,<br/>Tempo, Grafana"]:::shared
+    Pooler[("PgBouncer")]:::db
+    Db[("PostgreSQL<br/>40 tables, 10 contexts")]:::db
+    Redis[("Redis<br/>read cache L2")]:::db
+    Seaweed[("SeaweedFS<br/>avatars")]:::db
 
-    Frontend["Angular frontend<br/>(dev server on :4200, /api proxied)"]:::client -->|"HTTP/JSON"| Gateway["nginx API gateway<br/>:8080, the only published entry point"]:::shared
-    Gateway -->|"HTTP/JSON"| Api
-    Bots["AI bots, Python<br/>(planned)"]:::planned -.-> Gateway
-    Broker["RabbitMQ<br/>event transport (ADR-013)"]:::shared -.->|"market events"| Bots
-    Api -->|"IIntegrationEventPublisher<br/>(RabbitEventPublisher in Compose,<br/>in-process otherwise)"| Broker
+    Browser -->|"HTTPS in production, HTTP :8080 in dev<br/>serves the SPA and /api"| Gateway
+    Gateway -->|"/api, /api/push unbuffered"| Api
+    Api -.->|"SSE nudges, GET /api/push<br/>through the gateway"| Browser
+    Bots -->|"provisioning with X-Api-Key,<br/>then JWT calls"| Gateway
+    Broker -->|"auctionserver.market:<br/>four public auction events"| Bots
+    Api -->|"outbox publish with confirms<br/>on auctionserver.events"| Broker
+    Broker -->|"auctionserver.deliveries,<br/>RabbitDeliveryConsumer"| Api
+    Api -->|"EF Core and Dapper,<br/>startup migrations included"| Pooler
+    Pooler -->|"transaction pooling"| Db
+    Api -->|"HybridCache L2"| Redis
+    Api -->|"IAvatarStorage, S3"| Seaweed
+    Api -->|"five secrets at startup"| Vault
+    Api -.->|"OTLP"| Telemetry
 
     style Host fill:#EEF2FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
 
@@ -41,3 +46,4 @@ flowchart LR
     classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
     classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
     classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

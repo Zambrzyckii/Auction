@@ -25,7 +25,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Identity --startup
 dotnet test tests/AuctionServer.Modules.Identity.Tests
 ```
 
-Migrations live in [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Identity/Infrastructure/Persistence/Migrations): `20260815123208_Initial_Identity`, `20260816103415_Add_Outbox_DeadLetter_And_Backoff`, `20261101143634_Add_Outbox_Lease`, `20261114123053_Add_Unique_Username` and `20261115180018_Add_Identity_Refresh_Tokens`. `BotProvisioningApiTests` and `SessionApiTests` share one host booted through [`CustomApi`](../../../Backend/tests/AuctionServer.Modules.Identity.Tests/IntegrationTests/CustomApi.cs) (the `HostIntegration` collection) with a test JWT key and a test API key, so they need Docker like every integration test.
+Migrations live in [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Identity/Infrastructure/Persistence/Migrations): `20260815123208_Initial_Identity`, `20260816103415_Add_Outbox_DeadLetter_And_Backoff`, `20261101143634_Add_Outbox_Lease`, `20261114123053_Add_Unique_Username`, `20261115180018_Add_Identity_Refresh_Tokens` and `20261205123013_Tune_Outbox_Autovacuum`, which sets the autovacuum storage parameters of `IdentityOutboxMessages` with raw SQL (see [messaging.md](messaging.md)). `BotProvisioningApiTests` and `SessionApiTests` share one host booted through [`CustomApi`](../../../Backend/tests/AuctionServer.Modules.Identity.Tests/IntegrationTests/CustomApi.cs) (the `HostIntegration` collection) with a test JWT key and a test API key, so they need Docker like every integration test.
 
 ## Configuration
 
@@ -75,6 +75,8 @@ The diagram shows how a request is authenticated by the host and which policy ea
   <img alt="Authentication diagram" src="../../diagrams/backend-identity-01-authentication.svg">
 </picture>
 
+The JWT bearer handler authenticates every request by default, and the `ApiKey` scheme takes part only in the `BotProvisioning` policy. The anonymous routes are the four session routes of this module (register, login, refresh and logout), `GET /api/auctions`, `GET /api/auctions/{id}`, `GET /api/auctions/{id}/bids`, `GET /api/profiles/{id}/avatar` and the three health routes. The OpenAPI document at `/openapi/v1.json` is anonymous too, and the diagram leaves it out. Every other route requires a valid JWT, including `GET /api/push` and all routes of Warehouses, Banking, Pawnshop, Casino and Inventory. `GET /api/wallets/{id}` and `GET /api/wallets/{id}/transfers` add an owner check inside the endpoint and answer 403 unless `{id}` equals the caller's `NameIdentifier`. `POST /api/wallets/funds` and `POST /api/inventory/items` also need the `Bot` role, and `POST /api/users/bots` accepts only the `ApiKey` scheme.
+
 | Method and route | Auth | Request | Response | Handler |
 |---|---|---|---|---|
 | `POST /api/users/register` | anonymous | `{ email, password, username, name, surname, birthday }` | 201 with an empty body | `RegisterCommandHandler` |
@@ -105,12 +107,12 @@ A token issued by `JwtTokenFactory` is a JWT signed with `HmacSha256Signature` w
 |---|---|---|
 | published | `UserRegisteredEvent(EventId, PublicUserId, Email, Username?)` | `RegisterCommandHandler` and `RegisterBotCommandHandler`, through `AddUserWithOutboxAsync` in the same `SaveChangesAsync` as the user row. `Username` is a defaulted parameter added for the Profiles snapshot, so payloads from before the field deserialize to null and Profiles falls back to `Player` |
 
-Wallets consumes the event and creates the wallet with `Wallets:StartingFunds`; because the event carries no role, a bot account receives the same starting funds as a player.
+Three modules consume the event, as the recipient map in [`IntegrationEventRecipients`](../../../Backend/src/AuctionServer.Api/Infrastructure/Messaging/IntegrationEventRecipients.cs) shows. Wallets creates the wallet with `Wallets:StartingFunds`, Inventory grants the starter pack and Profiles creates the profile from `Username`. Because the event carries no role, a bot account receives the same starting funds and starter items as a player.
 
 ## Decisions
 
 - Passwords are hashed with BCrypt and verified with `BCrypt.Net.BCrypt.Verify`; the hash is never returned.
-- The e-mail is the login name and the only unique column; `PublicUserId` is what leaves the module, so the integer `Id` never appears in a token or an event.
+- The e-mail is the login name and, with the username, one of the two unique columns. `PublicUserId` is what leaves the module, so the integer `Id` never appears in a token or an event.
 - Deleted users are hidden by a global query filter rather than removed, which keeps the unique e-mail reserved.
 - Bot provisioning uses a separate authentication scheme keyed by `X-Api-Key`; a JWT with the `Bot` role does not satisfy the `BotProvisioning` policy, which `RegisterBot_WhenOnlyBotJwtIsPresented_ShouldReturnUnauthorized` pins down.
 - Login answers an unknown e-mail and a wrong password with the same 400 message, so the response does not reveal whether an account exists.
@@ -124,4 +126,4 @@ Wallets consumes the event and creates the wallet with `Wallets:StartingFunds`; 
 - [README.md](README.md) - backend overview, the authentication schemes and policies, the error contract.
 - [messaging.md](messaging.md) - outbox and retry policy.
 - [wallets.md](wallets.md) - the wallet created from `UserRegisteredEvent`.
-- [../bots.md](../bots.md) - what the bot role and the provisioning endpoint are for.
+- [../bots/accounts-and-gateway.md](../bots/accounts-and-gateway.md) - what the bot role and the provisioning endpoint are for.

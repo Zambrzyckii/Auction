@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/backend/casino.md](../../pl/backend/casino.md)
 
-`AuctionServer.Modules.Casino` is the first continuous money sink of the economy: every game is statistically lost by the player, and the house edge takes a share of every chip wagered. Entry is free. The player exchanges wallet money 1:1 for casino chips through an asynchronous purchase saga with Wallets, plays european roulette and blackjack synchronously on the chip balance, and cashes chips out 1:1 back to the wallet. Cashed-out money never builds `LifetimeTurnover`, so the casino cannot farm the gates of the bank or the pawnshop. Eight endpoints live under `/api/casino`, all behind JWT. The server rolls every outcome; a future frontend only animates it.
+`AuctionServer.Modules.Casino` is the first continuous money sink of the economy. Every game is statistically lost by the player, and the house edge takes a share of every chip wagered. Entry is free. The player exchanges wallet money 1:1 for casino chips through an asynchronous purchase saga with Wallets, plays european roulette and blackjack synchronously on the chip balance, and cashes chips out 1:1 back to the wallet. Cashed-out money never builds `LifetimeTurnover`, so the casino cannot farm the gates of the bank or the pawnshop. Eight endpoints live under `/api/casino`, all behind JWT. The server rolls every outcome and the Angular client only animates it (see [frontend/casino.md](../frontend/casino.md)).
 
 ## Overview
 
@@ -13,7 +13,7 @@
 | Options | `Application/Options/CasinoOptions.cs` (`CasinoOptions`, `RouletteOptions`, `BlackjackOptions`) |
 | Event handlers | `Application/Handlers/CasinoChipPurchaseCompletedEventHandler.cs`, `CasinoChipPurchaseRejectedEventHandler.cs` |
 | Domain | [`Domain/Entities/ChipAccount.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/ChipAccount.cs), [`ChipPurchase.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/ChipPurchase.cs), [`RouletteBet.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/RouletteBet.cs), [`RouletteSpin.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/RouletteSpin.cs), [`BlackjackHand.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Entities/BlackjackHand.cs), `Domain/Cards/` (`Card`, `HandValue`, `ICardSource`), `Domain/Enums/` (`ChipPurchaseStatus`, `RouletteBetType`, `BlackjackHandStatus`, `BlackjackOutcome`, `BlackjackAction`), [`Domain/Exceptions/CasinoExceptions.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Domain/Exceptions/CasinoExceptions.cs) |
-| Infrastructure | `Persistence/` (`CasinoDbContext`, `CasinoRepository`, `Migrations/`), `Configuration/`, `Inbox/`, [`Background/CasinoKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Background/CasinoKeeper.cs), `Random/` (`CasinoRandom`, [`ShoeCardSource`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Random/ShoeCardSource.cs)) |
+| Infrastructure | `Persistence/` (`CasinoDbContext`, `CasinoRepository`, `Migrations/`), `Configuration/` (the account, purchase, spin, hand, outbox and inbox mappings, the inbox one in `ProcessedMessageConfiguration`), [`Background/CasinoKeeper.cs`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Background/CasinoKeeper.cs), `Random/` (`CasinoRandom`, [`ShoeCardSource`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Random/ShoeCardSource.cs)) |
 
 [`CasinoModuleExtensions.AddCasinoModule`](../../../Backend/src/AuctionServer.Modules.Casino/CasinoModuleExtensions.cs) takes the connection string and a `CasinoOptions` instance and validates it up front. The checks require the nested `Roulette` and `Blackjack` sections to be present (the binder leaves a missing nested section as `null`), `PurchaseTimeout` at least 10 minutes (the dead-letter horizon, see Decisions), per game `1 <= MinBet <= MaxBet` with both limits whole numbers, `MaxBetsPerSpin` within `[1, 50]` and `HandTimeout` within `[30 s, 1 d]`. The method registers `CasinoDbContext`, the shared `OutboxProcessor<CasinoDbContext>` (through `AddOutboxProcessor`) and `CasinoKeeper` hosted services, the options singleton, `ICasinoRandom` (production: `RandomNumberGenerator.GetInt32`) and `ICardSource` (production: `ShoeCardSource`) as singletons and `ICasinoRepository` as scoped. Like Banking and Pawnshop the module reads and writes through EF Core: queries use `AsNoTracking`, writes load tracked entities guarded by their `Version` concurrency tokens.
 
@@ -28,7 +28,7 @@ dotnet ef database update --project src/AuctionServer.Modules.Casino --startup-p
 dotnet test tests/AuctionServer.Modules.Casino.Tests
 ```
 
-Migrations live in [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Persistence/Migrations). `20261017131446_Initial_Casino` creates the chip account and purchase tables (with the filtered unique index for one purchase in flight) plus the outbox and inbox tables, `20261017133312_Add_Casino_Roulette` adds the spin table and its owned bets table, and `20261017134452_Add_Casino_Blackjack` adds the blackjack hands table with the player and dealer cards as `integer[]` columns.
+Migrations live in [`Infrastructure/Persistence/Migrations/`](../../../Backend/src/AuctionServer.Modules.Casino/Infrastructure/Persistence/Migrations). `20261017131446_Initial_Casino` creates the chip account and purchase tables (with the filtered unique index for one purchase in flight) plus the outbox and inbox tables, `20261017133312_Add_Casino_Roulette` adds the spin table and its owned bets table, `20261017134452_Add_Casino_Blackjack` adds the blackjack hands table with the player and dealer cards as `integer[]` columns, `20261101143652_Add_Outbox_Lease` adds the lease column to the outbox table and `20261205123108_Tune_Outbox_Autovacuum` sets the autovacuum storage parameters of `CasinoOutboxMessages` with raw SQL (see [messaging.md](messaging.md)).
 
 ## Configuration
 
@@ -65,7 +65,7 @@ The whole `Casino` section of `appsettings.json` binds to `CasinoOptions`, and a
 | `Amount` | `numeric(18,2)` | whole chips, equals the wallet money debited |
 | `Status` | `integer` | `Pending = 0`, `Completed = 1`, `Rejected = 2`, `Expired = 3`. With `RequestedOn` in a composite index for the keeper |
 | `RequestedOn`, `ResolvedOn?` | `timestamptz` | |
-| `RejectionReason` | `text(256)?` | from Wallets, or `Purchase timed out` from the keeper, cleared by a late completion |
+| `RejectionReason` | `varchar(256)?` | from Wallets, or `Purchase timed out` from the keeper, cleared by a late completion |
 | `Version` | `uuid` | concurrency token |
 
 `CasinoRouletteSpins` (immutable, no `Version`) holds `Id` (`bigint`), a unique `PublicSpinId`, `UserId`, the winning `Pocket` (`smallint`, 0-36), `TotalStake`, `TotalPayout` and `PlacedOn` with a (`UserId`, `PlacedOn`) index; its bets are an owned collection in `CasinoRouletteBets` (`Type`, `Selection?` for a straight number, dozen or column, `Stake`, `Payout`). `CasinoBlackjackHands` holds `Id` (`bigint`), a unique `PublicHandId`, `UserId` (unique while `Status = 0`, one active hand per player), `Status` (`InProgress = 0`, `Completed = 1`), `Stake` (doubled in place by a double down), `Doubled`, `PlayerCards` and `DealerCards` as `integer[]` card codes 0-51 (the `text[]` precedent is `OutboxMessage.Errors`), `Outcome?` (`Win`, `Lose`, `Push`, `Blackjack`), `Payout?`, `AutoStood`, `StartedOn`, `LastActionOn` (with `Status` in a composite index for the keeper), `CompletedOn?` and `Version`. `DealerCards[1]` is the hole card: while a hand is in progress every DTO exposes only `VisibleDealerCards`, which cuts the list to the upcard.
@@ -74,17 +74,17 @@ The whole `Casino` section of `appsettings.json` binds to `CasinoOptions`, and a
 
 ## API
 
-All eight routes require a JWT.
+All eight routes require a JWT. When the rate limiter is enabled, the five POST routes count against the per-user `hot-writes` bucket and an empty bucket answers 429.
 
 | Method and route | Request | Response | Handler |
 |---|---|---|---|
 | `GET /api/casino` | none | 200 with the chip balance, both lifetime counters, the latest purchase with status and reason, the active blackjack hand (hole card hidden, `autoStandOn` computed as `lastActionOn` plus `Casino:Blackjack:HandTimeout`, so the client counts down to the keeper's deadline without knowing the timeout) and both tables' limits. A player who never bought chips gets balance 0, not 404, because entry is free | `GetCasinoQueryHandler` |
-| `POST /api/casino/chips/purchases` | `{ amount }`, whole | 201 with `PublicPurchaseId` at once; the wallet debit is asynchronous, a rejection shows up in GET after two outbox polls. A second purchase in flight answers 409 through the filtered unique index | `PurchaseChipsCommandHandler` |
-| `POST /api/casino/chips/cashouts` | `{ amount }`, up to 2 decimals | 202; chips leave the account at once, the wallet credit is asynchronous. 400 over the balance, 404 without an account | `CashOutChipsCommandHandler` |
-| `POST /api/casino/roulette/spins` | `{ bets: [{ type, selection?, stake }] }` | 200 with the pocket, its color, per-bet payouts and the new balance; the whole spin is synchronous. 400 for bets outside the limits or a stake sum over the balance | `SpinRouletteCommandHandler` |
+| `POST /api/casino/chips/purchases` | `{ amount }`, whole | 201 with `PublicPurchaseId` at once; the wallet debit is asynchronous, a rejection shows up in GET after the saga round trip of two outbox polls and two delivery polls. A second purchase in flight answers 409 through the filtered unique index | `PurchaseChipsCommandHandler` |
+| `POST /api/casino/chips/cashouts` | `{ amount }`, up to 2 decimals | 202; chips leave the account at once, the wallet credit is asynchronous. 400 over the balance, 404 without a chip account | `CashOutChipsCommandHandler` |
+| `POST /api/casino/roulette/spins` | `{ bets: [{ type, selection?, stake }] }` | 200 with the pocket, its color, per-bet payouts and the new balance; the whole spin is synchronous. 400 for bets outside the limits or a stake sum over the balance, 404 without a chip account | `SpinRouletteCommandHandler` |
 | `GET /api/casino/roulette/spins` | none | 200 with the 20 latest spins, bets included | `GetRouletteSpinsQueryHandler` |
-| `POST /api/casino/blackjack/hands` | `{ stake }`, whole | 201 with the dealt hand and its `autoStandOn`, null once the hand is completed; a natural settles immediately with the payout already credited. 409 for a second active hand through the filtered unique index | `StartBlackjackHandCommandHandler` |
-| `POST /api/casino/blackjack/hands/{publicHandId}/actions` | `{ action }`: `Hit`, `Stand` or `Double` | 200 with the hand after the action and `autoStandOn` moved to that action, or null when the action completed the hand; the hand id sits in the route, so a click from a stale browser tab hits the old hand and gets 409 instead of acting on a new one. A foreign hand answers 404 exactly like a missing one | `ActOnBlackjackHandCommandHandler` |
+| `POST /api/casino/blackjack/hands` | `{ stake }`, whole | 201 with the dealt hand and its `autoStandOn`, null once the hand is completed; a natural settles immediately with the payout already credited. 400 for a stake outside the table limits or over the balance, 404 without a chip account, 409 for a second active hand through the filtered unique index | `StartBlackjackHandCommandHandler` |
+| `POST /api/casino/blackjack/hands/{publicHandId}/actions` | `{ action }`: `Hit`, `Stand` or `Double` | 200 with the hand after the action and `autoStandOn` moved to that action, or null when the action completed the hand; the hand id sits in the route, so a click from a stale browser tab hits the old hand and gets 409 instead of acting on a new one. A foreign hand answers 404 exactly like a missing one, and 409 also covers `Double` after the first two cards (`InvalidBlackjackActionException`) | `ActOnBlackjackHandCommandHandler` |
 | `GET /api/casino/blackjack/hands` | none | 200 with the 20 latest completed hands, both full hands revealed | `GetBlackjackHandsQueryHandler` |
 
 ## Games and the house edge
@@ -104,7 +104,9 @@ The blackjack edge is measured, not copied from textbooks, because the v1 rules 
 | consumed | `CasinoChipPurchaseRejectedEvent` | `CasinoChipPurchaseRejectedEventHandler` runs `purchase.Reject` with the reason. On an `Expired` purchase the reject is a silent no-op, because Wallets did not debit and the keeper already freed the index slot |
 | published | `CasinoCashOutEvent` | written by `CashOutChipsCommandHandler` in the same save as the chip debit. Consumed by Wallets, which credits through `Wallet.ReceiveCasinoCashOut`, so cash-outs never build `LifetimeTurnover` |
 
-Gameplay publishes nothing: spins and blackjack actions are synchronous writes inside the module, so only purchases and cash-outs load the outbox.
+Gameplay publishes nothing. Spins and blackjack actions are synchronous writes inside the module, so only purchases and cash-outs load the outbox.
+
+Two of the events around the chips flow also have a push route in the host's `PushRoutes`, and each nudge goes out when the event is handed off for delivery, before any consumer has run. `CasinoCashOutEvent` (written by Casino) sends `CasinoChanged` to the player. `CasinoChipPurchaseCompletedEvent` (written by Wallets) sends `WalletChanged`. The purchase request and the purchase rejection have no route. The push mechanism is described in [messaging.md](messaging.md).
 
 ## The keeper
 
@@ -117,7 +119,7 @@ The keeper has no tests by repository convention; `Expire` and `AutoStand` are t
 
 ## Decisions
 
-- Money flows through chips, not through the wallet per bet. A wallet debit per spin would drag the 3-9 s purchase saga into every bet; buying chips once makes gameplay a synchronous write on `ChipAccount.Balance` guarded by the `Version` token. The exchange is 1:1 with no fee, so the only sink is the house edge.
+- Money flows through chips, not through the wallet per bet. A wallet debit per spin would drag the purchase saga, two outbox polls and two delivery polls of 3 s each, into every bet. Buying chips once makes gameplay a synchronous write on `ChipAccount.Balance` guarded by the `Version` token. The exchange is 1:1 with no fee, so the only sink is the house edge.
 - Casino money never builds `LifetimeTurnover`. A player hedging red and black loses on average only 1/37 of the wagered sum, so turnover-counting cash-outs would sell the pawnshop's 1M gate for about 28k. `Wallet.ReceiveCasinoCashOut` mirrors `ReceiveTransfer` through the private `Credit(amount, countsTowardTurnover: false)` choke point.
 - A late `CasinoChipPurchaseCompletedEvent` still credits the chips. This is a deliberate departure from the pawnshop's "late replies dead-letter" rule: purchases are separate `ChipPurchase` rows (the `Loan` pattern), not fields on the account (the `Shop` pattern), so an `Expired` row stays matchable and `Complete` accepts it. In the pawnshop a late completion costs the player because the pending id is cleared; here the player's wallet was already debited, and tolerating the late reply is one extra legal state transition.
 - Payout tables and the deck count are domain constants. Configuration sets table limits only; it cannot make a bet pay more than `36/n` or a natural more than 3:2, the same thought as `PayoutRate < 1` in the pawnshop.
@@ -127,8 +129,8 @@ The keeper has no tests by repository convention; `Expire` and `AutoStand` are t
 
 Accepted risks, recorded by the owner on 2026-10-17:
 
-- Variance creates money. On average the casino is a sink, but a single straight bet returns 36 times the stake; the table limits cap one spin, while nothing caps a balance. No rate limiter exists on the game endpoints, like everywhere else in the API.
-- Spin spam versus the saga. A bot spinning nonstop can win the `Version` race against the Completed handler on every one of its 5 attempts, dead-lettering the purchase with the wallet debited and no chips credited. The repair is reviving the dead row, which works precisely because a late completion is tolerated. The same spam can repeatedly fail the keeper's hand sweep cycle and delay other players' auto-stands.
+- Variance creates money. On average the casino is a sink, but a single straight bet returns 36 times the stake. The table limits cap one spin and nothing caps a balance. The only brake on the game endpoints is the per-user `hot-writes` bucket of the rate limiter, which every casino POST falls into and which the default `appsettings.json` leaves off (Compose turns it on, see [infrastructure.md](../infrastructure.md#per-user-rate-limits)).
+- Spin spam versus the saga. A script spinning nonstop (the market bots do not play the casino) can win the `Version` race against the Completed handler on every one of its 5 attempts, dead-lettering the purchase with the wallet debited and no chips credited. The repair is reviving the dead row, which works precisely because a late completion is tolerated. The same spam can repeatedly fail the keeper's hand sweep cycle and delay other players' auto-stands. With the limiter on, the `hot-writes` bucket caps how fast such a script can spin, but the race stays possible.
 - A dead cash-out loses the chips. A `CasinoCashOutEvent` that dead-letters leaves the chips deducted and the wallet uncredited, visible only in `IsDead`; pawnshop payouts share this risk.
 - Spins, bets and hands are kept forever, like pawnshop stock; the GET endpoints cap history at 20 and a retention sweep is deferred. Gameplay writes no outbox rows, so outbox throughput is loaded only by purchases and cash-outs.
 

@@ -17,7 +17,7 @@ import { TokenStorage } from '../../core/auth/token-storage';
 import { PushClient } from '../../core/push/push-client';
 import { RouletteScene } from '../../pixel/casino/roulette-scene';
 import type { FeltBet, ToteSpin } from '../../pixel/casino/roulette-watch';
-import { RESULT_HOLD_MS } from './casino-rules';
+import { PENDING_HOLD_CAP_MS, RESULT_HOLD_MS } from './casino-rules';
 import { Roulette } from './roulette';
 
 const MY_ID = '26a451d4-dd74-4a58-859f-636aca258443';
@@ -125,7 +125,7 @@ describe('Roulette', () => {
   it('tells a player without chips to buy them first', () => {
     flushAll(casino({ balance: 0, lifetimeBought: 0 }));
     expect(el().textContent).toContain('Buy chips first');
-    expect(el().querySelector('.buy-first a[href="/casino"]')).not.toBeNull();
+    expect(el().querySelector('.buy-first a.chip-link[href="/casino"]')).not.toBeNull();
     expect(spinButton()).toBeNull();
   });
 
@@ -157,6 +157,48 @@ describe('Roulette', () => {
     http.expectOne({ method: 'GET', url: SPINS_URL }).flush([spin({})]);
     fixture.detectChanges();
     expect(el().textContent).toContain('Chip balance: 265');
+  });
+
+  it('marks the last spin and the history rows for the lazy casino skin', () => {
+    flushAll(casino({}), [
+      spin({ publicSpinId: 'a', color: 'Red', totalStake: 10, totalPayout: 0 }),
+      spin({ publicSpinId: 'b', color: 'Green', totalStake: 10, totalPayout: 40 }),
+    ]);
+    addBet('Red', '10');
+    spinButton().click();
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({ ...spin({}), balance: 265 });
+    fixture.detectChanges();
+    expect(el().querySelector('.chip-balance .chip-count')?.textContent).toBe('265');
+    expect(el().querySelector('.last-spin .pocket')?.getAttribute('data-color')).toBe('Black');
+    expect(el().querySelector('.last-spin .net')?.classList.contains('won')).toBe(true);
+    expect(el().querySelector('.last-spin .net')?.classList.contains('lost')).toBe(false);
+    const betRows = el().querySelectorAll('.last-spin tr:has(> td)');
+    expect(betRows[0].classList.contains('won')).toBe(false);
+    expect(betRows[1].classList.contains('won')).toBe(true);
+    const rows = el().querySelectorAll('table.history tr:has(> td)');
+    expect(rows[0].getAttribute('data-color')).toBe('Red');
+    expect(rows[0].classList.contains('won')).toBe(false);
+    expect(rows[1].getAttribute('data-color')).toBe('Green');
+    expect(rows[1].classList.contains('won')).toBe(true);
+    expect(rows[1].querySelector('td.spin-pocket')?.textContent).toBe('17');
+    http.expectOne(CASINO_URL).flush(casino({ balance: 265 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+  });
+
+  it('marks the bet rows and the total stake for the lazy casino skin', () => {
+    flushAll(casino({}));
+    addBet('Red', '10');
+    addBet('Straight', '5', '17');
+    const rows = el().querySelectorAll('table.bets tr:has(> td)');
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelector('td.bet-type')?.textContent).toBe('Red');
+    expect(rows[0].querySelector('td.bet-selection')?.textContent).toBe('');
+    expect(rows[0].querySelector('td.bet-stake')?.textContent).toBe('10');
+    expect(rows[0].querySelector('td.bet-act button.remove-bet')).not.toBeNull();
+    expect(rows[1].querySelector('td.bet-type')?.textContent).toBe('Straight');
+    expect(rows[1].querySelector('td.bet-selection')?.textContent).toBe('17');
+    expect(rows[1].querySelector('td.bet-stake')?.textContent).toBe('5');
+    expect(el().querySelector('p.total-stake')?.textContent).toContain('15');
   });
 
   it('blocks an invalid bet with the precheck text', () => {
@@ -437,6 +479,130 @@ describe('Roulette with a staging scene', () => {
     vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(el().textContent).toContain('Chip balance: 0');
+    drainPolls();
+  });
+
+  function startRedSpin(): void {
+    fill('.bet-form select', 'Red');
+    fill('.bet-form input.stake', '10');
+    (el().querySelector('button.add-bet') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    spinButton().click();
+    fixture.detectChanges();
+  }
+
+  function spinButton(): HTMLButtonElement {
+    return el().querySelector('button.spin') as HTMLButtonElement;
+  }
+
+  function answerSpin(id: string, pocket: number, balance: number): RouletteSpin {
+    const row = spin({ publicSpinId: id, pocket, totalStake: 10, totalPayout: 0 });
+    http.expectOne({ method: 'POST', url: SPINS_URL }).flush({ ...row, balance });
+    http.expectOne(CASINO_URL).flush(casino({ balance }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([row]);
+    fixture.detectChanges();
+    return row;
+  }
+
+  function lastSpinPocket(): string | undefined {
+    return el().querySelector('.last-spin .pocket')?.textContent?.trim();
+  }
+
+  function historyPockets(): string[] {
+    return Array.from(el().querySelectorAll('table.history td.spin-pocket')).map(
+      (cell) => cell.textContent ?? '',
+    );
+  }
+
+  it('holds the last spin and the history until the scene settles', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    answerSpin('spin-1', 7, 90);
+    expect(el().querySelector('.last-spin')).toBeNull();
+    expect(el().textContent).toContain('No spins yet.');
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(lastSpinPocket()).toContain('7');
+    expect(historyPockets()).toEqual(['7']);
+
+    startRedSpin();
+    answerSpin('spin-2', 21, 80);
+    expect(lastSpinPocket()).toContain('7');
+    expect(historyPockets()).toEqual(['7']);
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(lastSpinPocket()).toContain('21');
+    expect(historyPockets()).toEqual(['21']);
+    drainPolls();
+  });
+
+  it('shows the new last spin and history when the hold timer releases', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    answerSpin('spin-1', 7, 90);
+    vi.advanceTimersByTime(RESULT_HOLD_MS - 1);
+    fixture.detectChanges();
+    expect(el().querySelector('.last-spin')).toBeNull();
+    expect(historyPockets()).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(lastSpinPocket()).toContain('7');
+    expect(historyPockets()).toEqual(['7']);
+    drainPolls();
+  });
+
+  function flushPollsWithRow(row: RouletteSpin): void {
+    http.match(CASINO_URL).forEach((r) => r.flush(casino({ balance: 100 })));
+    http.match({ method: 'GET', url: SPINS_URL }).forEach((r) => r.flush([row]));
+    fixture.detectChanges();
+  }
+
+  it('keeps the hold while the spin answer is slower than RESULT_HOLD_MS', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    vi.advanceTimersByTime(RESULT_HOLD_MS + 500);
+    flushPollsWithRow(spin({ publicSpinId: 'spin-1', pocket: 7 }));
+    expect(historyPockets()).toEqual([]);
+
+    answerSpin('spin-1', 7, 90);
+    expect(historyPockets()).toEqual([]);
+    expect(el().querySelector('.last-spin')).toBeNull();
+
+    stub().settled.emit(stub().spin()!);
+    fixture.detectChanges();
+    expect(historyPockets()).toEqual(['7']);
+    drainPolls();
+  });
+
+  it('lets go of a spin that never answers after PENDING_HOLD_CAP_MS', () => {
+    http.expectOne(CASINO_URL).flush(casino({ balance: 100 }));
+    http.expectOne({ method: 'GET', url: SPINS_URL }).flush([]);
+    fixture.detectChanges();
+
+    startRedSpin();
+    vi.advanceTimersByTime(PENDING_HOLD_CAP_MS - 1);
+    flushPollsWithRow(spin({ publicSpinId: 'spin-1', pocket: 7 }));
+    expect(historyPockets()).toEqual([]);
+
+    vi.advanceTimersByTime(RESULT_HOLD_MS);
+    flushPollsWithRow(spin({ publicSpinId: 'spin-1', pocket: 7 }));
+    expect(historyPockets()).toEqual(['7']);
+
+    http
+      .expectOne({ method: 'POST', url: SPINS_URL })
+      .flush({ error: 'Gateway timeout' }, { status: 504, statusText: 'Gateway Timeout' });
     drainPolls();
   });
 });

@@ -43,18 +43,6 @@
     }
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    app-roulette:has(> app-roulette-scene.rolling)
-      :is(p.chip-balance, section.last-spin, table.history) {
-      visibility: hidden;
-    }
-
-    app-blackjack:has(> app-blackjack-scene.dealing)
-      :is(p.chip-balance, p.dealer, p.player, p.outcome, p.auto-stood, table.history) {
-      visibility: hidden;
-    }
-  }
-
   p.dealer,
   p.player {
     display: flex;
@@ -79,57 +67,5 @@
     color: var(--m-mute);
     background: var(--m-panel2);
     box-shadow: none;
-  }
-
-  main:has(> app-roulette) {
-    container: roulette / inline-size;
-  }
-
-  @container roulette (min-width: 1550px) {
-    main > app-roulette:has(> app-roulette-scene) {
-      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
-      column-gap: calc(var(--u) * 8);
-      row-gap: 0;
-      align-items: start;
-
-      > :not(app-roulette-scene) {
-        grid-column: 1;
-      }
-
-      > app-roulette-scene {
-        grid-column: 2;
-        grid-row: 1 / span 24;
-      }
-
-      > :not(app-roulette-scene) ~ :not(app-roulette-scene) {
-        margin-top: calc(var(--u) * 4);
-      }
-    }
-  }
-
-  main:has(> app-blackjack) {
-    container: blackjack / inline-size;
-  }
-
-  @container blackjack (min-width: 1550px) {
-    main > app-blackjack:has(> app-blackjack-scene) {
-      grid-template-columns: minmax(0, 1fr) minmax(calc(960px + var(--u) * 2), 1fr);
-      column-gap: calc(var(--u) * 8);
-      row-gap: 0;
-      align-items: start;
-
-      > :not(app-blackjack-scene) {
-        grid-column: 1;
-      }
-
-      > app-blackjack-scene {
-        grid-column: 2;
-        grid-row: 1 / span 24;
-      }
-
-      > :not(app-blackjack-scene) ~ :not(app-blackjack-scene) {
-        margin-top: calc(var(--u) * 4);
-      }
-    }
   }
 }

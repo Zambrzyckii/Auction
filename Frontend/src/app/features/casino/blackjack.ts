@@ -5,6 +5,7 @@ import { FormField, form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { actionState } from '../../core/actions/action-state';
+import { ApiError } from '../../core/api/api-error';
 import { timeLeft } from '../../core/format/time-left';
 import { clock } from '../../core/time/clock';
 import { BlackjackHand, BlackjackHandHistory, Casino as CasinoDto } from '../../core/api/models';
@@ -13,7 +14,7 @@ import { refreshOn } from '../../core/push/refresh-on';
 import { BlackjackScene } from '../../pixel/casino/blackjack-scene';
 import type { TableHand } from '../../pixel/casino/blackjack-watch';
 import { canDouble, cardLabel, dealProblem, reconcileHand } from './blackjack-rules';
-import { casinoPollMs, RESULT_HOLD_MS } from './casino-rules';
+import { casinoPollMs, PENDING_HOLD_CAP_MS, RESULT_HOLD_MS } from './casino-rules';
 import { HandView, fromHand, fromHistory } from './hand-view';
 
 const HISTORY_POLL_MS = 10_000;
@@ -57,7 +58,10 @@ export class Blackjack {
   private readonly held = signal<{
     readonly hand: HandView | null;
     readonly balance: number | null;
+    readonly history: BlackjackHandHistory[] | null;
+    readonly historyError: ApiError | null;
   } | null>(null);
+  private holdStartedAt = 0;
   private holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly holding = computed(() => this.held() !== null);
@@ -76,6 +80,37 @@ export class Blackjack {
       return held.balance;
     }
     return this.balance();
+  });
+
+  private readonly unrevealedHandIds = computed<ReadonlySet<string>>(() => {
+    const ids = new Set<string>();
+    const held = this.held();
+    const current = this.hand();
+    if (held?.hand) {
+      ids.add(held.hand.publicHandId);
+    }
+    if (current !== null && (held !== null || current.status === 'InProgress')) {
+      ids.add(current.publicHandId);
+    }
+    return ids;
+  });
+
+  readonly shownHistory = computed<BlackjackHandHistory[] | null>(() => {
+    const held = this.held();
+    const rows = held !== null ? held.history : this.historyPoller.value();
+    if (rows === null) {
+      return null;
+    }
+    const hidden = this.unrevealedHandIds();
+    return rows.filter((row) => !hidden.has(row.publicHandId));
+  });
+
+  readonly shownHistoryError = computed<ApiError | null>(() => {
+    const held = this.held();
+    if (held !== null) {
+      return held.historyError;
+    }
+    return this.historyPoller.error();
   });
 
   readonly cardLabel = cardLabel;
@@ -200,13 +235,27 @@ export class Blackjack {
     if (this.held() !== null) {
       return;
     }
-    this.held.set({ hand: this.shownHand(), balance });
+    this.held.set({
+      hand: this.shownHand(),
+      balance,
+      history: this.historyPoller.value(),
+      historyError: this.historyPoller.error(),
+    });
+    this.holdStartedAt = Date.now();
     this.armHoldTimer();
   }
 
   private armHoldTimer(): void {
     clearTimeout(this.holdTimer);
-    this.holdTimer = setTimeout(() => this.release(), RESULT_HOLD_MS);
+    this.holdTimer = setTimeout(() => this.onHoldTimer(), RESULT_HOLD_MS);
+  }
+
+  private onHoldTimer(): void {
+    if (this.action.pending() && Date.now() - this.holdStartedAt < PENDING_HOLD_CAP_MS) {
+      this.armHoldTimer();
+      return;
+    }
+    this.release();
   }
 
   private release(): void {

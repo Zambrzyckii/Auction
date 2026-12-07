@@ -7,10 +7,12 @@
 }
 @if (shop().botTierName !== null) {
   <p class="bot-current">
-    {{ shop().botTierName }} ({{ shop().botRarity }}), spawns every {{ shop().botSpawnInterval }},
-    payout rate {{ shop().botPayoutRate | number }}
+    <span class="bot-name">{{ shop().botTierName }}</span>
+    (<span class="rarity" [attr.data-rarity]="shop().botRarity">{{ shop().botRarity }}</span>),
+    spawns every <span class="bot-every">{{ shop().botSpawnInterval }}</span>, payout rate
+    <span class="bot-payout">{{ shop().botPayoutRate | number }}</span>
     @if (shop().nextSpawnOn; as nextSpawnOn) {
-      <span class="next-spawn">— next spawn in {{ timeLeft(nextSpawnOn, now()) }}</span>
+      <span class="next-spawn"> — next spawn in {{ timeLeft(nextSpawnOn, now()) }}</span>
     }
   </p>
 } @else {
@@ -20,7 +22,9 @@
   <ul class="upgrades">
     @for (tier of upgrades(); track tier.name) {
       <li>
-        {{ tier.name }} ({{ tier.rarity }}, {{ tier.price | number }})
+        <span class="up-name">{{ tier.name }}</span>
+        (<span class="rarity" [attr.data-rarity]="tier.rarity">{{ tier.rarity }}</span>,
+        <span class="up-price">{{ tier.price | number }}</span>)
         <button type="button" class="buy-bot" (click)="buyBot(tier)" [disabled]="bot.pending()">
           Buy
         </button>

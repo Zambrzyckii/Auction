@@ -4,8 +4,10 @@
   [cash]="walletPoller.value()?.availableFunds ?? null"
 />
 @if (casinoPoller.value(); as casino) {
-  <p>Chip balance: {{ casino.balance | number }}</p>
-  <p>
+  <p class="chip-balance">
+    Chip balance: <span class="chip-count">{{ casino.balance | number }}</span>
+  </p>
+  <p class="ledger-totals">
     Bought in total: {{ casino.lifetimeBought | number }}, cashed out in total:
     {{ casino.lifetimeCashedOut | number }}
   </p>
@@ -18,49 +20,63 @@
   <p>Loading the casino…</p>
 }
 @if (walletPoller.value(); as wallet) {
-  <p>Available funds: {{ wallet.availableFunds | number }}</p>
+  <p class="ledger-funds">Available funds: {{ wallet.availableFunds | number }}</p>
 }
 
-<h3>Buy chips</h3>
-<form class="buy-form" (submit)="$event.preventDefault(); buy()">
-  <label>
-    Amount
-    <input type="number" step="any" [formField]="buyForm.amount" />
-  </label>
-  <button type="submit" class="buy-chips" [disabled]="purchase.pending() || buyProblem() !== null">
-    Buy
-  </button>
-  @if (buyProblem(); as problem) {
-    <p class="buy-problem">{{ problem }}</p>
-  }
-  @if (purchase.notice(); as text) {
-    <p class="buy-error">{{ text }}</p>
-  }
-</form>
+<div class="cashier">
+  <div class="cashier-window">
+    <h3>Buy chips</h3>
+    <form class="buy-form" (submit)="$event.preventDefault(); buy()">
+      <label>
+        Amount
+        <input type="number" step="any" [formField]="buyForm.amount" />
+      </label>
+      <button
+        type="submit"
+        class="buy-chips"
+        [disabled]="purchase.pending() || buyProblem() !== null"
+      >
+        Buy
+      </button>
+      @if (buyProblem(); as problem) {
+        <p class="buy-problem">{{ problem }}</p>
+      }
+      @if (purchase.notice(); as text) {
+        <p class="buy-error">{{ text }}</p>
+      }
+    </form>
+  </div>
 
-<h3>Cash out chips</h3>
-<form class="cash-out-form" (submit)="$event.preventDefault(); cashOut()">
-  <label>
-    Amount
-    <input type="number" step="any" [formField]="cashOutForm.amount" />
-  </label>
-  <button
-    type="submit"
-    class="cash-out"
-    [disabled]="cashout.pending() || cashOutFormProblem() !== null"
-  >
-    Cash out
-  </button>
-  @if (cashOutFormProblem(); as problem) {
-    <p class="cash-out-problem">{{ problem }}</p>
-  }
-  @if (cashout.notice(); as text) {
-    <p class="cash-out-notice">{{ text }}</p>
-  }
-</form>
+  <div class="cashier-window">
+    <h3>Cash out chips</h3>
+    <form class="cash-out-form" (submit)="$event.preventDefault(); cashOut()">
+      <label>
+        Amount
+        <input type="number" step="any" [formField]="cashOutForm.amount" />
+      </label>
+      <button
+        type="submit"
+        class="cash-out"
+        [disabled]="cashout.pending() || cashOutFormProblem() !== null"
+      >
+        Cash out
+      </button>
+      @if (cashOutFormProblem(); as problem) {
+        <p class="cash-out-problem">{{ problem }}</p>
+      }
+      @if (cashout.notice(); as text) {
+        <p class="cash-out-notice">{{ text }}</p>
+      }
+    </form>
+  </div>
+</div>
 
 <h3>Games</h3>
 <nav class="games">
-  <a routerLink="/casino/roulette">Roulette</a>
-  <a routerLink="/casino/blackjack">Blackjack</a>
+  <a routerLink="/casino/roulette" class="door roulette-door"
+    ><span class="door-name">Roulette</span></a
+  >
+  <a routerLink="/casino/blackjack" class="door blackjack-door"
+    ><span class="door-name">Blackjack</span></a
+  >
 </nav>

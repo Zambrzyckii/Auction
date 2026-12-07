@@ -4,12 +4,23 @@
 @if (items(); as available) {
   @if (available.length === 0) {
     <p>No available items to list. Craft one or wait for the starter pack.</p>
+    <app-storeroom
+      [items]="shelf()"
+      [presets]="presets"
+      [pending]="pending()"
+      [message]="quickError()"
+    />
   } @else {
-    <form (submit)="$event.preventDefault(); submitForm()">
+    <form novalidate (submit)="$event.preventDefault(); submitForm()">
       <app-item-preview [items]="available" [picked]="createForm.itemId().value()" />
       <label>
         Item
-        <select [formField]="createForm.itemId">
+        <select
+          [formField]="createForm.itemId"
+          tabindex="-1"
+          aria-hidden="true"
+          (change)="onItemChange($event)"
+        >
           <option value="">Choose an item</option>
           @for (item of available; track item.publicItemId) {
             <option [value]="item.publicItemId">
@@ -18,6 +29,12 @@
           }
         </select>
       </label>
+      <app-item-picker
+        [items]="pickerItems()"
+        [value]="createForm.itemId().value()"
+        (change)="pickItem($event)"
+        (closed)="touchItem()"
+      />
       @if (createForm.itemId().touched() && createForm.itemId().invalid()) {
         <p class="error">Pick an item to list.</p>
       }
@@ -25,6 +42,7 @@
         Starting price
         <input type="number" [formField]="createForm.startingPrice" />
       </label>
+      <app-price-stepper [value]="createForm.startingPrice().value()" (change)="setPrice($event)" />
       @if (createForm.startingPrice().touched() && createForm.startingPrice().invalid()) {
         <p class="error">Starting price must be above zero.</p>
       }
@@ -32,6 +50,11 @@
         Ends on
         <input type="datetime-local" [formField]="createForm.endsOn" />
       </label>
+      <app-date-picker
+        [value]="createForm.endsOn().value()"
+        [now]="now()"
+        (change)="setEnds($event)"
+      />
       @if (createForm.endsOn().touched() && createForm.endsOn().invalid()) {
         <p class="error">The end must lie between one minute and 30 days from now.</p>
       }
@@ -40,6 +63,13 @@
       }
       <button type="submit" [disabled]="pending()">Create auction</button>
     </form>
+    <app-storeroom
+      [items]="shelf()"
+      [presets]="presets"
+      [pending]="pending()"
+      [message]="quickError()"
+      (pick)="onPick($event)"
+    />
   }
 } @else {
   <p>Loading your items…</p>

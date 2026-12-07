@@ -1,0 +1,14 @@
+@use 'tools';
+@use 'counter-kit';
+
+@include tools.page('app-bank') {
+  app-bank-scene .room {
+    border: 24px solid transparent;
+    border-image: url('/pixel/bank/window-frame.png') 12 / 24px repeat;
+    image-rendering: pixelated;
+    max-width: 1008px;
+    margin-inline: auto;
+  }
+}
+
+@include counter-kit.sticky-window('app-bank', 'app-bank-scene', bank);

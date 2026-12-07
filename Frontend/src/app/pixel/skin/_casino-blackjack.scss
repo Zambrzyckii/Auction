@@ -1,0 +1,328 @@
+@use 'tools';
+@use 'casino-kit' as kit;
+
+@include tools.page('app-blackjack') {
+  @include kit.table-basics('form.deal-form', 'Place your stake');
+
+  :is(p.deal-problem, p.auto-stood) {
+    @include kit.note;
+  }
+
+  p.table-notice {
+    @include kit.note(var(--m-red-hi));
+  }
+
+  section.table {
+    gap: calc(var(--u) * 4) calc(var(--u) * 3);
+    padding: calc(var(--u) * 5);
+    border: calc(var(--u) * 3) solid #5a1a2a;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-lo,
+      0 calc(var(--u) * 2) 0 #000;
+    @include kit.felt;
+  }
+
+  :is(p.dealer, p.player) {
+    gap: calc(var(--u) * 3);
+  }
+
+  p span.seat {
+    flex: none;
+    min-width: calc(var(--u) * 28);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: kit.$gold-hi;
+    text-shadow: 0 var(--u) 0 #000;
+  }
+
+  p span.card {
+    width: calc(var(--u) * 15);
+    height: calc(var(--u) * 21);
+    font: 27px/27px var(--m-head);
+    color: #1d1408;
+    background: var(--m-paper);
+    border: var(--u) solid #000;
+    box-shadow:
+      inset 0 0 0 var(--u) var(--m-paper2),
+      inset 0 0 0 calc(var(--u) * 2) var(--m-paper),
+      0 var(--u) 0 rgb(0 0 0 / 0.5);
+  }
+
+  p span.card:is([data-suit='♥'], [data-suit='♦']) {
+    color: #a02530;
+  }
+
+  p span.card.hidden-card {
+    font-size: 0;
+    line-height: 0;
+    background:
+      repeating-linear-gradient(45deg, kit.$gold-lo 0 var(--u), transparent 0 calc(var(--u) * 3)),
+      repeating-linear-gradient(-45deg, kit.$gold-lo 0 var(--u), transparent 0 calc(var(--u) * 3)),
+      #6b1a2e;
+    box-shadow:
+      inset 0 0 0 var(--u) var(--m-paper),
+      inset 0 0 0 calc(var(--u) * 2) kit.$gold-dark,
+      0 var(--u) 0 rgb(0 0 0 / 0.5);
+  }
+
+  :is(span.dealer-total, span.player-total) {
+    padding: var(--u) calc(var(--u) * 3);
+    font: 16px/20px var(--m-pixel);
+    color: kit.$gold-hi;
+    background: kit.$lacquer;
+    border: var(--u) solid kit.$gold-lo;
+  }
+
+  p.hand-stake {
+    padding: var(--u) calc(var(--u) * 4);
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    color: kit.$gold-hi;
+    background: rgb(0 0 0 / 0.45);
+    border-left: calc(var(--u) * 2) solid kit.$gold;
+  }
+
+  p.auto-stand {
+    padding: var(--u) calc(var(--u) * 4);
+    font: 16px/24px var(--m-pixel);
+    text-transform: uppercase;
+    color: kit.$ivory;
+    background: rgb(0 0 0 / 0.45);
+    border-left: calc(var(--u) * 2) solid #467a3c;
+  }
+
+  section.table button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: calc(var(--u) * 2);
+  }
+
+  button.hit {
+    @include kit.premium(#2f9c6e, #14684a, #0b4733, #6fcf9f);
+  }
+
+  button.stand {
+    @include kit.premium(#9a2f48, #6b1a2e, #3f0f1c, #c45a74);
+  }
+
+  :is(button.double, button.new-hand, button.deal) {
+    @include kit.premium(kit.$gold-hi, kit.$gold, kit.$gold-lo, #fff3b0);
+    color: #1d1408;
+  }
+
+  :is(button.new-hand, button.deal) {
+    min-height: calc(var(--u) * 26);
+    font-size: 40px;
+    line-height: 40px;
+    letter-spacing: calc(var(--u) * 2);
+  }
+
+  section.table button:is(.hit, .stand, .double) {
+    min-height: calc(var(--u) * 26);
+  }
+
+  p.outcome {
+    padding: calc(var(--u) * 3) calc(var(--u) * 5);
+    font: 40px/40px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: kit.$ivory;
+    background: kit.$well;
+    border: calc(var(--u) * 2) solid kit.$gold-dark;
+    box-shadow:
+      inset 0 0 0 var(--u) #000,
+      0 var(--u) 0 #000;
+  }
+
+  p.outcome[data-outcome='Win'] {
+    color: kit.$gold-hi;
+    background: #14684a;
+    border-color: kit.$gold;
+  }
+
+  p.outcome[data-outcome='Blackjack'] {
+    color: #1d1408;
+    background: linear-gradient(#fff3b0 0 var(--u), kit.$gold-hi var(--u) 40%, kit.$gold 40%);
+    border-color: kit.$gold-dark;
+  }
+
+  p.outcome[data-outcome='Lose'] {
+    background: #6b1a2e;
+    border-color: kit.$gold-lo;
+  }
+
+  p.outcome[data-outcome='Push'] {
+    background: #3a3848;
+    border-color: var(--m-panel-hi);
+  }
+
+  table.history {
+    container: history / inline-size;
+    display: grid;
+    gap: calc(var(--u) * 3);
+  }
+
+  table.history tr:not(:has(> td)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.history tr:has(> td) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      'outcome outcome outcome outcome'
+      'started started started started'
+      'stake player dealer payout';
+    gap: calc(var(--u) * 2) calc(var(--u) * 3);
+    align-items: center;
+    padding: calc(var(--u) * 3) calc(var(--u) * 4);
+    color: kit.$ivory;
+    background: kit.$lacquer;
+    border: var(--u) solid #000;
+    box-shadow:
+      inset 0 0 0 var(--u) kit.$gold-dark,
+      0 var(--u) 0 rgb(0 0 0 / 0.5);
+  }
+
+  table.history tr:has(> td):hover > * {
+    background: none;
+  }
+
+  table.history td {
+    padding: 0;
+    border: 0;
+  }
+
+  table.history td.log-started {
+    grid-area: started;
+    color: var(--m-mute);
+  }
+
+  table.history td.log-outcome {
+    grid-area: outcome;
+    justify-self: start;
+    padding: var(--u) calc(var(--u) * 4);
+    white-space: nowrap;
+    font: 27px/27px var(--m-head);
+    text-transform: uppercase;
+    letter-spacing: var(--u);
+    color: kit.$ivory;
+    background: #3a3848;
+    box-shadow: inset 0 0 0 var(--u) var(--m-panel-hi);
+    @include tools.cut-corners;
+  }
+
+  table.history tr[data-outcome='Win'] td.log-outcome {
+    color: kit.$gold-hi;
+    background: #14684a;
+    box-shadow: inset 0 0 0 var(--u) #2f9c6e;
+  }
+
+  table.history tr[data-outcome='Blackjack'] td.log-outcome {
+    color: #1d1408;
+    background: kit.$gold;
+    box-shadow: inset 0 0 0 var(--u) kit.$gold-hi;
+  }
+
+  table.history tr[data-outcome='Lose'] td.log-outcome {
+    background: #6b1a2e;
+    box-shadow: inset 0 0 0 var(--u) #9a2f48;
+  }
+
+  table.history td.log-payout {
+    grid-area: payout;
+    justify-self: end;
+    font: 27px/27px var(--m-head);
+    color: var(--m-mute);
+  }
+
+  table.history tr:is([data-outcome='Win'], [data-outcome='Blackjack']) td.log-payout {
+    color: var(--m-green);
+  }
+
+  table.history :is(td.log-stake, td.log-player, td.log-dealer) {
+    font: 27px/27px var(--m-head);
+    color: kit.$ivory;
+  }
+
+  table.history td.log-stake {
+    grid-area: stake;
+  }
+
+  table.history td.log-player {
+    grid-area: player;
+  }
+
+  table.history td.log-dealer {
+    grid-area: dealer;
+  }
+
+  table.history :is(td.log-stake, td.log-player, td.log-dealer, td.log-payout)::before {
+    display: block;
+    font: 16px/16px var(--m-pixel);
+    text-transform: uppercase;
+    color: var(--m-mute);
+  }
+
+  table.history td.log-stake::before {
+    content: 'Stake' / '';
+  }
+
+  table.history td.log-player::before {
+    content: 'You' / '';
+  }
+
+  table.history td.log-dealer::before {
+    content: 'Dealer' / '';
+  }
+
+  table.history td.log-payout::before {
+    content: 'Payout' / '';
+    text-align: right;
+  }
+
+  @container history (min-width: 780px) {
+    table.history tr:has(> td) {
+      grid-template-columns:
+        calc(var(--u) * 70)
+        minmax(0, 1fr)
+        minmax(calc(var(--u) * 20), auto)
+        minmax(calc(var(--u) * 20), auto)
+        minmax(calc(var(--u) * 20), auto)
+        minmax(calc(var(--u) * 24), auto);
+      grid-template-areas: none;
+      padding: calc(var(--u) * 2) calc(var(--u) * 4);
+    }
+
+    table.history td.log-started {
+      grid-area: 1 / 1;
+    }
+
+    table.history td.log-outcome {
+      grid-area: 1 / 2;
+      font-size: 20px;
+      line-height: 20px;
+    }
+
+    table.history td.log-stake {
+      grid-area: 1 / 3;
+    }
+
+    table.history td.log-player {
+      grid-area: 1 / 4;
+    }
+
+    table.history td.log-dealer {
+      grid-area: 1 / 5;
+    }
+
+    table.history td.log-payout {
+      grid-area: 1 / 6;
+    }
+  }
+}

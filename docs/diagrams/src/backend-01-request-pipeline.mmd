@@ -1,12 +1,33 @@
-flowchart LR
+flowchart TB
 
-    Req["Incoming request"]:::client --> Exc["UseExceptionHandler<br/>GlobalExceptionHandler"]:::host --> Authn["UseAuthentication<br/>JwtBearer (default), ApiKey (X-Api-Key)"]:::host --> Authz["UseAuthorization<br/>RequireAuthorization, policies Bot and BotProvisioning"]:::host --> Ep["Minimal API endpoint<br/>Map*Endpoints, ISender.Send"]:::host --> Val["ValidationBehaviour<br/>FluentValidation, RequestValidationException 400"]:::shared
-    Val -->|"/api/users"| HI["Identity handlers"]:::identity
-    Val -->|"/api/wallets"| HW["Wallets handlers"]:::wallets
-    Val -->|"/api/auctions"| HA["Auctions handlers"]:::auctions
-    Val -->|"/api/inventory"| HN["Inventory handlers"]:::inventory
-    HI & HW & HA & HN --> Db[("PostgreSQL")]:::db
-    HI & HW & HA & HN -.->|"AppException, DbUpdateConcurrencyException"| Exc
+    Req["Incoming request"]:::client --> Fwd["UseForwardedHeaders, configured only when Gateway:Enabled<br/>X-Forwarded-For and -Proto,<br/>trusted networks from Gateway:TrustedNetworks"]:::host --> Exc["UseExceptionHandler<br/>GlobalExceptionHandler"]:::host --> Cors["UseCors<br/>default policy, origins from Cors:AllowedOrigins"]:::host --> Authn["UseAuthentication<br/>JwtBearer (default), ApiKey (X-Api-Key)"]:::host --> Authz["UseAuthorization<br/>RequireAuthorization, policies Bot and BotProvisioning"]:::host --> Rate["UseRateLimiter, only when RateLimiting is enabled<br/>token bucket per user on authenticated POST, PUT and DELETE,<br/>reads and anonymous requests pass, rejection is 429"]:::host --> Ep["Matched endpoint<br/>routes registered by Map*Endpoints"]:::host
+    Ep -->|"/health, /health/live, /health/ready"| Health["Health checks<br/>anonymous, database check on /health/ready"]:::host
+    Ep -->|"/api/push"| Push["Push endpoint<br/>SSE stream, RequireAuthorization"]:::host
+    Ep -->|"ISender.Send"| Val["ValidationBehaviour<br/>FluentValidation, RequestValidationException 400"]:::shared
+    subgraph Mods ["nine modules, one handler set each"]
+        HI["Identity handlers"]:::identity
+        HW["Wallets handlers"]:::wallets
+        HA["Auctions handlers"]:::auctions
+        HN["Inventory handlers"]:::inventory
+        HH["Warehouses handlers"]:::warehouses
+        HB["Banking handlers"]:::banking
+        HP["Pawnshop handlers"]:::pawnshop
+        HC["Casino handlers"]:::casino
+        HR["Profiles handlers"]:::profiles
+    end
+    Val -->|"/api/users"| HI
+    Val -->|"/api/wallets"| HW
+    Val -->|"/api/auctions"| HA
+    Val -->|"/api/inventory"| HN
+    Val -->|"/api/warehouses"| HH
+    Val -->|"/api/bank"| HB
+    Val -->|"/api/pawnshop"| HP
+    Val -->|"/api/casino"| HC
+    Val -->|"/api/profiles"| HR
+    Mods --> Db[("PostgreSQL")]:::db
+    Mods -.->|"AppException, DbUpdateConcurrencyException"| Exc
+
+    style Mods fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
 
     classDef client    fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
     classDef host      fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
@@ -14,6 +35,12 @@ flowchart LR
     classDef wallets   fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#064E3B
     classDef auctions  fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0C4A6E
     classDef inventory fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#881337
+    classDef warehouses fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#134E4A
+    classDef banking   fill:#ECFCCB,stroke:#65A30D,stroke-width:2px,color:#365314
+    classDef pawnshop  fill:#FAE8FF,stroke:#C026D3,stroke-width:2px,color:#701A75
+    classDef casino    fill:#CFFAFE,stroke:#0891B2,stroke-width:2px,color:#164E63
+    classDef profiles  fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#4C1D95
     classDef shared    fill:#E2E8F0,stroke:#475569,stroke-width:2px,color:#0F172A
     classDef planned   fill:#F4F4F5,stroke:#71717A,stroke-width:2px,stroke-dasharray:6 4,color:#27272A
     classDef db        fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef external  fill:#F5F5F4,stroke:#57534E,stroke-width:2px,color:#292524

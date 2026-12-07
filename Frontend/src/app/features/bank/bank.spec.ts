@@ -240,11 +240,45 @@ describe('Bank', () => {
     expect(next?.localName).toBe('app-bank-scene');
   });
 
-  it('marks only the loans table as table.loans', () => {
+  it('marks the loans and offers tables', () => {
     flushAll([loan({})]);
     const loans = el().querySelectorAll('table.loans');
     expect(loans).toHaveLength(1);
     expect(loans[0].textContent).toContain('Active');
-    expect(el().querySelector('table')?.className).toBe('');
+    expect(el().querySelector('table')?.className).toBe('offers');
+  });
+
+  it('classes the offer cells and the funds paragraph', () => {
+    flushAll([]);
+    const cells = Array.from(el().querySelectorAll('table.offers tr:has(> td) > td'));
+    expect(cells.map((cell) => cell.className)).toEqual([
+      'offer-name',
+      'offer-principal',
+      'offer-rate',
+      'offer-total',
+      'offer-term',
+      'offer-turnover',
+      'offer-act',
+    ]);
+    expect(el().querySelector('p.funds')?.textContent).toContain('Available funds');
+  });
+
+  it('classes the loan cells and keys the slip on its status', () => {
+    flushAll([loan({ status: 'Overdue', overdueSince: '2026-11-12T10:05:00Z' })]);
+    const row = el().querySelector('table.loans tr[data-status]');
+    expect(row?.getAttribute('data-status')).toBe('Overdue');
+    expect(
+      Array.from(row?.querySelectorAll(':scope > td') ?? []).map((cell) => cell.className),
+    ).toEqual([
+      'loan-name',
+      'loan-status',
+      'loan-total',
+      'loan-penalty',
+      'loan-repaid',
+      'loan-outstanding',
+      'loan-due',
+      'loan-act',
+    ]);
+    expect(el().querySelectorAll('table.loans td.overdue-note')).toHaveLength(1);
   });
 });

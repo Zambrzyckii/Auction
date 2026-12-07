@@ -4,7 +4,7 @@ erDiagram
         uuid PublicUserId "copied into other modules, no index"
         varchar Email UK "max 64"
         text PasswordHash "BCrypt"
-        varchar Username "max 32"
+        varchar Username UK "max 32"
         varchar Name "max 32"
         varchar Surname "max 32"
         date Birthday
@@ -26,6 +26,7 @@ erDiagram
         numeric AvailableFunds "18,2"
         numeric LockedFunds "18,2"
         numeric LifetimeTurnover "18,2 economy credits only"
+        integer RewardedLevel "highest level whose reward is paid"
         boolean IsSuspendedWallet "unique UserId where false"
         uuid Version "concurrency token"
     }
@@ -38,6 +39,8 @@ erDiagram
         numeric CurrentPrice "18,2"
         uuid PendingBidderId "nullable, one bid in flight"
         numeric PendingBidAmount "nullable"
+        uuid PendingBidRequestId "nullable, matches the funds reply to its bid"
+        timestamptz PendingBidRequestedOn "nullable, one-minute bid timeout"
         integer Status "Pending=0 Active=1 Closed=2 Cancelled=3"
         text ItemName "snapshot, nullable"
         text ItemRarity "snapshot, nullable"
@@ -101,6 +104,7 @@ erDiagram
         integer WarehouseWarId FK "cascade delete, unique with UserId"
         uuid UserId
         integer State "PendingLock=0 Active=1"
+        uuid EntryRequestId "join request EventId, matches the lock reply"
     }
     WAREHOUSES__WarehousesStockItems {
         integer Id PK "identity column"
@@ -262,6 +266,7 @@ erDiagram
     PROFILES__ProfilesUserProfiles {
         uuid UserId PK "equals Users.PublicUserId"
         varchar Username "max 64 snapshot, fallback Player"
+        boolean IsPrivate "hides details from non-friends"
         integer Level "mirrored from PlayerLevelledUpEvent"
         varchar AvatarContentType "nullable, max 32, sniffed type"
         varchar AvatarHash "nullable, max 64, SHA-256 hex"
@@ -292,6 +297,20 @@ erDiagram
     }
     PROFILES__ProfilesProcessedMessages {
         uuid EventId PK "the module has no outbox"
+    }
+    DELIVERY__DeliveryMessages {
+        uuid MessageId PK "the outbox row Id, composite with Recipient"
+        text Recipient PK "module name from IntegrationEventRecipients"
+        integer Position "recipient order within the event"
+        text Type "event type name"
+        text Content "serialized event"
+        timestamptz CreatedOn "claim order with Position"
+        timestamptz ProcessedOn "nullable"
+        integer AttemptCount
+        boolean IsDead
+        timestamptz NextAttemptOn "nullable, backoff"
+        timestamptz LeasedUntil "nullable, 30 s claim lease"
+        text_array Errors "one entry per failed attempt"
     }
     AUCTIONS__Auctions ||..o{ AUCTIONS__AuctionsBids : "PublicAuctionId, no FK"
     WALLETS__Wallets ||--o{ WALLETS__WalletsFundsLocks : "WalletUserId, real FK, owned by the aggregate"
