@@ -8,8 +8,7 @@
 
 <p align="center"><b>English</b> · <a href="README.pl.md">Polski</a></p>
 
-Auction is a browser game about buying junk cheap and flipping it for profit. Players start with $300, craft items, sell them in timed auctions with anti-sniping, bid on hidden stock in warehouse wars, borrow from the bank, run a pawnshop and gamble at roulette and blackjack. A fleet of 100 scripted bots keeps the market moving around the clock. The game is drawn in pixel art, with a 1990s street at dusk as the hub and a canvas scene for every building. Behind it runs a .NET 10 modular monolith on PostgreSQL with an Angular 22 client, and its nine modules talk only through integration events, with a transactional outbox on the sending side and an apply-once inbox on the receiving side. It is a portfolio and learning project whose point is the architecture.
-
+Auction is a browser game about buying junk cheap and flipping it for profit. Players start with $300, craft items, sell them in timed auctions with anti-sniping, bid on hidden stock in warehouse wars, borrow from the bank, run a pawnshop and gamble at roulette and blackjack. A fleet of 100 scripted bots keeps the market moving around the clock. The game is drawn in pixel art, with a 1990s street at dusk as the hub and a canvas scene for every building. Behind it runs a .NET 10 modular monolith on PostgreSQL with an Angular 22 client, and its nine modules talk only through integration events, with a transactional outbox on the sending side and an apply-once inbox on the receiving side
 ## Documentation
 
 Bilingual EN/PL, 1:1 structure: [docs/en](docs/en) / [docs/pl](docs/pl). Start with the index.
