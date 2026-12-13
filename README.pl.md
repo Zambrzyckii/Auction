@@ -1,38 +1,14 @@
-# AuctionServer
+<h1 align="center">Auction</h1>
 
-> Wersja polska. Angielski odpowiednik: [README.md](README.md)
+<p align="center">
+  <a href="https://auction-game.com"><img src="https://img.shields.io/badge/ZAGRAJ_NA_%C5%BBYWO-auction--game.com-f6dc6a?style=for-the-badge&labelColor=120f1c" alt="Zagraj na żywo na auction-game.com"></a>
+</p>
 
-**AuctionServer** to zgamifikowany dom aukcyjny zbudowany jako **modular monolith w .NET 10 na PostgreSQL**: użytkownicy rejestrują się, dostają wirtualny portfel, zbierają i craftują przedmioty, handlują nimi przez aukcje czasowe z ochroną anty-snajperską, automatycznym zamykaniem i rozliczeniem dokładnie raz, licytują w szybkich wojnach magazynowych o ukrytą zawartość, biorą pożyczki bankowe bramkowane całkowitym obrotem rynkowym, zarabiają pasywnie w lombardzie obsadzonym przez boty, przegrywają pieniądze w kasynie z ruletką i blackjackiem oraz pokazują to wszystko na profilu z poziomami napędzanymi obrotem, awatarem i znajomymi. To projekt portfolio i nauki, w którym chodzi o architekturę: ścisłe granice modułów, integrację przez zdarzenia z transakcyjnym outboxem i inboxem oraz gwarancje poprawności (idempotencja, optymistyczna współbieżność, atomowe zapisy), które projekty demo zwykle pomijają.
+<p align="center">Przetestuj wersję live na <a href="https://auction-game.com">auction-game.com</a>, prosto w przeglądarce.</p>
 
-**Zagraj na żywo na [auction-game.com](https://auction-game.com).**
+<p align="center"><a href="README.md">English</a> · <b>Polski</b></p>
 
-## Status
-
-Backend jest kompletny dla głównego przepływu: dziewięć modułów (Identity, Wallets, Auctions, Inventory, Warehouses, Banking, Pawnshop, Casino, Profiles), 59 endpointów, 38 zdarzeń integracyjnych, 1059 metod testowych, pipeline CI na GitHub Actions, stack obserwowalności OpenTelemetry mierzony k6, gateway nginx przed API, PgBouncer przed PostgreSQL, cache TTL na Redisie dla gorących odczytów aukcji, RabbitMQ niosący zdarzenia integracyjne plus rynkowy feed tylko do konsumpcji dla botów, OpenBao serwujący sekrety aplikacji kanał push Server-Sent Events nudgujący klienta oraz rotowane refresh tokeny dla sesji graczy. Frontend Angular dowiózł widoki MVP 2026-11-10, widoki modułów 2026-11-14, widoki etapu trzeciego z klientem push 2026-11-15 i ciche odświeżanie sesji 2026-11-16, a pythonowa flota 100 skryptowych botów rynkowych weszła 2026-11-19 ([ADR-018](docs/pl/adr/018-scripted-market-bots.md)). Przejście UI/UX w pixel arcie weszło 2026-11-29, z ulicą z lat 90. o zmierzchu jako wejściem i hubem, sceną na canvasie dla każdego modułu, sprite'ami przedmiotów i pixelowym skinem na każdej stronie. Bieżący stan: [docs/pl/STATE.md](docs/pl/STATE.md).
-
-## Szybki start
-
-```bash
-./Infrastructure/secrets/gen-secrets.sh   # raz: generuje lokalne pliki sekretów
-docker compose up -d        # gateway nginx na http://localhost:8080 serwujący klienta Angulara przed API, PostgreSQL za PgBouncerem, Redis, RabbitMQ, OpenBao, SeaweedFS i telemetria, migracje aplikowane na starcie
-```
-
-Potem otwórz http://localhost:8080 i graj, albo steruj API ręcznie przez `POST /api/users/register`, `POST /api/users/login` i zwrócony token. Endpointy są wymienione w [docs/pl/backend/README.md](docs/pl/backend/README.md). Ręczna ścieżka pod IDE (lokalny PostgreSQL, user secrets, migracje per moduł, `dotnet run`) jest opisana w [docs/pl/backend/README.md#uruchomienie](docs/pl/backend/README.md#uruchomienie).
-
-<details>
-<summary>Testy</summary>
-
-```bash
-dotnet test AuctionServer.slnx      # projekty modułów stawiają PostgreSQL, a projekt hosta nginx przez Testcontainers, więc Docker musi działać
-```
-
-</details>
-
-## Wymagania
-
-- .NET SDK 10.0 i narzędzie `dotnet-ef` (`dotnet tool install --global dotnet-ef`)
-- Docker, dla PostgreSQL i dla testów opartych na Testcontainers
-- Node.js 18+ i Python 3 tylko do przerenderowania diagramów dokumentacji
+Auction to przeglądarkowa gra o kupowaniu tanich rupieci i odsprzedawaniu ich z zyskiem. Gracz startuje z 300 dolarami, craftuje przedmioty, sprzedaje je na aukcjach czasowych z ochroną anty-snajperską, licytuje w wojnach magazynowych o ukrytą zawartość, pożycza w banku, prowadzi lombard oraz gra w ruletkę i blackjacka. Flota 100 skryptowych botów utrzymuje ruch na rynku przez całą dobę. Gra jest narysowana w pixel arcie, z ulicą z lat 90. o zmierzchu jako hubem i sceną na canvasie dla każdego budynku. Pod spodem działa modular monolith w .NET 10 na PostgreSQL z klientem w Angularze 22, a jego dziewięć modułów rozmawia wyłącznie przez zdarzenia integracyjne, z transakcyjnym outboxem po stronie nadawcy i inboxem typu apply-once po stronie odbiorcy. To projekt portfolio i nauki, w którym chodzi o architekturę.
 
 ## Dokumentacja
 
@@ -47,3 +23,21 @@ Dwujęzyczna EN/PL, struktura 1:1: [docs/en](docs/en) / [docs/pl](docs/pl). Zacz
 - [Stan](docs/pl/STATE.md) i [Historia zmian](docs/pl/CHANGELOG.md) - gdzie projekt stoi i jak tu doszedł
 - [Frontend](docs/pl/frontend/README.md), [Boty](docs/pl/bots/README.md), [Infrastruktura](docs/pl/infrastructure.md) - klient frontendu, flota botów i platforma
 - [Wdrożenie](docs/pl/deployment.md) - ciągłe wdrażanie każdego zielonego `main` na host produkcyjny
+
+## Zrzuty ekranu
+
+| Ulica powitalna | Logowanie |
+|---|---|
+| ![Ulica powitalna o zmierzchu z billboardem i trzema przyciskami](docs/screenshots/welcome.png) | ![Formularz logowania przypięty do ceglanej ściany obok drzwi tylko dla członków](docs/screenshots/login.png) |
+| **Hub** | **Hala aukcyjna** |
+| ![Ulica huba z gotówką gracza na billboardzie i stacją metra poniżej](docs/screenshots/hub.png) | ![Karty lotów w hali aukcyjnej z cenami, licznikami czasu, liderami i przyciskami licytacji na przytrzymanie](docs/screenshots/auctions.png) |
+| **Aukcja** | **Ekwipunek i warsztat** |
+| ![Legendarny lot z historią ofert i parkietem giełdowym narysowanym po bokach](docs/screenshots/auction-detail.png) | ![Prasa warsztatu nad półką z kartami przedmiotów](docs/screenshots/inventory.png) |
+| **Plac magazynów** | **Wojna magazynowa** |
+| ![Wojny magazynowe jako rolowane bramy na placu magazynów](docs/screenshots/warehouses.png) | ![Wojna magazynowa w oknie podbić, z graczem na prowadzeniu i tablicą wyceny na placu](docs/screenshots/war.png) |
+| **Bank** | **Lombard** |
+| ![Oferty pożyczek jako czeki obok witryny banku](docs/screenshots/bank.png) | ![Lombard z tablicą ogłoszeń o pracę i sceną sklepu](docs/screenshots/pawnshop.png) |
+| **Kasyno** | **Ruletka** |
+| ![Kasa kasyna z wymianą żetonów, automatami i barem](docs/screenshots/casino.png) | ![Zakład na czerwone na kuponie, gdy stół do ruletki ogłasza koniec zakładów](docs/screenshots/roulette.png) |
+| **Blackjack** | **Portfel** |
+| ![Rozdana ręka blackjacka z przyciskami Hit, Stand i Double obok stołu](docs/screenshots/blackjack.png) | ![Biurko z portfelem pełnym gotówki, kasetką i kalkulatorem z taśmą](docs/screenshots/wallet.png) |
