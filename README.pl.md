@@ -10,7 +10,7 @@
 
 Auction to przeglądarkowa gra o kupowaniu tanich rupieci i odsprzedawaniu ich z zyskiem. Gracz startuje z 300 dolarami, craftuje przedmioty, sprzedaje je na aukcjach czasowych z ochroną anty-snajperską, licytuje w wojnach magazynowych o ukrytą zawartość, pożycza w banku, prowadzi lombard oraz gra w ruletkę i blackjacka. Flota 100 skryptowych botów utrzymuje ruch na rynku przez całą dobę. Gra jest narysowana w pixel arcie, z ulicą z lat 90. o zmierzchu jako hubem i sceną na canvasie dla każdego budynku. Pod spodem działa modular monolith w .NET 10 na PostgreSQL z klientem w Angularze 22, a jego dziewięć modułów rozmawia wyłącznie przez zdarzenia integracyjne, z transakcyjnym outboxem po stronie nadawcy i inboxem typu apply-once po stronie odbiorcy
 
-## Dokumentacja
+<h1 align="center">Dokumentacja</h1>
 
 Dwujęzyczna EN/PL, struktura 1:1: [docs/en](docs/en) / [docs/pl](docs/pl). Zacznij od indeksu.
 
