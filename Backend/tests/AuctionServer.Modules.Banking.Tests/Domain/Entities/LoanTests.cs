@@ -62,6 +62,29 @@ public class LoanTests
     }
 
     [Fact]
+    public void Create_WithNegativePenaltyRate_ShouldThrowInvalidLoanTerms()
+    {
+        Assert.Throws<BankingExceptions.InvalidLoanTermsException>(() =>
+            Loan.Create(Guid.NewGuid(), "Quick", 200m, 0.10m, -0.01m, 400m, TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public void Create_WithNegativeTerm_ShouldThrowInvalidLoanTerms()
+    {
+        Assert.Throws<BankingExceptions.InvalidLoanTermsException>(() =>
+            Loan.Create(Guid.NewGuid(), "Quick", 200m, 0.10m, 0.20m, 400m, TimeSpan.FromSeconds(-1)));
+    }
+
+    [Fact]
+    public void Create_WithZeroPenaltyRate_ShouldBeAccepted()
+    {
+        var loan = CreateLoan(penaltyRate: 0m);
+
+        Assert.Equal(0m, loan.PenaltyRate);
+        Assert.Equal(LoanStatus.PendingApproval, loan.Status);
+    }
+
+    [Fact]
     public void Approve_ShouldActivateAndSetDueOnFromNow()
     {
         var loan = CreateLoan(term: TimeSpan.FromMinutes(10));
@@ -104,5 +127,41 @@ public class LoanTests
         loan.Approve(DateTime.UtcNow);
 
         Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.Reject("Too late"));
+    }
+
+    [Fact]
+    public void Approve_WhenRejected_ShouldThrowInvalidTransitionAndKeepRejection()
+    {
+        var loan = CreateLoan();
+        loan.Reject("Turnover too low");
+
+        Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.Approve(DateTime.UtcNow));
+
+        Assert.Equal(LoanStatus.Rejected, loan.Status);
+        Assert.Null(loan.DueOn);
+    }
+
+    [Fact]
+    public void Reject_WhenAlreadyRejected_ShouldThrowAndKeepOriginalReason()
+    {
+        var loan = CreateLoan();
+        loan.Reject("First reason");
+
+        Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.Reject("Second reason"));
+
+        Assert.Equal("First reason", loan.RejectionReason);
+    }
+
+    [Fact]
+    public void Approve_WhenRepeated_ShouldNotMoveDueDate()
+    {
+        var loan = CreateLoan(term: TimeSpan.FromMinutes(10));
+        var firstApproval = DateTime.UtcNow;
+        loan.Approve(firstApproval);
+
+        Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() =>
+            loan.Approve(firstApproval + TimeSpan.FromMinutes(5)));
+
+        Assert.Equal(firstApproval + TimeSpan.FromMinutes(10), loan.DueOn);
     }
 }
