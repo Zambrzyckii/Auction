@@ -59,6 +59,23 @@ public class RefreshSessionCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenRotatedTokenIsReplayed_ShouldRevokeTheSuccessorToo()
+    {
+        var (store, stored, raw) = Seed(CreateUser(), Now.AddDays(-1));
+        var handler = CreateHandler(store);
+        var first = await handler.Handle(new RefreshSessionCommand(raw), CancellationToken.None);
+        var successor = Assert.Single(store.Added);
+
+        await Assert.ThrowsAsync<IdentityException.InvalidRefreshTokenException>(
+            () => handler.Handle(new RefreshSessionCommand(raw), CancellationToken.None));
+
+        Assert.Equal([stored.FamilyId], store.RevokedFamilies);
+        Assert.NotNull(successor.RevokedOn);
+        await Assert.ThrowsAsync<IdentityException.InvalidRefreshTokenException>(
+            () => handler.Handle(new RefreshSessionCommand(first.RefreshToken!), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Handle_WhenTokenIsUnknown_ShouldThrowInvalidRefreshToken()
     {
         var store = new FakeRefreshTokenRepository { User = CreateUser() };
