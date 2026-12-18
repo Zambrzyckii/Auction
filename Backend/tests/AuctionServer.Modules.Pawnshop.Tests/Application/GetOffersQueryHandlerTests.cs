@@ -27,4 +27,20 @@ public class GetOffersQueryHandlerTests
         Assert.Equal(PawnshopRarity.Legendary, result.BotTiers[1].Rarity);
         Assert.Equal(0.5m, result.BotTiers[1].PayoutRate);
     }
+
+    [Fact]
+    public async Task Handle_ShouldKeepPriceIntervalAndPayoutRateOfEachTierApart()
+    {
+        var options = new PawnshopOptions(100000m, 1000000m, TimeSpan.FromMinutes(5),
+            TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15),
+            [new BotTierDefinition("Appraiser", PawnshopRarity.Rare, 250000m, TimeSpan.FromSeconds(45), 0.62m)]);
+        var handler = new GetOffersQueryHandler(options);
+
+        var result = await handler.Handle(new GetOffersQuery(), CancellationToken.None);
+
+        var tier = Assert.Single(result.BotTiers);
+        Assert.Equal(250000m, tier.Price);
+        Assert.Equal(TimeSpan.FromSeconds(45), tier.SpawnInterval);
+        Assert.Equal(0.62m, tier.PayoutRate);
+    }
 }
