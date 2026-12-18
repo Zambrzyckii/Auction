@@ -19,6 +19,14 @@ public class BuyBotCommandValidatorTests
         Assert.False(_validator.Validate(new BuyBotCommand(Guid.NewGuid(), new string('x', 65))).IsValid);
 
     [Fact]
+    public void Validate_WhenTierNameIsWhitespace_ShouldFail() =>
+        Assert.False(_validator.Validate(new BuyBotCommand(Guid.NewGuid(), "   ")).IsValid);
+
+    [Fact]
+    public void Validate_WhenTierNameIsExactlyMaxLength_ShouldPass() =>
+        Assert.True(_validator.Validate(new BuyBotCommand(Guid.NewGuid(), new string('x', 64))).IsValid);
+
+    [Fact]
     public void Validate_WithValidCommand_ShouldPass() =>
         Assert.True(_validator.Validate(new BuyBotCommand(Guid.NewGuid(), "Pawn Clerk")).IsValid);
 }
