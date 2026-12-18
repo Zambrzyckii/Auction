@@ -117,6 +117,71 @@ public class StockItemTests
     }
 
     [Fact]
+    public void Withdraw_WhenOneTickBeforeSellAfter_ShouldWithdraw()
+    {
+        var item = Create();
+
+        item.Withdraw(DueOn.AddTicks(-1));
+
+        Assert.Equal(StockItemStatus.Withdrawn, item.Status);
+    }
+
+    [Fact]
+    public void Sell_WhenOneTickBeforeSellAfter_ShouldThrowNotDueAndLeaveNoPayout()
+    {
+        var item = Create();
+
+        Assert.Throws<PawnshopExceptions.StockItemNotDueException>(() => item.Sell(DueOn.AddTicks(-1)));
+        Assert.Null(item.PayoutAmount);
+        Assert.Null(item.ResolvedOn);
+    }
+
+    [Fact]
+    public void Sell_WhenAlreadySold_ShouldThrowNotInStockAndKeepFirstPayout()
+    {
+        var item = Create(price: 100m, payoutRate: 0.5m);
+        item.Sell(DueOn);
+
+        Assert.Throws<PawnshopExceptions.StockItemNotInStockException>(() => item.Sell(DueOn.AddMinutes(1)));
+        Assert.Equal(50m, item.PayoutAmount);
+        Assert.Equal(DueOn, item.ResolvedOn);
+    }
+
+    [Theory]
+    [InlineData(55, 0.5, 27.5)]
+    [InlineData(437, 0.5, 218.5)]
+    [InlineData(0.01, 0.5, 0.01)]
+    [InlineData(1, 0.333, 0.33)]
+    public void Sell_ShouldRoundPayoutToTwoDecimals(double price, double rate, double expected)
+    {
+        var item = Create(price: (decimal)price, payoutRate: (decimal)rate);
+
+        var payout = item.Sell(DueOn);
+
+        Assert.Equal((decimal)expected, payout);
+    }
+
+    [Fact]
+    public void SellDue_WhenNoItems_ShouldReturnNoBatches() =>
+        Assert.Empty(StockItem.SellDue([], DueOn));
+
+    [Fact]
+    public void SellDue_WhenSameUserOwnsTwoShops_ShouldKeepBatchesPerShop()
+    {
+        var userId = Guid.NewGuid();
+        var items = new[]
+        {
+            Create(price: 100m, payoutRate: 0.5m, userId: userId),
+            Create(price: 100m, payoutRate: 0.5m, userId: userId)
+        };
+
+        var batches = StockItem.SellDue(items, DueOn);
+
+        Assert.Equal(2, batches.Count);
+        Assert.All(batches, b => Assert.Equal(50m, b.Amount));
+    }
+
+    [Fact]
     public void SellDue_WhenAnItemIsNotDue_ShouldThrow()
     {
         var items = new[] { Create(), Create() };
