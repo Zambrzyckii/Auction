@@ -67,4 +67,47 @@ public class CasinoModuleExtensionsTests
         {
             Blackjack = new BlackjackOptions(5m, 2000m, TimeSpan.FromSeconds(seconds))
         }));
+
+    [Fact]
+    public void AddCasinoModule_WhenPurchaseTimeoutIsExactlyTenMinutes_ShouldNotThrow() =>
+        AddModule(ValidOptions() with { PurchaseTimeout = TimeSpan.FromMinutes(10) });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    public void AddCasinoModule_WhenMaxBetsPerSpinIsAtEdge_ShouldNotThrow(int maxBetsPerSpin) =>
+        AddModule(ValidOptions() with { Roulette = new RouletteOptions(1m, 1000m, maxBetsPerSpin) });
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(86400)]
+    public void AddCasinoModule_WhenHandTimeoutIsAtEdge_ShouldNotThrow(int seconds) =>
+        AddModule(ValidOptions() with { Blackjack = new BlackjackOptions(5m, 2000m, TimeSpan.FromSeconds(seconds)) });
+
+    [Fact]
+    public void AddCasinoModule_WhenMinBetEqualsMaxBet_ShouldNotThrow() =>
+        AddModule(ValidOptions() with
+        {
+            Roulette = new RouletteOptions(10m, 10m, 20),
+            Blackjack = new BlackjackOptions(10m, 10m, TimeSpan.FromMinutes(5))
+        });
+
+    [Fact]
+    public void AddCasinoModule_WhenMinBetIsFractionBelowOne_ShouldThrow() =>
+        Assert.Throws<ArgumentException>(() => AddModule(ValidOptions() with
+        {
+            Blackjack = new BlackjackOptions(0.5m, 2000m, TimeSpan.FromMinutes(5))
+        }));
+
+    [Fact]
+    public void AddCasinoModule_ShouldRegisterTheSameOptionsInstance()
+    {
+        var options = ValidOptions();
+        var services = new ServiceCollection();
+
+        services.AddCasinoModule("Host=localhost", options);
+
+        var registered = services.Single(d => d.ServiceType == typeof(CasinoOptions));
+        Assert.Same(options, registered.ImplementationInstance);
+    }
 }
