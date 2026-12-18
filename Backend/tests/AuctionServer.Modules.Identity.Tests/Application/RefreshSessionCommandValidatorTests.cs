@@ -23,6 +23,14 @@ public class RefreshSessionCommandValidatorTests
     }
 
     [Fact]
+    public void Validate_WhenTokenHasExactly128Characters_ShouldPass()
+    {
+        var result = _validator.Validate(new RefreshSessionCommand(new string('a', 128)));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
     public void Validate_WhenTokenIsLongerThan128Characters_ShouldFail()
     {
         var result = _validator.Validate(new RefreshSessionCommand(new string('a', 129)));
