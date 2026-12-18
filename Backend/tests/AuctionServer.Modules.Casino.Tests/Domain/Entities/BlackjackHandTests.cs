@@ -223,4 +223,160 @@ public class BlackjackHandTests
         Assert.Equal(BlackjackOutcome.Lose, hand.Outcome);
         Assert.Equal(Now.AddMinutes(6), hand.CompletedOn);
     }
+
+    [Fact]
+    public void Start_PlayerNaturalWithOddStake_ShouldPayHalfChip()
+    {
+        var hand = Start(new ScriptedCardSource("AS", "5H", "KD", "9C"), stake: 5m);
+
+        Assert.Equal(12.5m, hand.Payout);
+    }
+
+    [Fact]
+    public void Start_DealerAceUpWithoutNatural_ShouldKeepPlaying()
+    {
+        var hand = Start(new ScriptedCardSource("5H", "AD", "6D", "7C"));
+
+        Assert.Equal(BlackjackHandStatus.InProgress, hand.Status);
+        Assert.Null(hand.Outcome);
+        Assert.Null(hand.Payout);
+        Assert.Null(hand.CompletedOn);
+    }
+
+    [Fact]
+    public void Hit_OnSoftHandWithoutBust_ShouldKeepSoftTotalAndStayInProgress()
+    {
+        var source = new ScriptedCardSource("AS", "10S", "5H", "7C", "2D");
+        var hand = Start(source);
+
+        hand.Hit(source, Now);
+
+        Assert.Equal(BlackjackHandStatus.InProgress, hand.Status);
+        Assert.Equal(18, hand.PlayerValue.Total);
+        Assert.True(hand.PlayerValue.IsSoft);
+    }
+
+    [Fact]
+    public void Hit_ToSoftTwentyOne_ShouldAutoStandAndPlayDealer()
+    {
+        var source = new ScriptedCardSource("AS", "10S", "5H", "7C", "5D");
+        var hand = Start(source);
+
+        hand.Hit(source, Now);
+
+        Assert.Equal(BlackjackHandStatus.Completed, hand.Status);
+        Assert.Equal(21, hand.PlayerValue.Total);
+        Assert.Equal(BlackjackOutcome.Win, hand.Outcome);
+        Assert.Equal(200m, hand.Payout);
+    }
+
+    [Fact]
+    public void Stand_WhenDealerBusts_ShouldWin()
+    {
+        var source = new ScriptedCardSource("10H", "10S", "8D", "6C", "KD");
+        var hand = Start(source);
+
+        hand.Stand(source, Now);
+
+        Assert.Equal(3, hand.DealerCards.Count);
+        Assert.True(hand.DealerValue.IsBust);
+        Assert.Equal(BlackjackOutcome.Win, hand.Outcome);
+        Assert.Equal(200m, hand.Payout);
+    }
+
+    [Fact]
+    public void Stand_ShouldRevealEveryDealerCard()
+    {
+        var source = new ScriptedCardSource("10H", "10S", "9D", "6C", "AD");
+        var hand = Start(source);
+        Assert.Single(hand.VisibleDealerCards);
+
+        hand.Stand(source, Now);
+
+        Assert.Equal(hand.DealerCards, hand.VisibleDealerCards);
+        Assert.Equal(3, hand.VisibleDealerCards.Count);
+    }
+
+    [Fact]
+    public void Stand_ShouldRecordCompletionTimeAndRotateVersion()
+    {
+        var source = new ScriptedCardSource("10H", "10S", "8D", "8C");
+        var hand = Start(source);
+        var versionBefore = hand.Version;
+
+        hand.Stand(source, Now.AddSeconds(30));
+
+        Assert.Equal(Now.AddSeconds(30), hand.CompletedOn);
+        Assert.Equal(Now.AddSeconds(30), hand.LastActionOn);
+        Assert.NotEqual(versionBefore, hand.Version);
+    }
+
+    [Fact]
+    public void Double_ToTwentyOne_ShouldPlayDealerAndPayDoubledStake()
+    {
+        var source = new ScriptedCardSource("5H", "10S", "6D", "6C", "KD", "2D");
+        var hand = Start(source);
+
+        hand.Double(source, Now);
+
+        Assert.Equal(21, hand.PlayerValue.Total);
+        Assert.Equal(3, hand.DealerCards.Count);
+        Assert.Equal(BlackjackOutcome.Win, hand.Outcome);
+        Assert.Equal(400m, hand.Payout);
+    }
+
+    [Fact]
+    public void Double_WhenTotalsAreEqual_ShouldReturnDoubledStake()
+    {
+        var source = new ScriptedCardSource("5H", "10S", "6D", "8C", "7D");
+        var hand = Start(source);
+
+        hand.Double(source, Now);
+
+        Assert.Equal(BlackjackOutcome.Push, hand.Outcome);
+        Assert.Equal(200m, hand.Payout);
+    }
+
+    [Fact]
+    public void Stand_WhenCompleted_ShouldThrow()
+    {
+        var source = new ScriptedCardSource("AS", "5H", "KD", "9C");
+        var hand = Start(source);
+
+        Assert.Throws<CasinoExceptions.InvalidBlackjackActionException>(() => hand.Stand(source, Now));
+    }
+
+    [Fact]
+    public void Double_WhenCompleted_ShouldThrowAndKeepStake()
+    {
+        var source = new ScriptedCardSource("AS", "5H", "KD", "9C");
+        var hand = Start(source);
+
+        Assert.Throws<CasinoExceptions.InvalidBlackjackActionException>(() => hand.Double(source, Now));
+        Assert.Equal(100m, hand.Stake);
+        Assert.False(hand.Doubled);
+    }
+
+    [Fact]
+    public void AutoStand_WhenCompleted_ShouldThrowAndNotFlagHand()
+    {
+        var source = new ScriptedCardSource("AS", "5H", "KD", "9C");
+        var hand = Start(source);
+
+        Assert.Throws<CasinoExceptions.InvalidBlackjackActionException>(() => hand.AutoStand(source, Now));
+        Assert.False(hand.AutoStood);
+    }
+
+    [Fact]
+    public void AutoStand_WhenPlayerIsAhead_ShouldWinAndStillFlagHand()
+    {
+        var source = new ScriptedCardSource("10H", "10S", "10D", "7C");
+        var hand = Start(source);
+
+        hand.AutoStand(source, Now.AddMinutes(6));
+
+        Assert.True(hand.AutoStood);
+        Assert.Equal(BlackjackOutcome.Win, hand.Outcome);
+        Assert.Equal(200m, hand.Payout);
+    }
 }
