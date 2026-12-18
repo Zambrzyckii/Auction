@@ -93,6 +93,36 @@ public class LoginCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenPasswordIsWrong_ShouldNotIssueRefreshToken()
+    {
+        var user = CreateUser();
+        var store = new FakeRefreshTokenRepository();
+        var handler = CreateHandler(user, store);
+
+        await Assert.ThrowsAsync<IdentityException.InvalidCredentialsException>(
+            () => handler.Handle(new LoginCommand(user.Email, "WrongPassword1!"), CancellationToken.None));
+
+        Assert.Empty(store.Added);
+        Assert.Equal(0, store.SaveCount);
+    }
+
+    [Fact]
+    public async Task Handle_WhenUserIsAdmin_ShouldReturnRefreshTokenAndPlayerLifetimeJwt()
+    {
+        var user = CreateUser();
+        user.ChangeRole(Role.Admin);
+        var store = new FakeRefreshTokenRepository();
+        var handler = CreateHandler(user, store);
+
+        var result = await handler.Handle(new LoginCommand(user.Email, Password), CancellationToken.None);
+
+        Assert.NotNull(result.RefreshToken);
+        Assert.Single(store.Added);
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(result.Token);
+        Assert.InRange(token.ValidTo, DateTime.UtcNow.AddMinutes(14), DateTime.UtcNow.AddMinutes(16));
+    }
+
+    [Fact]
     public async Task Handle_WhenJwtKeyIsTooShort_ShouldThrowMissingConfiguration()
     {
         var user = CreateUser();
