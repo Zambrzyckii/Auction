@@ -210,4 +210,172 @@ public class LoanCollectionTests
 
         Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.AbortCollection());
     }
+
+    [Fact]
+    public void RequestCollection_WhenRejected_ShouldThrowInvalidTransition()
+    {
+        var loan = Loan.Create(Guid.NewGuid(), "Quick", 200m, 0.10m, 0.20m, 400m, TimeSpan.FromMinutes(1));
+        loan.Reject("Turnover too low");
+
+        Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.RequestCollection(AtDue));
+    }
+
+    [Fact]
+    public void RequestCollection_FromOverdue_ShouldMoveToCollectionPending()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        loan.ApplyCollection(100m, AtDue);
+
+        loan.RequestCollection(AfterDue);
+
+        Assert.Equal(LoanStatus.CollectionPending, loan.Status);
+        Assert.Equal(AfterDue, loan.LastCollectionRequestedOn);
+    }
+
+    [Fact]
+    public void ApplyCollection_WhenOverdueRemainderPaidInFull_ShouldRepayAndKeepPenalty()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        loan.ApplyCollection(100m, AtDue);
+        loan.RequestCollection(AfterDue);
+
+        loan.ApplyCollection(144m, AfterDue);
+
+        Assert.Equal(LoanStatus.Repaid, loan.Status);
+        Assert.Equal(AfterDue, loan.RepaidOn);
+        Assert.Equal(24.00m, loan.Penalty);
+        Assert.Equal(244m, loan.AmountRepaid);
+        Assert.Equal(0m, loan.Outstanding);
+    }
+
+    [Fact]
+    public void ApplyCollection_WhenAlreadyRepaid_ShouldThrowInvalidTransition()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        loan.ApplyCollection(220m, AtDue);
+
+        Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.ApplyCollection(0m, AfterDue));
+    }
+
+    [Fact]
+    public void ApplyCollection_WithInvalidAmount_ShouldLeaveLoanUntouched()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        var versionBefore = loan.Version;
+
+        Assert.Throws<BankingExceptions.InvalidCollectionAmountException>(() => loan.ApplyCollection(220.01m, AtDue));
+
+        Assert.Equal(LoanStatus.CollectionPending, loan.Status);
+        Assert.Equal(0m, loan.AmountRepaid);
+        Assert.Equal(versionBefore, loan.Version);
+    }
+
+    [Fact]
+    public void ApplyCollection_ZeroCollectedBeforeDue_ShouldReturnToActiveWithOutstandingUnchanged()
+    {
+        var loan = CreateActiveLoan(term: TimeSpan.FromMinutes(10));
+        loan.RequestCollection(BeforeDue);
+
+        loan.ApplyCollection(0m, BeforeDue);
+
+        Assert.Equal(LoanStatus.Active, loan.Status);
+        Assert.Equal(220m, loan.Outstanding);
+        Assert.Null(loan.OverdueSince);
+    }
+
+    [Fact]
+    public void ApplyCollection_PartialOneTickBeforeDue_ShouldStayActive()
+    {
+        var loan = CreateActiveLoan();
+        var justBeforeDue = AtDue.AddTicks(-1);
+        loan.RequestCollection(justBeforeDue);
+
+        loan.ApplyCollection(100m, justBeforeDue);
+
+        Assert.Equal(LoanStatus.Active, loan.Status);
+        Assert.Equal(0m, loan.Penalty);
+    }
+
+    [Fact]
+    public void ApplyCollection_ShouldRoundPenaltyAwayFromZero()
+    {
+        var loan = CreateActiveLoan(principal: 100m, penaltyRate: 0.15m);
+        loan.RequestCollection(AtDue);
+
+        loan.ApplyCollection(0.5m, AtDue);
+
+        Assert.Equal(16.43m, loan.Penalty);
+        Assert.Equal(109.5m + 16.43m, loan.Outstanding);
+    }
+
+    [Fact]
+    public void ApplyCollection_WithZeroPenaltyRate_ShouldGoOverdueWithoutPenalty()
+    {
+        var loan = CreateActiveLoan(penaltyRate: 0m);
+        loan.RequestCollection(AtDue);
+
+        loan.ApplyCollection(100m, AtDue);
+
+        Assert.Equal(LoanStatus.Overdue, loan.Status);
+        Assert.Equal(0m, loan.Penalty);
+        Assert.Equal(120m, loan.Outstanding);
+    }
+
+    [Fact]
+    public void ApplyCollection_ShouldRegenerateVersion()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        var versionBefore = loan.Version;
+
+        loan.ApplyCollection(100m, AtDue);
+
+        Assert.NotEqual(versionBefore, loan.Version);
+    }
+
+    [Fact]
+    public void AbortCollection_WhenRepaid_ShouldThrowInvalidTransition()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        loan.ApplyCollection(220m, AtDue);
+
+        Assert.Throws<BankingExceptions.InvalidLoanStateTransitionException>(() => loan.AbortCollection());
+    }
+
+    [Fact]
+    public void RequestCollection_AfterAbort_ShouldBeAllowedAgain()
+    {
+        var loan = CreateActiveLoan();
+        loan.RequestCollection(AtDue);
+        loan.AbortCollection();
+
+        var outstanding = loan.RequestCollection(AfterDue);
+
+        Assert.Equal(220m, outstanding);
+        Assert.Equal(LoanStatus.CollectionPending, loan.Status);
+        Assert.Equal(AfterDue, loan.LastCollectionRequestedOn);
+    }
+
+    [Fact]
+    public void Lifecycle_PartialEarlyRepaymentThenMaturity_ShouldChargePenaltyOnRemainderOnly()
+    {
+        var loan = CreateActiveLoan(term: TimeSpan.FromMinutes(10));
+        loan.RequestCollection(BeforeDue);
+        loan.ApplyCollection(100m, BeforeDue);
+        var dueOn = loan.DueOn!.Value;
+
+        loan.RequestCollection(dueOn);
+        loan.ApplyCollection(20m, dueOn);
+
+        Assert.Equal(LoanStatus.Overdue, loan.Status);
+        Assert.Equal(20.00m, loan.Penalty);
+        Assert.Equal(dueOn, loan.OverdueSince);
+        Assert.Equal(120m, loan.AmountRepaid);
+        Assert.Equal(120m, loan.Outstanding);
+    }
 }
