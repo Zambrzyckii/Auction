@@ -482,4 +482,249 @@ public class WarehouseWarTests
 
         Assert.Throws<WarehouseExceptions.InvalidWarStateTransitionException>(() => war.Settle());
     }
+
+    [Fact]
+    public void Settle_WhenAlreadySettled_ShouldThrowException()
+    {
+        var war = CreateBiddingWar(out var players);
+        war.Raise(players[0], 50m, Increments, RaiseWindow);
+        war.Settle();
+
+        Assert.Throws<WarehouseExceptions.InvalidWarStateTransitionException>(() => war.Settle());
+    }
+
+    [Fact]
+    public void Raise_WhenSettled_ShouldThrowException()
+    {
+        var war = CreateBiddingWar(out var players);
+        war.Raise(players[0], 50m, Increments, RaiseWindow);
+        war.Settle();
+
+        Assert.Throws<WarehouseExceptions.WarNotBiddingException>(
+            () => war.Raise(players[1], 50m, Increments, RaiseWindow));
+        Assert.Equal(50m, war.CurrentPrice);
+    }
+
+    [Fact]
+    public void Raise_WhenPreviousLeaderOutbidsBack_ShouldAccumulateEveryIncrement()
+    {
+        var war = CreateBiddingWar(out var players);
+
+        war.Raise(players[0], 50m, Increments, RaiseWindow);
+        war.Raise(players[1], 10m, Increments, RaiseWindow);
+        war.Raise(players[0], 100m, Increments, RaiseWindow);
+
+        Assert.Equal(players[0], war.CurrentLeaderId);
+        Assert.Equal(160m, war.CurrentPrice);
+    }
+
+    [Fact]
+    public void Raise_WhenRejected_ShouldKeepLeaderWindowAndVersion()
+    {
+        var war = CreateBiddingWar(out var players);
+        war.Raise(players[0], 500m, Increments, RaiseWindow);
+        var endsOn = war.BiddingEndsOn;
+        var version = war.Version;
+
+        Assert.Throws<WarehouseExceptions.BudgetExceededException>(
+            () => war.Raise(players[1], 10m, Increments, TimeSpan.FromMinutes(5)));
+
+        Assert.Equal(players[0], war.CurrentLeaderId);
+        Assert.Equal(endsOn, war.BiddingEndsOn);
+        Assert.Equal(version, war.Version);
+    }
+
+    [Fact]
+    public void Cancel_WhenBidding_ShouldCancelAndKeepLeadingBid()
+    {
+        var war = CreateBiddingWar(out var players);
+        war.Raise(players[0], 50m, Increments, RaiseWindow);
+
+        war.Cancel("Cancelled during bidding");
+
+        Assert.Equal(WarehouseWarStatus.Cancelled, war.Status);
+        Assert.Equal("Cancelled during bidding", war.CancellationReason);
+    }
+
+    [Fact]
+    public void Cancel_WhenSettled_ShouldThrowException()
+    {
+        var war = CreateBiddingWar(out var players);
+        war.Raise(players[0], 50m, Increments, RaiseWindow);
+        war.Settle();
+
+        Assert.Throws<WarehouseExceptions.InvalidWarStateTransitionException>(() => war.Cancel("Too late"));
+        Assert.Equal(WarehouseWarStatus.Settled, war.Status);
+        Assert.Null(war.CancellationReason);
+    }
+
+    [Fact]
+    public void StartBidding_WhenAlreadyBidding_ShouldThrowException()
+    {
+        var war = CreateBiddingWar(out _);
+
+        Assert.Throws<WarehouseExceptions.InvalidWarStateTransitionException>(
+            () => war.StartBidding(minPlayers: 3, RaiseWindow));
+    }
+
+    [Fact]
+    public void OpenLobby_WhenEstimatesAreEqual_ShouldOpen()
+    {
+        var war = WarehouseWar.Create("Small", 500m);
+
+        war.OpenLobby(totalValue: 350m, estimateMin: 400m, estimateMax: 400m);
+
+        Assert.Equal(WarehouseWarStatus.Open, war.Status);
+    }
+
+    [Fact]
+    public void OpenLobby_WhenCancelled_ShouldThrowException()
+    {
+        var war = WarehouseWar.Create("Small", 500m);
+        war.Cancel("Stock quote timed out");
+
+        Assert.Throws<WarehouseExceptions.WarNotStockingException>(() => war.OpenLobby(350m, 200m, 600m));
+        Assert.Equal(WarehouseWarStatus.Cancelled, war.Status);
+    }
+
+    [Fact]
+    public void Join_WhenCountdownFinished_ShouldThrowException()
+    {
+        var war = CreateOpenWar();
+        for (var i = 0; i < 3; i++) war.Join(Guid.NewGuid(), maxPlayers: 5, Guid.NewGuid());
+        foreach (var participant in war.Participants.ToList())
+            war.ConfirmParticipant(participant.UserId, minPlayers: 3, maxPlayers: 5, TimeSpan.FromSeconds(-1));
+
+        Assert.Throws<WarehouseExceptions.JoinCountdownFinishedException>(
+            () => war.Join(Guid.NewGuid(), maxPlayers: 5, Guid.NewGuid()));
+        Assert.Equal(3, war.Participants.Count);
+    }
+
+    [Fact]
+    public void Join_WhenCountdownStillRuns_ShouldAddParticipant()
+    {
+        var war = CreateOpenWar();
+        for (var i = 0; i < 3; i++) JoinAndConfirm(war, minPlayers: 3, maxPlayers: 5);
+
+        war.Join(Guid.NewGuid(), maxPlayers: 5, Guid.NewGuid());
+
+        Assert.Equal(4, war.Participants.Count);
+    }
+
+    [Fact]
+    public void Join_WhenLobbyIsFullAndCountdownFinished_ShouldReportCountdown()
+    {
+        var war = CreateOpenWar();
+        for (var i = 0; i < 3; i++) JoinAndConfirm(war, minPlayers: 3, maxPlayers: 3);
+
+        Assert.Throws<WarehouseExceptions.JoinCountdownFinishedException>(
+            () => war.Join(Guid.NewGuid(), maxPlayers: 3, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Join_WhenUserAlreadyJoinedAndLobbyIsFull_ShouldReportAlreadyParticipant()
+    {
+        var war = CreateOpenWar();
+        var userId = Guid.NewGuid();
+        war.Join(userId, maxPlayers: 1, Guid.NewGuid());
+
+        Assert.Throws<WarehouseExceptions.AlreadyParticipantException>(
+            () => war.Join(userId, maxPlayers: 1, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Leave_WhenCountdownFinished_ShouldThrowException()
+    {
+        var war = CreateOpenWar();
+        var users = new List<Guid>();
+        for (var i = 0; i < 3; i++) users.Add(JoinAndConfirm(war, minPlayers: 3, maxPlayers: 3));
+
+        Assert.Throws<WarehouseExceptions.JoinCountdownFinishedException>(() => war.Leave(users[0]));
+        Assert.Equal(3, war.Participants.Count);
+    }
+
+    [Fact]
+    public void Leave_WhenNotOpen_ShouldThrowException()
+    {
+        var war = WarehouseWar.Create("Small", 500m);
+
+        Assert.Throws<WarehouseExceptions.WarNotOpenException>(() => war.Leave(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void ConfirmParticipant_WhenOnlySomeJoinedPlayersAreConfirmed_ShouldCountOnlyActiveOnes()
+    {
+        var war = CreateOpenWar();
+        var pending = Guid.NewGuid();
+        war.Join(pending, maxPlayers: 5, Guid.NewGuid());
+        for (var i = 0; i < 2; i++) JoinAndConfirm(war, minPlayers: 3, maxPlayers: 5);
+
+        Assert.Equal(3, war.Participants.Count);
+        Assert.Null(war.BiddingStartsOn);
+    }
+
+    [Fact]
+    public void ConfirmParticipant_WhenConfirmedTwice_ShouldNotCountParticipantTwice()
+    {
+        var war = CreateOpenWar();
+        var userId = Guid.NewGuid();
+        war.Join(userId, maxPlayers: 5, Guid.NewGuid());
+
+        war.ConfirmParticipant(userId, minPlayers: 2, maxPlayers: 5, Countdown);
+        war.ConfirmParticipant(userId, minPlayers: 2, maxPlayers: 5, Countdown);
+
+        Assert.Null(war.BiddingStartsOn);
+    }
+
+    [Fact]
+    public void ConfirmParticipant_WhenLobbyFillsDuringCountdown_ShouldPullStartForward()
+    {
+        var war = CreateOpenWar();
+        for (var i = 0; i < 2; i++) JoinAndConfirm(war, minPlayers: 2, maxPlayers: 3);
+        var scheduled = war.BiddingStartsOn;
+        Assert.True(scheduled > DateTime.UtcNow);
+
+        JoinAndConfirm(war, minPlayers: 2, maxPlayers: 3);
+
+        Assert.True(war.BiddingStartsOn <= DateTime.UtcNow);
+        Assert.True(war.BiddingStartsOn < scheduled);
+    }
+
+    [Fact]
+    public void ConfirmParticipant_ShouldRotateVersion()
+    {
+        var war = CreateOpenWar();
+        var userId = Guid.NewGuid();
+        war.Join(userId, maxPlayers: 5, Guid.NewGuid());
+        var version = war.Version;
+
+        war.ConfirmParticipant(userId, minPlayers: 3, maxPlayers: 5, Countdown);
+
+        Assert.NotEqual(version, war.Version);
+    }
+
+    [Fact]
+    public void StartBidding_ShouldRotateVersion()
+    {
+        var war = CreateOpenWar();
+        for (var i = 0; i < 3; i++) JoinAndConfirm(war, minPlayers: 3, maxPlayers: 5);
+        var version = war.Version;
+
+        war.StartBidding(minPlayers: 3, RaiseWindow);
+
+        Assert.NotEqual(version, war.Version);
+    }
+
+    [Fact]
+    public void RemoveParticipant_ShouldRotateVersion()
+    {
+        var war = CreateOpenWar();
+        var userId = Guid.NewGuid();
+        war.Join(userId, maxPlayers: 5, Guid.NewGuid());
+        var version = war.Version;
+
+        war.RemoveParticipant(userId);
+
+        Assert.NotEqual(version, war.Version);
+    }
 }
