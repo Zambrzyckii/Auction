@@ -21,6 +21,42 @@ public class RefreshTokenTests
     }
 
     [Fact]
+    public void Issue_ShouldKeepOwnerFamilyAndHashAndGiveEachTokenItsOwnIdAndVersion()
+    {
+        var familyId = Guid.NewGuid();
+
+        var first = RefreshToken.Issue(7, familyId, "first-hash", Now);
+        var second = RefreshToken.Issue(7, familyId, "second-hash", Now);
+
+        Assert.Equal(7, first.UserId);
+        Assert.Equal(familyId, first.FamilyId);
+        Assert.Equal("first-hash", first.TokenHash);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.NotEqual(first.Version, second.Version);
+    }
+
+    [Fact]
+    public void IsActive_WhenRevokedBeforeExpiry_ShouldBeFalse()
+    {
+        var token = Issue();
+
+        token.Revoke(Now);
+
+        Assert.False(token.IsActive(Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void Revoke_WhenAlreadyExpired_ShouldStillRecordTheRevocation()
+    {
+        var token = Issue();
+        var afterExpiry = token.ExpiresOn.AddDays(1);
+
+        token.Revoke(afterExpiry);
+
+        Assert.Equal(afterExpiry, token.RevokedOn);
+    }
+
+    [Fact]
     public void IsActive_WhenExpiryIsReached_ShouldBeFalse()
     {
         var token = Issue();
