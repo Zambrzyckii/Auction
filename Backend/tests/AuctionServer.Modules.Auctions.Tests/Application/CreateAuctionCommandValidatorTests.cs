@@ -54,4 +54,49 @@ public class CreateAuctionCommandValidatorTests
 
         Assert.False(result.IsValid);
     }
+
+    [Fact]
+    public void Validate_WhenSellerIdIsEmpty_ShouldFailOnSellerId()
+    {
+        var command = new CreateAuctionCommand(Guid.Empty, Guid.NewGuid(), 50m, DateTimeOffset.UtcNow.AddDays(1));
+
+        var result = _validator.Validate(command);
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(CreateAuctionCommand.SellerId), error.PropertyName);
+    }
+
+    [Fact]
+    public void Validate_WhenStartingPriceIsSmallestCent_ShouldPass()
+    {
+        var result = _validator.Validate(ValidCommand(startingPrice: 0.01m));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenEndsOnIsTwentyNineDaysAway_ShouldPass()
+    {
+        var result = _validator.Validate(ValidCommand(endsOn: DateTimeOffset.UtcNow.AddDays(29)));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenEndsOnIsFarInThePast_ShouldFailOnEndsOn()
+    {
+        var result = _validator.Validate(ValidCommand(endsOn: DateTimeOffset.UtcNow.AddDays(-1)));
+
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateAuctionCommand.EndsOn));
+    }
+
+    [Fact]
+    public void Validate_WhenSeveralFieldsAreInvalid_ShouldReportEachOfThem()
+    {
+        var command = new CreateAuctionCommand(Guid.Empty, Guid.Empty, 0m, DateTimeOffset.UtcNow.AddDays(-1));
+
+        var result = _validator.Validate(command);
+
+        Assert.Equal(4, result.Errors.Select(e => e.PropertyName).Distinct().Count());
+    }
 }
