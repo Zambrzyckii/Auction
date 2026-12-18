@@ -73,6 +73,42 @@ public class ShopPremisesTests
     }
 
     [Fact]
+    public void RejectPayment_WhenPaymentIdDiffers_ShouldThrowAndKeepPaymentPending()
+    {
+        var shop = Shop.Open(Guid.NewGuid(), Now);
+        var paymentId = shop.PendingPaymentId;
+
+        Assert.Throws<PawnshopExceptions.InvalidShopStateTransitionException>(
+            () => shop.RejectPayment(Guid.NewGuid(), "Insufficient turnover"));
+        Assert.Equal(ShopStatus.PendingPayment, shop.Status);
+        Assert.Equal(paymentId, shop.PendingPaymentId);
+        Assert.Null(shop.RejectionReason);
+    }
+
+    [Fact]
+    public void CompletePayment_WhenCalledTwiceWithSamePaymentId_ShouldThrowOnSecondCall()
+    {
+        var shop = Shop.Open(Guid.NewGuid(), Now);
+        var paymentId = shop.PendingPaymentId!.Value;
+        shop.CompletePayment(paymentId, Now.AddSeconds(7));
+
+        Assert.Throws<PawnshopExceptions.InvalidShopStateTransitionException>(
+            () => shop.CompletePayment(paymentId, Now.AddSeconds(20)));
+        Assert.Equal(Now.AddSeconds(7), shop.ActivatedOn);
+    }
+
+    [Fact]
+    public void ExpirePayment_WhenNothingIsPending_ShouldThrow()
+    {
+        var shop = Shop.Open(Guid.NewGuid(), Now);
+        shop.CompletePayment(shop.PendingPaymentId!.Value, Now);
+
+        Assert.Throws<PawnshopExceptions.InvalidShopStateTransitionException>(() => shop.ExpirePayment());
+        Assert.Equal(ShopStatus.Active, shop.Status);
+        Assert.Null(shop.RejectionReason);
+    }
+
+    [Fact]
     public void ExpirePayment_WhenPremisesPending_ShouldRejectWithTimeoutReason()
     {
         var shop = Shop.Open(Guid.NewGuid(), Now);
