@@ -71,4 +71,56 @@ public class FriendshipTests
         Assert.Equal(addresseeId, friendship.OtherThan(requesterId));
         Assert.Equal(requesterId, friendship.OtherThan(addresseeId));
     }
+
+    [Fact]
+    public void Create_ShouldStoreCreationTime()
+    {
+        var now = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+
+        var friendship = Friendship.Create(Guid.NewGuid(), Guid.NewGuid(), now);
+
+        Assert.Equal(now, friendship.CreatedOn);
+    }
+
+    [Fact]
+    public void Create_ShouldNormalizeSamePairRegardlessOfDirection()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+
+        var forward = Friendship.Create(a, b, DateTime.UtcNow);
+        var backward = Friendship.Create(b, a, DateTime.UtcNow);
+
+        Assert.Equal((forward.UserLowId, forward.UserHighId), (backward.UserLowId, backward.UserHighId));
+        Assert.NotEqual(forward.PublicFriendshipId, backward.PublicFriendshipId);
+    }
+
+    [Fact]
+    public void Accept_WhenAlreadyAccepted_ShouldStayAccepted()
+    {
+        var friendship = Friendship.Create(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
+        friendship.Accept(friendship.AddresseeId);
+
+        friendship.Accept(friendship.AddresseeId);
+
+        Assert.Equal(FriendshipStatus.Accepted, friendship.Status);
+    }
+
+    [Fact]
+    public void Involves_ShouldBeTrueOnlyForTheTwoParticipants()
+    {
+        var friendship = Friendship.Create(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
+
+        Assert.True(friendship.Involves(friendship.RequesterId));
+        Assert.True(friendship.Involves(friendship.AddresseeId));
+        Assert.False(friendship.Involves(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void OtherThan_WithStranger_ShouldReturnRequester()
+    {
+        var friendship = Friendship.Create(Guid.NewGuid(), Guid.NewGuid(), DateTime.UtcNow);
+
+        Assert.Equal(friendship.RequesterId, friendship.OtherThan(Guid.NewGuid()));
+    }
 }
