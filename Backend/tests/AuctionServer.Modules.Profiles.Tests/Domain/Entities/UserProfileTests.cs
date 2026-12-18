@@ -58,4 +58,50 @@ public class UserProfileTests
         Assert.Equal(4, profile.Level);
         Assert.Equal(versionBefore, profile.Version);
     }
+
+    [Fact]
+    public void Create_ShouldStartWithoutAvatarOrSocialLinks()
+    {
+        var profile = CreateProfile();
+
+        Assert.Null(profile.AvatarContentType);
+        Assert.Null(profile.AvatarHash);
+        Assert.Null(profile.AvatarUpdatedOn);
+        Assert.Empty(profile.SocialLinks);
+    }
+
+    [Fact]
+    public void Create_ShouldAssignDistinctVersionPerProfile()
+    {
+        var first = CreateProfile();
+        var second = CreateProfile();
+
+        Assert.NotEqual(Guid.Empty, first.Version);
+        Assert.NotEqual(first.Version, second.Version);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void ApplyLevel_WhenNotAboveStartingLevel_ShouldKeepLevelZeroAndVersion(int newLevel)
+    {
+        var profile = CreateProfile();
+        var versionBefore = profile.Version;
+
+        profile.ApplyLevel(newLevel);
+
+        Assert.Equal(0, profile.Level);
+        Assert.Equal(versionBefore, profile.Version);
+    }
+
+    [Fact]
+    public void ApplyLevel_WhenSkippingLevels_ShouldJumpToTheNewLevel()
+    {
+        var profile = CreateProfile();
+        profile.ApplyLevel(2);
+
+        profile.ApplyLevel(9);
+
+        Assert.Equal(9, profile.Level);
+    }
 }
