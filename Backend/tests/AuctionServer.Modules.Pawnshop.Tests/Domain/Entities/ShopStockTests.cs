@@ -148,6 +148,60 @@ public class ShopStockTests
     }
 
     [Fact]
+    public void RequestSpawn_WhenExactlyAtScheduledTime_ShouldSucceed()
+    {
+        var shop = ShopWithBot();
+
+        var (requestId, _) = shop.RequestSpawn(shop.NextSpawnOn!.Value);
+
+        Assert.Equal(requestId, shop.PendingStockRequestId);
+    }
+
+    [Fact]
+    public void RequestSpawn_AfterStockRequestExpired_ShouldWaitForTheNextSlot()
+    {
+        var shop = ShopWithBot();
+        shop.RequestSpawn(Now.AddSeconds(35));
+        shop.ExpireStockRequest();
+
+        Assert.Throws<PawnshopExceptions.InvalidShopStateTransitionException>(
+            () => shop.RequestSpawn(Now.AddSeconds(40)));
+        var (requestId, _) = shop.RequestSpawn(Now.AddSeconds(35) + Interval);
+
+        Assert.Equal(requestId, shop.PendingStockRequestId);
+    }
+
+    [Fact]
+    public void ReceiveStock_WhenRarityIsUnknown_ShouldThrowAndKeepRequestPending()
+    {
+        var shop = ShopWithBot();
+        var (requestId, _) = shop.RequestSpawn(Now.AddSeconds(35));
+
+        Assert.Throws<ArgumentException>(() => shop.ReceiveStock(requestId,
+            [new PawnshopStockItem("Mystery Good", "Mythic", 10m)], SellDelay, Now.AddSeconds(42)));
+        Assert.Equal(requestId, shop.PendingStockRequestId);
+    }
+
+    [Fact]
+    public void ReceiveStock_WhenSameReplyArrivesTwice_ShouldThrowOnSecondDelivery()
+    {
+        var shop = ShopWithBot();
+        var (requestId, _) = shop.RequestSpawn(Now.AddSeconds(35));
+        shop.ReceiveStock(requestId, [CommonGood()], SellDelay, Now.AddSeconds(42));
+
+        Assert.Throws<PawnshopExceptions.InvalidShopStateTransitionException>(
+            () => shop.ReceiveStock(requestId, [CommonGood()], SellDelay, Now.AddSeconds(43)));
+    }
+
+    [Fact]
+    public void ExpireStockRequest_WhenNothingPending_ShouldThrow()
+    {
+        var shop = ShopWithBot();
+
+        Assert.Throws<PawnshopExceptions.InvalidShopStateTransitionException>(() => shop.ExpireStockRequest());
+    }
+
+    [Fact]
     public void ExpireStockRequest_ShouldClearPendingAndKeepSchedule()
     {
         var shop = ShopWithBot();
