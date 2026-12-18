@@ -150,4 +150,109 @@ public class AuctionPendingBidTests
         Assert.Null(auction.PendingBidderId);
         Assert.Null(auction.PendingBidAmount);
     }
+
+    [Fact]
+    public void RequestBid_AfterPendingBidWasRejected_ShouldAcceptNewBid()
+    {
+        var auction = CreateActiveAuction();
+        auction.RequestBid(Guid.NewGuid(), 100m, Guid.NewGuid());
+        auction.RejectPendingBid();
+        var nextBidderId = Guid.NewGuid();
+        var nextRequestId = Guid.NewGuid();
+
+        auction.RequestBid(nextBidderId, 50m, nextRequestId);
+
+        Assert.Equal(nextBidderId, auction.PendingBidderId);
+        Assert.Equal(50m, auction.PendingBidAmount);
+        Assert.Equal(nextRequestId, auction.PendingBidRequestId);
+    }
+
+    [Fact]
+    public void RequestBid_AfterConfirmedBid_ShouldRequireAmountAboveNewPrice()
+    {
+        var auction = CreateActiveAuction();
+        auction.RequestBid(Guid.NewGuid(), 100m, Guid.NewGuid());
+        auction.ConfirmPendingBid();
+
+        Assert.Throws<AuctionExceptions.InvalidBidException>(() => auction.RequestBid(Guid.NewGuid(), 100m, Guid.NewGuid()));
+        auction.RequestBid(Guid.NewGuid(), 100.01m, Guid.NewGuid());
+
+        Assert.Equal(100.01m, auction.PendingBidAmount);
+    }
+
+    [Fact]
+    public void RequestBid_WhenAmountIsBelowCurrentPrice_ShouldThrowInvalidBidException()
+    {
+        var auction = CreateActiveAuction(startingPrice: 100m);
+
+        Assert.Throws<AuctionExceptions.InvalidBidException>(() => auction.RequestBid(Guid.NewGuid(), 99.99m, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void RequestBid_WhenRejected_ShouldLeaveVersionAndPendingFieldsUntouched()
+    {
+        var auction = CreateActiveAuction();
+        var versionBefore = auction.Version;
+
+        Assert.Throws<AuctionExceptions.InvalidBidException>(() => auction.RequestBid(Guid.NewGuid(), 1m, Guid.NewGuid()));
+
+        Assert.Equal(versionBefore, auction.Version);
+        Assert.Null(auction.PendingBidderId);
+        Assert.Null(auction.PendingBidAmount);
+        Assert.Null(auction.PendingBidRequestId);
+        Assert.Null(auction.PendingBidRequestedOn);
+    }
+
+    [Fact]
+    public void RequestBid_WhenSellerBidsAtOrBelowCurrentPrice_ShouldThrowInvalidBidBeforeOwnItemCheck()
+    {
+        var sellerId = Guid.NewGuid();
+        var auction = Auction.Create(sellerId, Guid.NewGuid(), 100m, DateTime.UtcNow.AddMinutes(10));
+        auction.Activate("Seeded Item", "Common", 10m);
+
+        Assert.Throws<AuctionExceptions.InvalidBidException>(() => auction.RequestBid(sellerId, 100m, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void RequestBid_WhenEndIsFarAway_ShouldNotExtendEndsOn()
+    {
+        var auction = CreateActiveAuction();
+        var endsOnBefore = auction.EndsOn;
+
+        auction.RequestBid(Guid.NewGuid(), 100m, Guid.NewGuid());
+
+        Assert.Equal(endsOnBefore, auction.EndsOn);
+    }
+
+    [Fact]
+    public void ConfirmPendingBid_WhenAuctionIsPending_ShouldThrowInvalidStateTransition()
+    {
+        var auction = Auction.Create(Guid.NewGuid(), Guid.NewGuid(), 1m, DateTime.UtcNow.AddMinutes(10));
+
+        Assert.Throws<AuctionExceptions.InvalidAuctionStateTransitionException>(() => auction.ConfirmPendingBid());
+    }
+
+    [Fact]
+    public void ConfirmPendingBid_ShouldRegenerateVersion()
+    {
+        var auction = CreateActiveAuction();
+        auction.RequestBid(Guid.NewGuid(), 100m, Guid.NewGuid());
+        var versionBefore = auction.Version;
+
+        auction.ConfirmPendingBid();
+
+        Assert.NotEqual(versionBefore, auction.Version);
+    }
+
+    [Fact]
+    public void RejectPendingBid_ShouldRegenerateVersion()
+    {
+        var auction = CreateActiveAuction();
+        auction.RequestBid(Guid.NewGuid(), 100m, Guid.NewGuid());
+        var versionBefore = auction.Version;
+
+        auction.RejectPendingBid();
+
+        Assert.NotEqual(versionBefore, auction.Version);
+    }
 }
