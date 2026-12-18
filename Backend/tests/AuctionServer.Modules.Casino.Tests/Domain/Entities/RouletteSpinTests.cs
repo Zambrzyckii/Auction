@@ -69,6 +69,63 @@ public class RouletteSpinTests
             () => Resolve([Bet(type, selection)], 17));
 
     [Theory]
+    [InlineData(-1)]
+    [InlineData(37)]
+    public void Resolve_WhenPocketOutOfRange_ShouldThrow(int pocket) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Resolve([Bet(RouletteBetType.Red)], pocket));
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1000)]
+    public void Resolve_WhenStakeIsExactlyAtTableLimit_ShouldAccept(decimal stake)
+    {
+        var spin = Resolve([Bet(RouletteBetType.Red, stake: stake)], 17);
+
+        Assert.Equal(stake, spin.TotalStake);
+    }
+
+    [Fact]
+    public void Resolve_WhenBetCountEqualsLimit_ShouldAccept()
+    {
+        var bets = Enumerable.Range(0, 20).Select(_ => Bet(RouletteBetType.Red)).ToList();
+
+        var spin = Resolve(bets, 17);
+
+        Assert.Equal(20, spin.Bets.Count);
+        Assert.Equal(2000m, spin.TotalStake);
+    }
+
+    [Fact]
+    public void Resolve_WhenLaterBetIsInvalid_ShouldNotSettleEarlierBets()
+    {
+        var winning = Bet(RouletteBetType.Red);
+        var invalid = Bet(RouletteBetType.Dozen, 4);
+
+        Assert.Throws<CasinoExceptions.InvalidRouletteBetsException>(() => Resolve([winning, invalid], 32));
+
+        Assert.Equal(0m, winning.Payout);
+    }
+
+    [Fact]
+    public void Resolve_WithStraightWin_ShouldPayThirtyFiveToOne()
+    {
+        var spin = Resolve([Bet(RouletteBetType.Straight, 17, 10m)], 17);
+
+        Assert.Equal(10m, spin.TotalStake);
+        Assert.Equal(360m, spin.TotalPayout);
+    }
+
+    [Fact]
+    public void Resolve_WithOutsideBetsOnSamePocket_ShouldSumEachPayout()
+    {
+        var spin = Resolve([Bet(RouletteBetType.Black), Bet(RouletteBetType.Even), Bet(RouletteBetType.Low)], 20);
+
+        Assert.Equal(300m, spin.TotalStake);
+        Assert.Equal(400m, spin.TotalPayout);
+        Assert.Equal([200m, 200m, 0m], spin.Bets.Select(b => b.Payout));
+    }
+
+    [Theory]
     [InlineData(0, "Green")]
     [InlineData(32, "Red")]
     [InlineData(33, "Black")]
