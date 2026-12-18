@@ -88,4 +88,69 @@ public class RouletteBetTests
         Assert.Equal(300m, Bet(RouletteBetType.Column, 3).PayoutFor(36));
         Assert.Equal(0m, Bet(RouletteBetType.High).PayoutFor(5));
     }
+
+    [Theory]
+    [InlineData(RouletteBetType.Low, 18, true)]
+    [InlineData(RouletteBetType.Low, 19, false)]
+    [InlineData(RouletteBetType.High, 18, false)]
+    [InlineData(RouletteBetType.High, 19, true)]
+    [InlineData(RouletteBetType.Odd, 1, true)]
+    [InlineData(RouletteBetType.Even, 36, true)]
+    [InlineData(RouletteBetType.Red, 12, true)]
+    [InlineData(RouletteBetType.Red, 10, false)]
+    [InlineData(RouletteBetType.Black, 11, true)]
+    [InlineData(RouletteBetType.Black, 12, false)]
+    public void Covers_OutsideBetsAtBoundaryPockets_ShouldMatchRules(RouletteBetType type, int pocket, bool expected) =>
+        Assert.Equal(expected, Bet(type).Covers(pocket));
+
+    [Theory]
+    [InlineData(1, 1, true)]
+    [InlineData(1, 12, true)]
+    [InlineData(1, 13, false)]
+    [InlineData(2, 12, false)]
+    [InlineData(2, 13, true)]
+    [InlineData(2, 24, true)]
+    [InlineData(3, 24, false)]
+    [InlineData(3, 25, true)]
+    [InlineData(3, 36, true)]
+    public void Covers_DozenAtBoundaryPockets_ShouldSplitAtTwelveAndTwentyFour(short selection, int pocket, bool expected) =>
+        Assert.Equal(expected, Bet(RouletteBetType.Dozen, selection).Covers(pocket));
+
+    [Theory]
+    [InlineData(1, 1, true)]
+    [InlineData(1, 34, true)]
+    [InlineData(1, 35, false)]
+    [InlineData(2, 2, true)]
+    [InlineData(2, 35, true)]
+    [InlineData(3, 3, true)]
+    [InlineData(3, 36, true)]
+    [InlineData(3, 34, false)]
+    public void Covers_ColumnAtBoundaryPockets_ShouldCycleEveryThree(short selection, int pocket, bool expected) =>
+        Assert.Equal(expected, Bet(RouletteBetType.Column, selection).Covers(pocket));
+
+    [Theory]
+    [InlineData(RouletteBetType.Straight, 0, true)]
+    [InlineData(RouletteBetType.Straight, 36, true)]
+    [InlineData(RouletteBetType.Straight, -1, false)]
+    [InlineData(RouletteBetType.Straight, 37, false)]
+    [InlineData(RouletteBetType.Dozen, 0, false)]
+    [InlineData(RouletteBetType.Dozen, 3, true)]
+    [InlineData(RouletteBetType.Column, 4, false)]
+    [InlineData(RouletteBetType.Column, 1, true)]
+    [InlineData(RouletteBetType.Odd, 1, false)]
+    [InlineData(RouletteBetType.Odd, null, true)]
+    public void HasValidSelection_ShouldMatchBetType(RouletteBetType type, int? selection, bool expected) =>
+        Assert.Equal(expected, Bet(type, (short?)selection).HasValidSelection);
+
+    [Theory]
+    [InlineData(RouletteBetType.Straight, 17, 17, 5, 180)]
+    [InlineData(RouletteBetType.Dozen, 1, 5, 7, 21)]
+    [InlineData(RouletteBetType.Black, null, 2, 50, 100)]
+    public void PayoutFor_OnWinningPocket_ShouldScaleWithStake(
+        RouletteBetType type, int? selection, int pocket, int stake, int expected)
+    {
+        var bet = new RouletteBet { Type = type, Selection = (short?)selection, Stake = stake };
+
+        Assert.Equal(expected, bet.PayoutFor(pocket));
+    }
 }
