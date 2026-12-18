@@ -129,4 +129,61 @@ public class ChipPurchaseTests
 
         Assert.Throws<CasinoExceptions.InvalidPurchaseStateTransitionException>(() => purchase.Expire(Now));
     }
+
+    [Fact]
+    public void Reject_WhenAlreadyRejected_ShouldThrow()
+    {
+        var purchase = ChipPurchase.Request(Guid.NewGuid(), 500m, Now);
+        purchase.Reject("Not enough funds on account", Now);
+
+        Assert.Throws<CasinoExceptions.InvalidPurchaseStateTransitionException>(
+            () => purchase.Reject("Another reason", Now));
+        Assert.Equal("Not enough funds on account", purchase.RejectionReason);
+    }
+
+    [Fact]
+    public void Expire_WhenRejected_ShouldThrow()
+    {
+        var purchase = ChipPurchase.Request(Guid.NewGuid(), 500m, Now);
+        purchase.Reject("Not enough funds on account", Now);
+
+        Assert.Throws<CasinoExceptions.InvalidPurchaseStateTransitionException>(() => purchase.Expire(Now));
+        Assert.Equal(ChipPurchaseStatus.Rejected, purchase.Status);
+    }
+
+    [Fact]
+    public void Expire_WhenAlreadyExpired_ShouldThrow()
+    {
+        var purchase = ChipPurchase.Request(Guid.NewGuid(), 500m, Now);
+        purchase.Expire(Now.AddMinutes(15));
+
+        Assert.Throws<CasinoExceptions.InvalidPurchaseStateTransitionException>(
+            () => purchase.Expire(Now.AddMinutes(30)));
+        Assert.Equal(Now.AddMinutes(15), purchase.ResolvedOn);
+    }
+
+    [Fact]
+    public void Complete_WhenExpired_ShouldRotateVersion()
+    {
+        var purchase = ChipPurchase.Request(Guid.NewGuid(), 500m, Now);
+        purchase.Expire(Now.AddMinutes(15));
+        var versionBefore = purchase.Version;
+
+        purchase.Complete(Now.AddMinutes(20));
+
+        Assert.NotEqual(versionBefore, purchase.Version);
+    }
+
+    [Fact]
+    public void InvalidTransition_ShouldReportCurrentStatusWithConflictCode()
+    {
+        var purchase = ChipPurchase.Request(Guid.NewGuid(), 500m, Now);
+        purchase.Complete(Now);
+
+        var exception = Assert.Throws<CasinoExceptions.InvalidPurchaseStateTransitionException>(
+            () => purchase.Expire(Now));
+
+        Assert.Equal(409, exception.StatusCode);
+        Assert.Contains("Completed", exception.Message);
+    }
 }
