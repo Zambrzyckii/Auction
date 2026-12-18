@@ -15,6 +15,8 @@ public class PawnshopSmokeTests(SmokeStageFixture stage)
         var response = await player.Client.GetAsync("/api/pawnshop");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Pawnshop was not found", body.GetProperty("error").GetString());
     }
 
     [Fact]
