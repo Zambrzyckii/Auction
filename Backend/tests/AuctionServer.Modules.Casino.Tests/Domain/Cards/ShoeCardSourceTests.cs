@@ -35,6 +35,52 @@ public class ShoeCardSourceTests
         Assert.Equal(remaining, counts.Values.Sum());
     }
 
+    private sealed class FixedRandom(int value) : ICasinoRandom
+    {
+        public int LastExclusiveMax { get; private set; }
+
+        public int Next(int exclusiveMax)
+        {
+            LastExclusiveMax = exclusiveMax;
+            return value;
+        }
+    }
+
+    [Fact]
+    public void Draw_ShouldAskRandomForExactlyTheRemainingCardCount()
+    {
+        var random = new FixedRandom(0);
+        var dealt = TestCards.Hand("AS", "KD", "7C");
+
+        new ShoeCardSource(random).Draw(dealt);
+
+        Assert.Equal(ShoeCardSource.Decks * Card.DeckSize - 3, random.LastExclusiveMax);
+    }
+
+    [Fact]
+    public void Draw_WhenWholeShoeIsDealt_ShouldThrow()
+    {
+        var dealt = Enumerable.Range(0, Card.DeckSize)
+            .SelectMany(code => Enumerable.Repeat(new Card(code), ShoeCardSource.Decks))
+            .ToList();
+
+        Assert.Throws<InvalidOperationException>(() => new ShoeCardSource(new FixedRandom(0)).Draw(dealt));
+    }
+
+    [Fact]
+    public void Draw_WhenOnlyOneCardRemains_ShouldReturnIt()
+    {
+        var lastCard = TestCards.Parse("QH");
+        var dealt = Enumerable.Range(0, Card.DeckSize)
+            .SelectMany(code => Enumerable.Repeat(new Card(code), ShoeCardSource.Decks))
+            .ToList();
+        dealt.Remove(lastCard);
+
+        var drawn = new ShoeCardSource(new FixedRandom(0)).Draw(dealt);
+
+        Assert.Equal(lastCard, drawn);
+    }
+
     [Fact]
     public void Draw_FromFreshShoe_ShouldReachBothEnds()
     {
