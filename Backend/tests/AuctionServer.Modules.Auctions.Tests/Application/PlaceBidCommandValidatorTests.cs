@@ -31,4 +31,30 @@ public class PlaceBidCommandValidatorTests
 
         Assert.False(result.IsValid);
     }
+
+    [Fact]
+    public void Validate_WhenBidderIdIsEmpty_ShouldFailOnBidderId()
+    {
+        var result = _validator.Validate(new PlaceBidCommand(Guid.NewGuid(), Guid.Empty, 100m));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(PlaceBidCommand.BidderId), error.PropertyName);
+    }
+
+    [Fact]
+    public void Validate_WhenPriceIsSmallestCent_ShouldPass()
+    {
+        var result = _validator.Validate(new PlaceBidCommand(Guid.NewGuid(), Guid.NewGuid(), 0.01m));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenPriceIsNotPositive_ShouldFailOnNewPrice()
+    {
+        var result = _validator.Validate(new PlaceBidCommand(Guid.NewGuid(), Guid.NewGuid(), 0m));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(PlaceBidCommand.NewPrice), error.PropertyName);
+    }
 }
