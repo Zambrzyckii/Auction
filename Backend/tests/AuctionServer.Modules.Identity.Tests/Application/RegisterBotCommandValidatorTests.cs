@@ -63,6 +63,36 @@ public class RegisterBotCommandValidatorTests
     }
 
     [Fact]
+    public void Validate_WhenUsernameHasExactly30Characters_ShouldPass()
+    {
+        var result = _validator.Validate(ValidCommand(username: new string('a', 30)));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("", "One")]
+    [InlineData("Bot", "")]
+    [InlineData("Bot", "OneOneOneOneOneOneOneOneOneOne1")]
+    [InlineData("BotBotBotBotBotBotBotBotBotBot1", "One")]
+    public void Validate_WhenNameOrSurnameIsEmptyOrTooLong_ShouldFail(string name, string surname)
+    {
+        var result = _validator.Validate(ValidCommand(name: name, surname: surname));
+
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenBirthdayIsToday_ShouldFail()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var result = _validator.Validate(ValidCommand(birthday: today));
+
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
     public void Validate_WhenBirthdayIsInTheFuture_ShouldFail()
     {
         var future = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2));
