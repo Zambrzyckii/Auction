@@ -37,6 +37,23 @@ public class AvatarImageTests
         Assert.Equal("image/webp", AvatarImage.Sniff(Riff("WEBP")));
     }
 
+    [Fact]
+    public void Sniff_WebpWithExactlyTwelveBytes_ShouldReturnWebp()
+    {
+        var payload = Riff("WEBP")[..12];
+
+        Assert.Equal(12, payload.Length);
+        Assert.Equal("image/webp", AvatarImage.Sniff(payload));
+    }
+
+    [Fact]
+    public void Sniff_JpegWithOnlySignatureBytes_ShouldReturnJpeg()
+    {
+        byte[] payload = [0xFF, 0xD8, 0xFF];
+
+        Assert.Equal("image/jpeg", AvatarImage.Sniff(payload));
+    }
+
     public static TheoryData<string, byte[]> NonAvatarPayloads => new()
     {
         { "empty", [] },
@@ -46,7 +63,11 @@ public class AvatarImageTests
         { "svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"u8.ToArray() },
         { "plain text", "definitely not an image"u8.ToArray() },
         { "riff but wave", Riff("WAVE") },
-        { "riff too short for format", "RIFF"u8.ToArray() }
+        { "riff too short for format", "RIFF"u8.ToArray() },
+        { "riff with webp one byte short", Riff("WEBP")[..11] },
+        { "riff with lowercase webp tag", Riff("webp") },
+        { "png with corrupted last signature byte", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0B, 0x00, 0x00] },
+        { "webp tag without riff header", "XXXX\0\0\0\0WEBP"u8.ToArray() }
     };
 
     [Theory]
