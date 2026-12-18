@@ -111,4 +111,73 @@ public class ChipAccountTests
     [InlineData(0.005)]
     public void CashOut_WhenNotPositiveOrBeyondCents_ShouldThrow(decimal amount) =>
         Assert.Throws<CasinoExceptions.InvalidChipAmountException>(() => AccountWith(500m).CashOut(amount));
+
+    [Fact]
+    public void PlaceStake_WhenExactlyBalance_ShouldLeaveZero()
+    {
+        var account = AccountWith(500m);
+
+        account.PlaceStake(500m);
+
+        Assert.Equal(0m, account.Balance);
+    }
+
+    [Fact]
+    public void CashOut_WhenExactlyBalance_ShouldLeaveZeroAndRecordLifetime()
+    {
+        var account = AccountWith(500m);
+
+        account.CashOut(500m);
+
+        Assert.Equal(0m, account.Balance);
+        Assert.Equal(500m, account.LifetimeCashedOut);
+    }
+
+    [Fact]
+    public void CashOut_WithSmallestCent_ShouldBeAccepted()
+    {
+        var account = AccountWith(500m);
+
+        account.CashOut(0.01m);
+
+        Assert.Equal(499.99m, account.Balance);
+    }
+
+    [Fact]
+    public void FailedOperations_ShouldNotChangeBalanceOrVersion()
+    {
+        var account = AccountWith(500m);
+        var versionBefore = account.Version;
+
+        Assert.Throws<CasinoExceptions.InsufficientChipsException>(() => account.PlaceStake(501m));
+        Assert.Throws<CasinoExceptions.InsufficientChipsException>(() => account.CashOut(501m));
+        Assert.Throws<CasinoExceptions.InvalidChipAmountException>(() => account.Credit(0m));
+
+        Assert.Equal(500m, account.Balance);
+        Assert.Equal(0m, account.LifetimeCashedOut);
+        Assert.Equal(versionBefore, account.Version);
+    }
+
+    [Fact]
+    public void Credit_ShouldAcceptFractionalWinnings()
+    {
+        var account = AccountWith(500m);
+
+        account.Credit(12.5m);
+
+        Assert.Equal(512.5m, account.Balance);
+    }
+
+    [Fact]
+    public void StakeThenCredit_ShouldNeverTouchLifetimeCounters()
+    {
+        var account = AccountWith(500m);
+
+        account.PlaceStake(100m);
+        account.Credit(250m);
+
+        Assert.Equal(650m, account.Balance);
+        Assert.Equal(500m, account.LifetimeBought);
+        Assert.Equal(0m, account.LifetimeCashedOut);
+    }
 }
