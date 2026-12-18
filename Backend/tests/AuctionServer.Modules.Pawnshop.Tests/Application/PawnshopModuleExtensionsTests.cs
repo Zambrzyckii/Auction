@@ -1,3 +1,4 @@
+using AuctionServer.Modules.Pawnshop.Application.Interfaces;
 using AuctionServer.Modules.Pawnshop.Application.Options;
 using AuctionServer.Modules.Pawnshop.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,6 +78,65 @@ public class PawnshopModuleExtensionsTests
     [Fact]
     public void AddPawnshopModule_WhenPayoutRateReachesOne_ShouldThrow() =>
         Assert.Throws<ArgumentException>(() => AddModule(ValidOptions(Tier(payoutRate: 1m))));
+
+    [Fact]
+    public void AddPawnshopModule_WhenSellDelayOnBothLimits_ShouldNotThrow()
+    {
+        AddModule(ValidOptions() with { StockSellDelay = TimeSpan.FromSeconds(30) });
+        AddModule(ValidOptions(Tier(spawnInterval: TimeSpan.FromHours(2))) with { StockSellDelay = TimeSpan.FromDays(7) });
+    }
+
+    [Fact]
+    public void AddPawnshopModule_WhenTimeoutsExactlyAtHorizon_ShouldNotThrow() =>
+        AddModule(ValidOptions() with
+        {
+            PaymentTimeout = TimeSpan.FromMinutes(10),
+            StockRequestTimeout = TimeSpan.FromMinutes(10)
+        });
+
+    [Fact]
+    public void AddPawnshopModule_WhenPayoutRateOnBothLimits_ShouldNotThrow()
+    {
+        AddModule(ValidOptions(Tier(payoutRate: 0.01m)));
+        AddModule(ValidOptions(Tier(payoutRate: 0.99m)));
+    }
+
+    [Fact]
+    public void AddPawnshopModule_WhenRequiredTurnoverIsZero_ShouldNotThrow() =>
+        AddModule(ValidOptions() with { PremisesRequiredTurnover = 0m });
+
+    [Fact]
+    public void AddPawnshopModule_WhenTierNameExceedsSixtyFourCharacters_ShouldThrow() =>
+        Assert.Throws<ArgumentException>(() => AddModule(ValidOptions(Tier(new string('x', 65)))));
+
+    [Fact]
+    public void AddPawnshopModule_WhenTierRarityIsUndefined_ShouldThrow() =>
+        Assert.Throws<ArgumentException>(() => AddModule(ValidOptions(Tier(rarity: (PawnshopRarity)99))));
+
+    [Fact]
+    public void AddPawnshopModule_WhenSpawnIntervalIsExactlyTenSeconds_ShouldNotThrow() =>
+        AddModule(ValidOptions(Tier(spawnInterval: TimeSpan.FromSeconds(10))));
+
+    [Fact]
+    public void AddPawnshopModule_WhenSellDelayIsExactlyHundredIntervals_ShouldNotThrow() =>
+        AddModule(ValidOptions(Tier(spawnInterval: TimeSpan.FromSeconds(10))) with
+        {
+            StockSellDelay = TimeSpan.FromSeconds(1000)
+        });
+
+    [Fact]
+    public void AddPawnshopModule_ShouldRegisterOptionsInstanceAndScopedRepository()
+    {
+        var options = ValidOptions();
+        var services = new ServiceCollection();
+
+        services.AddPawnshopModule("Host=localhost", options);
+
+        var optionsDescriptor = Assert.Single(services, d => d.ServiceType == typeof(PawnshopOptions));
+        Assert.Same(options, optionsDescriptor.ImplementationInstance);
+        var repositoryDescriptor = Assert.Single(services, d => d.ServiceType == typeof(IPawnshopRepository));
+        Assert.Equal(ServiceLifetime.Scoped, repositoryDescriptor.Lifetime);
+    }
 
     [Fact]
     public void AddPawnshopModule_WhenSellDelayOutgrowsSpawnInterval_ShouldThrow() =>
