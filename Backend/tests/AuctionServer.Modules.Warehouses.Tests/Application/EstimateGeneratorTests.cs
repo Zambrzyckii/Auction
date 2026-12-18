@@ -50,4 +50,55 @@ public class EstimateGeneratorTests
         Assert.Equal(0m, min % 10);
         Assert.Equal(0m, max % 10);
     }
+
+    [Fact]
+    public void Generate_ShouldRoundBoundsToNearestTen()
+    {
+        var variants = new List<EstimateVariant> { new(Weight: 1, MinMultiplier: 0.5m, MaxMultiplier: 0.9m) };
+
+        var (min, max) = EstimateGenerator.Generate(1234m, variants);
+
+        Assert.Equal(620m, min);
+        Assert.Equal(1110m, max);
+    }
+
+    [Fact]
+    public void Generate_WhenOnlyMinFallsBelowFloor_ShouldRaiseOnlyMin()
+    {
+        var variants = new List<EstimateVariant> { new(Weight: 1, MinMultiplier: 0.1m, MaxMultiplier: 0.9m) };
+
+        var (min, max) = EstimateGenerator.Generate(30m, variants);
+
+        Assert.Equal(10m, min);
+        Assert.Equal(30m, max);
+    }
+
+    [Fact]
+    public void Generate_WhenValueIsZero_ShouldFloorBothBounds()
+    {
+        var variants = new List<EstimateVariant> { new(Weight: 1, MinMultiplier: 0.3m, MaxMultiplier: 0.7m) };
+
+        var (min, max) = EstimateGenerator.Generate(0m, variants);
+
+        Assert.Equal(10m, min);
+        Assert.Equal(10m, max);
+    }
+
+    [Fact]
+    public void Generate_WhenVariantHasZeroWeight_ShouldNeverPickIt()
+    {
+        var variants = new List<EstimateVariant>
+        {
+            new(Weight: 0, MinMultiplier: 5m, MaxMultiplier: 6m),
+            new(Weight: 3, MinMultiplier: 0.3m, MaxMultiplier: 0.7m)
+        };
+
+        for (var i = 0; i < 50; i++)
+        {
+            var (min, max) = EstimateGenerator.Generate(1000m, variants);
+
+            Assert.Equal(300m, min);
+            Assert.Equal(700m, max);
+        }
+    }
 }
