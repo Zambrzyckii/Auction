@@ -28,6 +28,47 @@ public class UserTests
     }
 
     [Fact]
+    public void UpdateCredentials_ShouldAssignEachArgumentToItsOwnField()
+    {
+        var user = CreateUser();
+
+        user.UpdateCredentials("new-username", "Nowak", "Anna");
+
+        Assert.Equal("new-username", user.Username);
+        Assert.Equal("Nowak", user.Surname);
+        Assert.Equal("Anna", user.Name);
+        Assert.Equal("user@test.com", user.Email);
+    }
+
+    [Fact]
+    public void ChangeEmail_ShouldNotTouchThePasswordHash()
+    {
+        var user = CreateUser();
+
+        user.ChangeEmail("other@test.com");
+
+        Assert.Equal("other@test.com", user.Email);
+        Assert.Equal("hash", user.PasswordHash);
+    }
+
+    [Fact]
+    public void ChangePassword_ShouldReplaceOnlyThePasswordHash()
+    {
+        var user = CreateUser();
+
+        user.ChangePassword("new-hash");
+
+        Assert.Equal("new-hash", user.PasswordHash);
+        Assert.Equal("user@test.com", user.Email);
+    }
+
+    [Fact]
+    public void Constructor_ShouldGiveEveryUserADistinctPublicId()
+    {
+        Assert.NotEqual(CreateUser().PublicUserId, CreateUser().PublicUserId);
+    }
+
+    [Fact]
     public void ChangeRole_ShouldUpdateUserRoles()
     {
         var user = CreateUser();
