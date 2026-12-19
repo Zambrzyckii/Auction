@@ -96,9 +96,10 @@ dotnet user-secrets set "Bots:ApiKey" "<random-string>" --project src/AuctionSer
 Module boundaries are in the root [`../CLAUDE.md`](../CLAUDE.md). These rules come on top, and the
 compiler catches none of them.
 
-- **New module.** Add both `AddValidatorsFromAssembly` and an `AddMediatR` block in `Program.cs`.
-  Assembly scanning is not automatic. The host also lists the module's options, `DbContext` and
-  startup migration.
+- **New module.** Add its assembly to `ModuleAssemblies` in
+  `src/AuctionServer.Api/Infrastructure/Modules/ModulesExtensions.cs`. Assembly scanning is not
+  automatic. The same class also lists the module's options and `Add*Module` call in `AddModules`,
+  its `DbContext` in `MigrateDatabasesAsync` and its endpoints in `MapModuleEndpoints`.
 - **New integration event.** Register it in `IntegrationEventTypes` and in the host's
   `IntegrationEventRecipients` map, or it dead-letters with `NotSupportedException`. If a browser
   should hear about it, add a row to `PushRoutes.Build()` too. Build outbox rows only through
