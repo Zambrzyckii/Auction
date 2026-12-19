@@ -41,8 +41,8 @@ The module receives the connection string, the read-cache TTLs and the cache swi
 | pending bid timeout | 1 min (`PendingBidTimeout`) | `AuctionCloser` |
 | pending activation timeout | 10 min (`PendingActivationTimeout`) | `AuctionCloser` |
 | outbox poll interval and batch | every 3 s, up to 20 rows | `OutboxProcessor` |
-| `EndsOn` accepted by the validator | later than now and earlier than now + 30 days | `CreateAuctionCommandValidator` |
-| `EndsOn` accepted by the entity | at least now + 1 minute | `Auction.Create` |
+| `EndsOn` accepted by the validator | at least now + 1 minute (`Auction.MinimumDuration`) and earlier than now + 30 days | `CreateAuctionCommandValidator` |
+| `EndsOn` accepted by the entity | at least now + 1 minute (`Auction.MinimumDuration`) | `Auction.Create` |
 | `StartingPrice` and bid `Amount` | greater than zero | validators and `Auction` |
 | `limit` of `GET /api/auctions` | 1 to 100 | `AuctionEndpoints` |
 | rows of `GET /api/auctions/mine` | at most 50 (`MaxRows`) | `GetMyAuctionsQueryHandler` |
