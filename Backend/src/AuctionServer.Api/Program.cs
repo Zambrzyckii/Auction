@@ -11,38 +11,16 @@ using AuctionServer.Api.Infrastructure.Observability;
 using AuctionServer.Api.Infrastructure.RateLimiting;
 using AuctionServer.Api.Infrastructure.Secrets;
 using AuctionServer.Api.Infrastructure.TestAccount;
-using AuctionServer.Shared.Infrastructure.Delivery;
-using AuctionServer.Shared.Integration.Messaging;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddVaultConfiguration();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Missing configuration value 'ConnectionStrings:DefaultConnection'");
-var messagingOptions = MessagingOptions.Load(builder.Configuration);
 var rateLimitingOptions = RateLimitingOptions.Load(builder.Configuration);
 builder.AddApiAuthentication();
 builder.AddCaching();
 builder.AddModules(connectionString);
 builder.AddPush();
-builder.Services.AddDbContext<DeliveryDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddSingleton(IntegrationEventRecipients.Build());
-builder.Services.AddScoped<IIntegrationEventDispatcher, DeliveryDispatcher>();
-builder.Services.AddDeliveryProcessor();
-builder.Services.AddSingleton<MessagingMetrics>();
-if (messagingOptions.Transport == MessagingTransport.Rabbit)
-{
-    builder.Services.AddSingleton(messagingOptions.Rabbit!);
-    builder.Services.AddSingleton<RabbitEventPublisher>();
-    builder.Services.AddHostedService<RabbitDeliveryConsumer>();
-    builder.Services.AddScoped<IIntegrationEventPublisher>(provider =>
-        Decorate(provider, provider.GetRequiredService<RabbitEventPublisher>()));
-}
-else
-{
-    builder.Services.AddScoped<InProcessEventPublisher>();
-    builder.Services.AddScoped<IIntegrationEventPublisher>(provider =>
-        Decorate(provider, provider.GetRequiredService<InProcessEventPublisher>()));
-}
+builder.AddMessaging(connectionString);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
         .AllowAnyHeader()
@@ -75,13 +53,6 @@ app.MapHealthEndpoints();
 app.MapPushEndpoints();
 app.MapModuleEndpoints();
 app.Run();
-
-static IIntegrationEventPublisher Decorate(IServiceProvider provider, IIntegrationEventPublisher transport) =>
-    new PushEventPublisher(
-        new InstrumentedEventPublisher(transport, provider.GetRequiredService<MessagingMetrics>()),
-        provider.GetRequiredService<PushRoutes>(),
-        provider.GetRequiredService<PushConnections>(),
-        provider.GetRequiredService<ILogger<PushEventPublisher>>());
 
 public partial class Program;
 
