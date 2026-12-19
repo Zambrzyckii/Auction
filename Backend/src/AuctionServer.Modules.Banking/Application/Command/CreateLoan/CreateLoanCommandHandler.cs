@@ -13,7 +13,7 @@ public class CreateLoanCommandHandler(IBankingRepository repository, BankingOpti
 {
     public async Task<Guid> Handle(CreateLoanCommand request, CancellationToken token)
     {
-        var offer = options.Offers.SingleOrDefault(o => o.Name == request.OfferName)
+        var offer = options.Offers.SingleOrDefault(o => string.Equals(o.Name, request.OfferName, StringComparison.OrdinalIgnoreCase))
                     ?? throw new BankingExceptions.LoanOfferNotFoundException(request.OfferName);
 
         var loan = Loan.Create(request.UserId, offer.Name, offer.Principal, offer.InterestRate,
