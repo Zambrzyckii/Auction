@@ -16,6 +16,7 @@ Every change that claims a performance or reliability effect is measured with k6
 
   Since phase six the scenarios that seed bots (`mixed.js`, `bid-storm.js`) additionally need the generated key, `-e BOTS_API_KEY="$(cat Infrastructure/secrets/bots-api-key.secret)"` — the fallback in `lib/config.js` no longer matches a real key.
 
+- Runs can also come from the manual `perf` workflow (`.github/workflows/perf.yml`). It starts the stack at the frozen limits on a GitHub-hosted runner, with the api pinned to the GHCR image of a given commit (`compose.perf.yaml`), Redis next to it and the telemetry off, measures `mixed.js` on a fresh stack per image and publishes the k6 summaries as an artifact. A runner is a different host from the earlier entries, so its numbers compare only within one workflow run.
 - `browse.js` sends anonymous reads (70% list, 20% detail, 10% bid history) at a constant arrival rate, 50/s for 60 s by default. These are the three queries the phase-four cache serves.
 - `bid-storm.js` lets 10 self-funded bots hammer one auction. The design answer to a storm is a 409 (one pending bid per auction), so 409s are classified as expected; the 400s (a confirmed leader re-bidding, an amount overtaken in flight) stay in the failure rate under a loosened threshold.
 - `mixed.js` is 85% reads and 15% bids, and its `visibility_lag` trend measures the time from an accepted `POST /bid` to the bid appearing in `GET /bids`, the outbox pipeline as a player experiences it.

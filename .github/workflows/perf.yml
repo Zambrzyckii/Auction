@@ -1,0 +1,155 @@
+name: perf
+
+on:
+  workflow_dispatch:
+    inputs:
+      before_sha:
+        description: Full commit SHA of the api image measured first
+        required: true
+        type: string
+      after_sha:
+        description: Full commit SHA of the api image measured second
+        required: true
+        type: string
+      runs:
+        description: mixed.js runs per image, 1 to 5
+        required: false
+        default: "2"
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/perf.yml
+      - compose.perf.yaml
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - id: inputs
+        env:
+          BEFORE: ${{ inputs.before_sha || github.event.pull_request.base.sha }}
+          AFTER: ${{ inputs.after_sha || github.event.pull_request.base.sha }}
+          RUNS: ${{ inputs.runs || '1' }}
+        run: |
+          if [[ ! $RUNS =~ ^[1-5]$ ]]; then
+            echo "::error::runs must be an integer from 1 to 5, got '$RUNS'"
+            exit 1
+          fi
+          for sha in "$BEFORE" "$AFTER"; do
+            if [[ ! $sha =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::expected a full 40-character commit SHA, got '$sha'"
+              exit 1
+            fi
+          done
+          {
+            echo "before=$BEFORE"
+            echo "after=$AFTER"
+            echo "runs=$RUNS"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: ./Infrastructure/secrets/gen-secrets.sh
+      - run: mkdir -p Infrastructure/k6/results && chmod 777 Infrastructure/k6/results
+      - name: Check images
+        env:
+          BEFORE: ${{ steps.inputs.outputs.before }}
+          AFTER: ${{ steps.inputs.outputs.after }}
+        run: |
+          for sha in "$BEFORE" "$AFTER"; do
+            if ! docker manifest inspect "ghcr.io/zambrzyckii/auction:$sha" > /dev/null; then
+              echo "::error::image ghcr.io/zambrzyckii/auction:$sha not found in GHCR"
+              exit 1
+            fi
+          done
+      - name: Measure
+        env:
+          BEFORE: ${{ steps.inputs.outputs.before }}
+          AFTER: ${{ steps.inputs.outputs.after }}
+          RUNS: ${{ steps.inputs.outputs.runs }}
+        run: |
+          dc() { docker compose -f compose.yaml -f compose.perf.yaml "$@"; }
+          results=Infrastructure/k6/results
+          key="$(cat Infrastructure/secrets/bots-api-key.secret)"
+          sql=""
+          for table in OutboxMessages IdentityOutboxMessages WalletsOutboxMessages InventoryOutboxMessages \
+            WarehousesOutboxMessages BankingOutboxMessages PawnshopOutboxMessages CasinoOutboxMessages DeliveryMessages; do
+            [ -n "$sql" ] && sql="$sql UNION ALL"
+            sql="$sql SELECT '$table', count(*) FILTER (WHERE \"ProcessedOn\" IS NULL AND NOT \"IsDead\"), count(*) FILTER (WHERE \"IsDead\") FROM \"$table\""
+          done
+          measure() {
+            local label=$1
+            export IMAGE_TAG=$2
+            dc down -v
+            dc up -d --wait redis api
+            for n in $(seq 1 "$RUNS"); do
+              code=0
+              dc run --rm -T -e BOTS_API_KEY="$key" k6 run mixed.js --summary-export="results/$label-$n.json" || code=$?
+              echo "$code" > "$results/$label-$n.exit"
+            done
+            for attempt in $(seq 1 30); do
+              rows=$(dc exec -T postgres psql -U auction -d auctionserver -At -F ' ' -c "$sql")
+              pending=$(awk '{ sum += $2 } END { print sum + 0 }' <<< "$rows")
+              [ "$pending" -eq 0 ] && break
+              sleep 2
+            done
+            echo "$rows" > "$results/$label-rows.txt"
+          }
+          measure before "$BEFORE"
+          measure after "$AFTER"
+      - name: Summary
+        if: always() && steps.inputs.outcome == 'success'
+        env:
+          RUNS: ${{ steps.inputs.outputs.runs }}
+        run: |
+          results=Infrastructure/k6/results
+          {
+            echo "| Image | Run | k6 exit | Accepted bids | med | p90 | p95 | p99 | max | HTTP p95 | Failure rate |"
+            echo "|---|---|---|---|---|---|---|---|---|---|---|"
+            for label in before after; do
+              for n in $(seq 1 "$RUNS"); do
+                exit_code=$(cat "$results/$label-$n.exit" 2>/dev/null || echo missing)
+                if [ -f "$results/$label-$n.json" ]; then
+                  jq -r --arg label "$label" --arg n "$n" --arg code "$exit_code" '
+                    def seconds: if . == null then "n/a" else (. / 1000 * 100 | round / 100 | tostring) + " s" end;
+                    .metrics as $m
+                    | [$label, $n, $code,
+                       ($m.bids_accepted.count // "n/a" | tostring),
+                       ($m.visibility_lag.med | seconds), ($m.visibility_lag["p(90)"] | seconds),
+                       ($m.visibility_lag["p(95)"] | seconds), ($m.visibility_lag["p(99)"] | seconds),
+                       ($m.visibility_lag.max | seconds),
+                       ($m.http_req_duration["p(95)"] | if . == null then "n/a" else (. * 100 | round / 100 | tostring) + " ms" end),
+                       ($m.http_req_failed.value | if . == null then "n/a" else (. * 10000 | round / 100 | tostring) + " %" end)]
+                    | "| " + join(" | ") + " |"' "$results/$label-$n.json"
+                else
+                  echo "| $label | $n | $exit_code | missing | missing | missing | missing | missing | missing | missing | missing |"
+                fi
+              done
+            done
+            for label in before after; do
+              echo
+              echo "Rows after the $label runs (table, pending, dead):"
+              echo '```'
+              cat "$results/$label-rows.txt" 2>/dev/null || echo missing
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.inputs.outcome == 'success'
+        with:
+          name: k6-results
+          path: Infrastructure/k6/results/
+      - name: Check rows
+        run: |
+          for label in before after; do
+            awk -v label="$label" '$2 > 0 || $3 > 0 { print "::error::" label " runs left " $2 " pending and " $3 " dead rows in " $1; bad = 1 } END { exit bad }' \
+              "Infrastructure/k6/results/$label-rows.txt"
+          done
