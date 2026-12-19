@@ -308,7 +308,7 @@ Każda tabela outboxa ma te same dziesięć kolumn (`Id`, `Type`, `Content`, `Cr
 
 ## Build i CI
 
-Diagram pokazuje dziewięć jobów workflow GitHub Actions zdefiniowanego w [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+Diagram pokazuje dziesięć jobów workflow GitHub Actions zdefiniowanego w [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../diagrams/architecture-07-ci-pipeline.dark.svg">
@@ -316,12 +316,12 @@ Diagram pokazuje dziewięć jobów workflow GitHub Actions zdefiniowanego w [`.g
 </picture>
 
 - Każdy job działa na `ubuntu-latest`, który ma preinstalowanego Dockera, więc Testcontainers uruchamia PostgreSQL bezpośrednio na runnerze. Joby .NET instalują SDK przez `actions/setup-dotnet` i odtwarzają paczki NuGet z cache kluczowanego hashami csproj.
-- `build` uruchamia `dotnet build Backend/AuctionServer.slnx`; `unit-tests`, `integration-tests` i `image` zależą od niego przez `needs`.
-- `unit-tests` uruchamia `AuctionServer.Modules.Auctions.Tests` z `--filter "FullyQualifiedName!~IntegrationTests"`, a `integration-tests` uruchamia testy integracyjne Auctions, a potem całe projekty testowe Wallets, Identity, Inventory, Warehouses, Banking, Pawnshop, Casino, Profiles, Shared.Infrastructure i Api.
+- `build` uruchamia `dotnet build Backend/AuctionServer.slnx`; `unit-tests`, `integration-tests`, `smoke-tests` i `image` zależą od niego przez `needs`.
+- `unit-tests` uruchamia `AuctionServer.Modules.Auctions.Tests` z `--filter "FullyQualifiedName!~IntegrationTests"`, a `integration-tests` uruchamia testy integracyjne Auctions, a potem całe projekty testowe Wallets, Identity, Inventory, Warehouses, Banking, Pawnshop, Casino, Profiles i Shared.Infrastructure oraz projekt testowy Api z `--filter "FullyQualifiedName!~AuctionServer.Api.Tests.IntegrationTests.Smoke"`. `smoke-tests` uruchamia drugą połowę projektu Api z `--filter "FullyQualifiedName~AuctionServer.Api.Tests.IntegrationTests.Smoke"`, więc suita smoke widnieje jako osobny check. Filtr podaje namespace, bo `ObservabilityHostSmokeTests` też ma `Smoke` w nazwie i należy do ogólnego przebiegu.
 - `gateway-config` uruchamia `nginx -t` na obu wariantach gatewaya z `Infrastructure/gateway/`, nakładce dev i edge, w obrazie nginx odczytanym z `Frontend/Dockerfile`, tym samym, który działa w wydawanym gatewayu, a `compose-config` generuje pliki sekretów i waliduje `compose.yaml` z korzenia, samego i razem z `compose.production.yaml`, przez `docker compose config -q`; oba działają niezależnie od `build`.
 - `frontend` uruchamia `npm ci`, `npx ng build` i `npx ng test --watch=false` w `Frontend/` na Node 26, a `bots` uruchamia `pip install -e ".[dev]"`, `ruff check`, `ruff format --check` i `pytest -q` w `Bots/` na Pythonie 3.14; żaden nie potrzebuje `build`.
 - `image` to trzynożny matrix budujący [`Backend/Dockerfile`](../../Backend/Dockerfile), [`Frontend/Dockerfile`](../../Frontend/Dockerfile) i [`Bots/Dockerfile`](../../Bots/Dockerfile) przez buildx na cache warstw `gha` (osobny scope na obraz) i tylko przy pushu do `main` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway` i `ghcr.io/zambrzyckii/auction-bots`, każdy z tagami `latest` i sha commita. Noga, której źródeł (kontekstu builda plus pliku workflow) push nie dotknął, przetagowuje obraz poprzedniego commita pod nowe sha zamiast budować, a przy każdej wątpliwości, jak brak poprzedniego tagu, wraca do pełnego builda. Pull request buduje obrazy bez publikacji.
-- `deploy` działa tylko przy pushu, w środowisku `production`, jedno wdrożenie naraz z limitem 15 minut. Wymaga `unit-tests`, `integration-tests`, `gateway-config`, `compose-config`, `frontend`, `bots` i `image` i wysyła `auctions <sha commita>` przez SSH do wymuszonej komendy hosta produkcyjnego, opis w [deployment.md](deployment.md).
+- `deploy` działa tylko przy pushu, w środowisku `production`, jedno wdrożenie naraz z limitem 15 minut. Wymaga `unit-tests`, `integration-tests`, `smoke-tests`, `gateway-config`, `compose-config`, `frontend`, `bots` i `image` i wysyła `auctions <sha commita>` przez SSH do wymuszonej komendy hosta produkcyjnego, opis w [deployment.md](deployment.md). Po wdrożeniu wywołuje `https://auction-game.com/health/ready` przez `curl --fail` z maksymalnie 10 ponowieniami, a błąd oznacza run na czerwono bez żadnego rollbacku.
 
 ## Stosowane wzorce projektowe
 

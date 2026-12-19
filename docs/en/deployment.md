@@ -24,6 +24,7 @@ CI pushes the three images to GHCR (`auction`, `auction-gateway` and `auction-bo
 3. `deploy` waits for every test job and for `image`, then runs in the GitHub environment `production`, which accepts deployments from `main` only. One deployment runs at a time (concurrency group `deploy-production`) and the job gives up after 15 minutes.
 4. The job loads the deploy key into `ssh-agent`, so the key never lands on the runner's disk, writes the host keys from a secret into `known_hosts` and sends `auctions <sha>` over SSH.
 5. The host checks out the commit, pulls the images with the same sha and starts the stack. If anything fails, it starts the previous commit again.
+6. The job calls `https://auction-game.com/health/ready` with `curl --fail`, retrying up to 10 times 6 seconds apart. This checks the path from the internet through DNS, TLS and the edge Caddy, which the host's own `up --wait` does not see. A failure marks the run red but rolls nothing back.
 
 ## The deploy command
 
