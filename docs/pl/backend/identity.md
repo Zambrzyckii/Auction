@@ -48,7 +48,7 @@ Czasy życia tokenów to stałe w `JwtTokenFactory`, wspólne dla logowania i od
 | `Username` | `varchar(32)` | unikalny od 2026-11-14; walidatory dopuszczają najwyżej 30 znaków |
 | `Name`, `Surname` | `varchar(32)` | walidatory dopuszczają najwyżej 30 znaków |
 | `Birthday` | `date` | musi być przed dzisiejszą datą |
-| `IsDeleted` | `boolean` | globalny filtr zapytań `!IsDeleted` w `IdentityConfiguration`; ustawiany tylko przez `DeleteThisUser`, wołane wyłącznie z testów |
+| `IsDeleted` | `boolean` | globalny filtr zapytań `!IsDeleted` w `IdentityConfiguration`; ustawiany tylko przez `DeleteThisUser`, wołane wyłącznie z testów, więc zapytanie widzi usuniętych użytkowników tylko przez `IgnoreQueryFilters()` |
 | `UserRoles` | `integer` | `Role.Admin = 0`, `Role.User = 1`, `Role.Bot = 2`; domyślnie `User`, `Bot` po `ChangeRole` w rejestracji bota, `Admin` nigdy nie przypisywany |
 
 Moduł posiada też `IdentityOutboxMessages`, opisane w [messaging.md](messaging.md); od 2026-11-01 encja jest tą współdzieloną, więc publiczne settery `Errors` i `IsDead`, które miało tylko Identity, zniknęły. `User.ChangeEmail`, `ChangePassword` i `UpdateCredentials` istnieją, ale nie mają wywołań.

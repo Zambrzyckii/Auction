@@ -48,7 +48,7 @@ Token lifetimes are constants in `JwtTokenFactory`, shared by login and refresh:
 | `Username` | `varchar(32)` | unique since 2026-11-14; the validators allow at most 30 characters |
 | `Name`, `Surname` | `varchar(32)` | the validators allow at most 30 characters |
 | `Birthday` | `date` | must be before today |
-| `IsDeleted` | `boolean` | global query filter `!IsDeleted` in `IdentityConfiguration`; set only by `DeleteThisUser`, which is called only from tests |
+| `IsDeleted` | `boolean` | global query filter `!IsDeleted` in `IdentityConfiguration`; set only by `DeleteThisUser`, which is called only from tests, so a query sees deleted users only through `IgnoreQueryFilters()` |
 | `UserRoles` | `integer` | `Role.Admin = 0`, `Role.User = 1`, `Role.Bot = 2`; `User` by default, `Bot` after `ChangeRole` in bot registration, `Admin` never assigned |
 
 The module also owns `IdentityOutboxMessages`, described in [messaging.md](messaging.md); since 2026-11-01 the entity is the shared one, so the Identity-only public setters on `Errors` and `IsDead` are gone. `User.ChangeEmail`, `ChangePassword` and `UpdateCredentials` exist but have no callers.
