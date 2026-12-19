@@ -21,6 +21,8 @@ public sealed class RequestFriendshipCommandHandler(IProfilesRepository reposito
         {
             if (existing.Status == FriendshipStatus.Pending && existing.AddresseeId == request.UserId)
             {
+                if (await FriendLimit.IsReachedAsync(repository, request.UserId, request.TargetUserId, token))
+                    throw new ProfilesExceptions.FriendLimitReachedException();
                 existing.Accept(request.UserId);
                 await repository.SaveChangesAsync(token);
                 return new FriendRequestDto(existing.PublicFriendshipId, existing.Status);
@@ -28,8 +30,7 @@ public sealed class RequestFriendshipCommandHandler(IProfilesRepository reposito
             throw new ProfilesExceptions.FriendshipAlreadyExistsException();
         }
 
-        if (await repository.CountAcceptedFriendshipsAsync(request.UserId, token) >= Friendship.MaxFriends
-            || await repository.CountAcceptedFriendshipsAsync(request.TargetUserId, token) >= Friendship.MaxFriends)
+        if (await FriendLimit.IsReachedAsync(repository, request.UserId, request.TargetUserId, token))
             throw new ProfilesExceptions.FriendLimitReachedException();
 
         var friendship = Friendship.Create(request.UserId, request.TargetUserId, DateTime.UtcNow);
