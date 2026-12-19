@@ -11,7 +11,7 @@ public class BuyBotCommandHandler(IPawnshopRepository repository, PawnshopOption
 {
     public async Task Handle(BuyBotCommand request, CancellationToken token)
     {
-        var tier = options.BotTiers.SingleOrDefault(t => t.Name == request.TierName)
+        var tier = options.BotTiers.SingleOrDefault(t => string.Equals(t.Name, request.TierName, StringComparison.OrdinalIgnoreCase))
                    ?? throw new PawnshopExceptions.BotTierNotFoundException(request.TierName);
 
         var shop = await repository.GetLiveShopByUserIdAsync(request.UserId, token);
