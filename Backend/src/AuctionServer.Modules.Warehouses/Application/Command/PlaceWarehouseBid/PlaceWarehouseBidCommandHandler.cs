@@ -10,9 +10,9 @@ public class PlaceWarehouseBidCommandHandler(IWarehouseRepository repository, Wa
     public async Task Handle(PlaceWarehouseBidCommand request, CancellationToken token)
     {
         var war = await repository.GetWarByPublicIdAsync(request.PublicWarehouseId, token);
-        var tier = options.Tiers.Single(t => t.Name == war.Tier);
+        var increments = options.Tiers.SingleOrDefault(t => t.Name == war.Tier)?.Increments ?? [];
 
-        war.Raise(request.UserId, request.Increment, tier.Increments, options.RaiseWindow);
+        war.Raise(request.UserId, request.Increment, increments, options.RaiseWindow);
         await repository.SaveWarAsync(token);
     }
 }
