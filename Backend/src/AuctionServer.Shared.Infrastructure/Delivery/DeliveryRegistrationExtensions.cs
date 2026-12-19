@@ -7,10 +7,12 @@ public static class DeliveryRegistrationExtensions
 {
     public static IServiceCollection AddDeliveryProcessor(this IServiceCollection services)
     {
+        services.AddSingleton<DeliveryWakeSignal>();
         services.AddHostedService(provider => new DeliveryProcessor(
             provider,
             provider.GetRequiredService<DeliveryRecipientRegistry>(),
-            provider.GetRequiredService<ILogger<DeliveryProcessor>>()));
+            provider.GetRequiredService<ILogger<DeliveryProcessor>>(),
+            provider.GetRequiredService<DeliveryWakeSignal>()));
         return services;
     }
 }

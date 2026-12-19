@@ -8,6 +8,8 @@ namespace AuctionServer.Shared.Infrastructure.Tests.IntegrationTests;
 [Collection(OutboxIntegrationCollection.Name)]
 public class DeliveryDispatcherTests(OutboxPostgresFixture fixture)
 {
+    private static readonly TimeSpan SignalCheck = TimeSpan.FromMilliseconds(100);
+
     private static (Guid Id, string Type, string Content) NewEvent()
     {
         var id = Guid.NewGuid();
@@ -32,7 +34,7 @@ public class DeliveryDispatcherTests(OutboxPostgresFixture fixture)
         var (id, type, content) = NewEvent();
         await using (var context = fixture.CreateDeliveryContext())
         {
-            var dispatcher = new DeliveryDispatcher(context, TwoRecipients());
+            var dispatcher = new DeliveryDispatcher(context, TwoRecipients(), new DeliveryWakeSignal());
             await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
         }
 
@@ -54,7 +56,7 @@ public class DeliveryDispatcherTests(OutboxPostgresFixture fixture)
         foreach (var _ in Enumerable.Range(0, 2))
         {
             await using var context = fixture.CreateDeliveryContext();
-            var dispatcher = new DeliveryDispatcher(context, TwoRecipients());
+            var dispatcher = new DeliveryDispatcher(context, TwoRecipients(), new DeliveryWakeSignal());
             await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
         }
 
@@ -71,11 +73,63 @@ public class DeliveryDispatcherTests(OutboxPostgresFixture fixture)
             new Dictionary<string, IReadOnlyList<DeliveryRecipient>> { [type] = [] });
         await using (var context = fixture.CreateDeliveryContext())
         {
-            var dispatcher = new DeliveryDispatcher(context, registry);
+            var dispatcher = new DeliveryDispatcher(context, registry, new DeliveryWakeSignal());
             await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
         }
 
         await using var verify = fixture.CreateDeliveryContext();
         Assert.Equal(0, await verify.DeliveryMessages.CountAsync());
+    }
+
+    [Fact]
+    public async Task AcceptAsync_WhenRowsAdded_ShouldSetDeliverySignal()
+    {
+        await fixture.ResetAsync();
+        var (id, type, content) = NewEvent();
+        var signal = new DeliveryWakeSignal();
+        await using var context = fixture.CreateDeliveryContext();
+        var dispatcher = new DeliveryDispatcher(context, TwoRecipients(), signal);
+
+        await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
+
+        Assert.True(await signal.WaitAsync(SignalCheck, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AcceptAsync_WhenNoRecipients_ShouldNotSignal()
+    {
+        await fixture.ResetAsync();
+        var (id, type, content) = NewEvent();
+        var registry = new DeliveryRecipientRegistry(
+            new Dictionary<string, IReadOnlyList<DeliveryRecipient>> { [type] = [] });
+        var signal = new DeliveryWakeSignal();
+        await using var context = fixture.CreateDeliveryContext();
+        var dispatcher = new DeliveryDispatcher(context, registry, signal);
+
+        await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
+
+        Assert.False(await signal.WaitAsync(SignalCheck, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AcceptAsync_WhenAllRowsAlreadyExist_ShouldNotSignal()
+    {
+        await fixture.ResetAsync();
+        var (id, type, content) = NewEvent();
+        var signal = new DeliveryWakeSignal();
+        await using (var context = fixture.CreateDeliveryContext())
+        {
+            var dispatcher = new DeliveryDispatcher(context, TwoRecipients(), signal);
+            await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
+        }
+        Assert.True(await signal.WaitAsync(SignalCheck, CancellationToken.None));
+
+        await using (var context = fixture.CreateDeliveryContext())
+        {
+            var dispatcher = new DeliveryDispatcher(context, TwoRecipients(), signal);
+            await dispatcher.AcceptAsync(id, type, content, CancellationToken.None);
+        }
+
+        Assert.False(await signal.WaitAsync(SignalCheck, CancellationToken.None));
     }
 }
