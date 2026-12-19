@@ -1,0 +1,6 @@
+services:
+  api:
+    build: !reset null
+    image: ghcr.io/zambrzyckii/auction:${IMAGE_TAG:?IMAGE_TAG is required}
+    environment:
+      Observability__Enabled: "false"
