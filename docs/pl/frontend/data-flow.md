@@ -107,6 +107,8 @@ Diagram pokazuje stany klienta i to, co przenosi go między nimi.
 
 [`refreshOn(poller, topic, predicate?, settleMs?)`](../../../Frontend/src/app/core/push/refresh-on.ts) to klej. Subskrybuje w kontekście wstrzykiwania komponentu i wypisuje się, gdy komponent zostaje zniszczony. Gdy nadejdzie temat, a opcjonalny predykat zaakceptuje payload, woła `poller.refresh()`, z wyjątkiem sytuacji, gdy ten poller się cofa (jego ostatni błąd ma status 0, 429 lub 5xx), więc nudge nie może obejść backoffu. Z `settleMs` odświeża drugi raz po tym opóźnieniu. `idMatches(key, id)` i `idIn(key, ids)` budują predykaty, które czytają pole tekstowe z payloadu JSON.
 
+Widok nigdy sam nie woła `connect()`. Subskrybuje jedną linią `refreshOn(poller, topic)` w konstruktorze i zachowuje swój poller jako zapas. Specy podmieniają `PushClient` na `pushStub()` z [`src/testing/push-stub.ts`](../../../Frontend/src/testing/push-stub.ts).
+
 Widoki aukcji przekazują `AUCTION_SETTLE_MS`, 2000 ms. Równa się to domyślnemu 2-sekundowemu TTL cache odczytu modułu Auctions ([`AuctionReadCacheOptions.cs`](../../../Backend/src/AuctionServer.Modules.Auctions/Application/Options/AuctionReadCacheOptions.cs), [ADR-009](../adr/009-hybrid-read-cache-in-auctions.md)), więc nudge może trafić w TTL i odczytać nieaktualną migawkę, a drugie odświeżenie to nadrabia. To prawdopodobny powód tej stałej, kod nie niesie komentarza.
 
 | Subskrybent | Temat | Filtr |

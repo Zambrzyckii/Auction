@@ -74,9 +74,13 @@ A 401 on an ordinary API call is a separate path. It takes no lock and does not 
 
 The timer is an effect over `Session.token()`. It waits for the longest of three delays, the time until 60 seconds before `exp`, the time until 30 seconds after the last rotation, and zero. With no decodable token or no stored refresh token it sets no timer. The lead has to stay well below the 15-minute lifetime, since a lead at or above it would rotate every `REFRESH_MIN_INTERVAL_MS`.
 
+jsdom has no `navigator.locks`, so `withRefreshLock` runs the task without a lock in specs. Timer specs use Vitest fake timers and call `await vi.advanceTimersByTimeAsync(0)` before `TestBed.tick()`, so the code after an awaited POST runs before the assertions.
+
 ## Interceptor
 
 [`authInterceptor`](../../../Frontend/src/app/core/auth/auth.interceptor.ts) is the only HTTP interceptor, registered in [`app.config.ts`](../../../Frontend/src/app/app.config.ts). It acts on URLs that start with `/api/` and passes everything else through untouched, as it does the four routes in `AUTH_ROUTES` (`/api/users/login`, `/api/users/register`, `/api/users/refresh` and `/api/users/logout`).
+
+The early return for non-`/api/` URLs and for `AUTH_ROUTES` comes before the interceptor injects `SessionRefresher`. The refresher may send a request through this same interceptor while it is being constructed, so moving that `inject` above the check risks a dependency injection cycle (NG0200) at startup. For the same reason `Session` never injects `ProfileDirectory` or `SessionRefresher`, because both inject `Session`, and code that ends a session clears the directory itself, as `handleUnauthorized` and the refresher's 400 path do.
 
 For every other call it first asks `shouldRefresh()`. When that is true it waits for `ensureFresh()` and sends the request with the new token, otherwise it sends the stored one at once. The `Authorization: Bearer` header is added only when a token exists. A 401 answer calls `handleUnauthorized`, which does nothing while the router is on a `/login` URL and otherwise clears the `Session` and the `ProfileDirectory` and navigates to `/login` with the current URL as `returnUrl`. The failed request is not retried, the error still reaches the caller.
 

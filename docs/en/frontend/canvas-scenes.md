@@ -74,7 +74,23 @@ Counting dynamic `import()` calls outside the router gives 15, two of them in on
 
 ## Module-load detail for tests
 
-[`pix.ts`](../../../Frontend/src/app/pixel/street/pix.ts) draws text on a canvas and creates that canvas and its 2d context once, at module load. The Angular unit-test builder runs Vitest with `isolate: false`, so spec files of one worker share modules and the first import fixes which canvas the module holds. A spec that stubs the canvas therefore calls `vi.resetModules()` before its dynamic imports. The rule and its reasons are in [`Frontend/CLAUDE.md`](../../../Frontend/CLAUDE.md).
+[`pix.ts`](../../../Frontend/src/app/pixel/street/pix.ts) draws text on a canvas and creates that canvas and its 2d context once, at module load. The Angular unit-test builder runs Vitest with `isolate: false`, so spec files of one worker share modules and the first import fixes which canvas the module holds. A spec that stubs the canvas therefore calls `vi.resetModules()` before its dynamic imports. The other rules for scenes and art follow below.
+
+## Rules for scenes and art
+
+- The specs run on jsdom, which has no canvas, `matchMedia` or `IntersectionObserver`. Code that needs them checks for them first and loads its art with a dynamic import behind that check.
+- Scene components and stage files reach their room and art modules only through `import type`. The single loader (`bankRoomDeps()`, `pawnshopRoomDeps()`, `cardArtDeps()`, `walletDeskDeps()`, `backdropDeps()`) holds the dynamic `import()`, so the art stays in its own lazy chunk.
+- `pixel/` imports nothing from `core/` or `features/`. The drawing modules under `pixel/street/` and the pure rule files (`*-watch.ts`, `*-stage.ts`, `mood.ts`, `gait.ts`) import nothing from Angular and at most `import type` from their painters.
+- Text on canvas is fitted against tables measured in Firefox. `SIGN_FITS` in `pixel/street/signs.ts` lists every sign line with its ink size, and each line keeps `SIGN_MARGIN` art px inside its plate, which `signs.spec.ts` checks. `ADVANCE` in `pixel/street/dialogue.ts` holds the Tiny5 advances that cap a speech line at `MAX_LINE_W`. A new sign line or character joins its table, and a changed font or text needs its size measured again.
+- Text-sized art is sized from the widest line the server can send. `signWidth` in `war-yard.ts` derives the war estimate sign from `ItemCountMax` and `MaxMultiplier`, so recheck it when those limits change.
+- Values that art modules copy from the backend are updated by hand. `BOARD_FEE` mirrors `PenaltyRate` in the API `appsettings.json`, `level-ladder.ts` and `MAX_LEVEL` mirror `PlayerLevels`, and the five padlock hasps of `_warehouses.scss` match `MaxPlayers` of 5.
+- `pixel/items/sprites/names.ts` mirrors the bots' `ITEM_NAMES` plus three starters. A new name draws the mystery sprite until it gets a sprite function, and `catalog.spec.ts` pins both the sprite coverage and the name count.
+- The card art reads `--m-*` tokens by name (`PALETTE_TOKENS` in `card-art.ts`). Renaming or removing a token in `_street-theme.scss` silently changes the canvas colours, so update `PALETTE_TOKENS` with it.
+- Do not add a `rubber` ramp to `R` in `pix.ts`. `rampOf` would then claim `#3a0e14`, the darkest tone of the pawnshop clerk, and turn the clerk's outline red. `pix.spec.ts` pins this.
+- A person sprite keeps its top row empty so hats keep their outline on the bob frames, which `actors.spec.ts` checks. `gait.spec.ts` pins that a planted foot keeps one x for the whole plant.
+- The storeroom canvas and its DOM grid share one geometry. `roomLayout` in `storeroom-layout.ts` feeds the canvas, and the grid reads the same numbers through `--per-row`, `--slot-w`, `--row-h` and `--pad-top`. Change them together.
+- A `*-stage.ts` class owns the `settled` contract of its scene. Every new value ends in exactly one report, a newer value replaces the pending one and nothing is reported after `stop`. Pages keep their own `RESULT_HOLD_MS` timer and do not rely on the scene for release.
+- A spec for a page that embeds `app-profile-xp` provides a stub `HudData` with a null wallet signal, as `own-profile.spec.ts` does, or the page sends a wallet request.
 
 ## Related documents
 

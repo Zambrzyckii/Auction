@@ -74,7 +74,23 @@ Liczba dynamicznych wywołań `import()` poza routerem to 15, z czego dwa w jedn
 
 ## Szczegół ładowania modułu dla testów
 
-[`pix.ts`](../../../Frontend/src/app/pixel/street/pix.ts) rysuje tekst na canvasie i tworzy ten canvas oraz jego kontekst 2d raz, przy ładowaniu modułu. Builder testów jednostkowych Angulara uruchamia Vitest z `isolate: false`, więc pliki spec jednego workera dzielą moduły, a pierwszy import ustala, który canvas trzyma moduł. Spec, który podstawia atrapę canvasu, woła więc `vi.resetModules()` przed swoimi dynamicznymi importami. Zasada i jej powody są w [`Frontend/CLAUDE.md`](../../../Frontend/CLAUDE.md).
+[`pix.ts`](../../../Frontend/src/app/pixel/street/pix.ts) rysuje tekst na canvasie i tworzy ten canvas oraz jego kontekst 2d raz, przy ładowaniu modułu. Builder testów jednostkowych Angulara uruchamia Vitest z `isolate: false`, więc pliki spec jednego workera dzielą moduły, a pierwszy import ustala, który canvas trzyma moduł. Spec, który podstawia atrapę canvasu, woła więc `vi.resetModules()` przed swoimi dynamicznymi importami. Pozostałe reguły scen i grafiki są poniżej.
+
+## Reguły scen i grafiki
+
+- Specy biegną na jsdom, który nie ma canvasu, `matchMedia` ani `IntersectionObserver`. Kod, który ich potrzebuje, najpierw sprawdza ich obecność i wczytuje swoją grafikę dynamicznym importem za tym sprawdzeniem.
+- Komponenty scen i pliki etapów sięgają do modułów pokoi i grafiki tylko przez `import type`. Jedyny loader (`bankRoomDeps()`, `pawnshopRoomDeps()`, `cardArtDeps()`, `walletDeskDeps()`, `backdropDeps()`) trzyma dynamiczny `import()`, więc grafika zostaje we własnym leniwym chunku.
+- `pixel/` nie importuje niczego z `core/` ani `features/`. Moduły rysujące pod `pixel/street/` i czyste pliki reguł (`*-watch.ts`, `*-stage.ts`, `mood.ts`, `gait.ts`) nie importują niczego z Angulara, a ze swoich malarzy najwyżej `import type`.
+- Tekst na canvasie jest dopasowany do tabel zmierzonych w Firefoksie. `SIGN_FITS` w `pixel/street/signs.ts` wymienia każdą linię szyldu z rozmiarem atramentu, a każda linia trzyma `SIGN_MARGIN` pikseli grafiki wewnątrz tabliczki, co sprawdza `signs.spec.ts`. `ADVANCE` w `pixel/street/dialogue.ts` trzyma szerokości znaków Tiny5, które ograniczają linię dymku do `MAX_LINE_W`. Nowa linia szyldu albo nowy znak dołącza do swojej tabeli, a zmieniony font albo tekst wymaga ponownego pomiaru.
+- Grafika na miarę tekstu jest liczona z najszerszej linii, jaką może wysłać serwer. `signWidth` w `war-yard.ts` wyprowadza szyld wyceny wojny z `ItemCountMax` i `MaxMultiplier`, więc sprawdź go ponownie, gdy te limity się zmienią.
+- Wartości, które moduły grafiki kopiują z backendu, aktualizuje się ręcznie. `BOARD_FEE` odwzorowuje `PenaltyRate` z `appsettings.json` API, `level-ladder.ts` i `MAX_LEVEL` odwzorowują `PlayerLevels`, a pięć zaczepów kłódki w `_warehouses.scss` odpowiada `MaxPlayers` równemu 5.
+- `pixel/items/sprites/names.ts` odwzorowuje `ITEM_NAMES` botów i trzy przedmioty startowe. Nowa nazwa rysuje tajemniczy sprite, dopóki nie dostanie funkcji sprite'a, a `catalog.spec.ts` pilnuje zarówno pokrycia sprite'ami, jak i liczby nazw.
+- Grafika karty czyta tokeny `--m-*` po nazwie (`PALETTE_TOKENS` w `card-art.ts`). Zmiana nazwy albo usunięcie tokenu w `_street-theme.scss` po cichu zmienia kolory canvasu, więc aktualizuj razem z nim `PALETTE_TOKENS`.
+- Nie dodawaj rampy `rubber` do `R` w `pix.ts`. `rampOf` zająłby wtedy `#3a0e14`, najciemniejszy ton sprzedawcy lombardu, i zmienił jego obrys na czerwony. Pilnuje tego `pix.spec.ts`.
+- Sprite postaci zostawia pusty górny wiersz, żeby czapki zachowały obrys w klatkach kołysania, co sprawdza `actors.spec.ts`. `gait.spec.ts` pilnuje, żeby postawiona stopa trzymała jedno x przez cały krok.
+- Canvas magazynku i jego siatka DOM dzielą jedną geometrię. `roomLayout` w `storeroom-layout.ts` zasila canvas, a siatka czyta te same liczby przez `--per-row`, `--slot-w`, `--row-h` i `--pad-top`. Zmieniaj je razem.
+- Klasa `*-stage.ts` jest właścicielem kontraktu `settled` swojej sceny. Każda nowa wartość kończy się dokładnie jednym raportem, nowsza wartość zastępuje oczekującą, a po `stop` nic nie jest raportowane. Strony trzymają własny timer `RESULT_HOLD_MS` i nie polegają na scenie przy zwolnieniu.
+- Spec strony, która osadza `app-profile-xp`, dostarcza atrapę `HudData` z pustym sygnałem portfela, jak robi `own-profile.spec.ts`, inaczej strona wysyła żądanie portfela.
 
 ## Powiązane dokumenty
 

@@ -74,9 +74,13 @@ Diagram pokazuje jedno wywołanie `ensureFresh()` od trzech możliwych wywołuj�
 
 Timer to efekt nad `Session.token()`. Czeka najdłuższy z trzech opóźnień, czyli czas do 60 sekund przed `exp`, czas do 30 sekund po ostatniej rotacji oraz zero. Bez dekodowalnego tokena albo bez zapisanego refresh tokena timera nie ustawia. Zapas musi zostać wyraźnie poniżej 15-minutowego życia tokena, bo zapas równy mu lub większy rotowałby co `REFRESH_MIN_INTERVAL_MS`.
 
+jsdom nie ma `navigator.locks`, więc w specach `withRefreshLock` uruchamia zadanie bez blokady. Specy timerów używają fałszywych timerów Vitesta i wołają `await vi.advanceTimersByTimeAsync(0)` przed `TestBed.tick()`, żeby kod po oczekiwanym POST zadziałał przed asercjami.
+
 ## Interceptor
 
 [`authInterceptor`](../../../Frontend/src/app/core/auth/auth.interceptor.ts) to jedyny interceptor HTTP, zarejestrowany w [`app.config.ts`](../../../Frontend/src/app/app.config.ts). Działa na adresach zaczynających się od `/api/` i przepuszcza wszystko inne bez zmian, tak samo jak cztery trasy z `AUTH_ROUTES` (`/api/users/login`, `/api/users/register`, `/api/users/refresh` i `/api/users/logout`).
+
+Wczesny powrót dla adresów spoza `/api/` i dla `AUTH_ROUTES` stoi przed wstrzyknięciem `SessionRefresher` przez interceptor. Refresher może wysłać żądanie przez ten sam interceptor już w trakcie konstrukcji, więc przeniesienie tego `inject` nad sprawdzenie grozi cyklem wstrzykiwania zależności (NG0200) przy starcie. Z tego samego powodu `Session` nigdy nie wstrzykuje `ProfileDirectory` ani `SessionRefresher`, bo oba wstrzykują `Session`, a kod kończący sesję sam czyści katalog, jak robią to `handleUnauthorized` i ścieżka 400 refreshera.
 
 Dla każdego innego wywołania najpierw pyta `shouldRefresh()`. Gdy wynik jest prawdziwy, czeka na `ensureFresh()` i wysyła żądanie z nowym tokenem, w przeciwnym razie od razu wysyła zapisany. Nagłówek `Authorization: Bearer` jest dodawany tylko wtedy, gdy token istnieje. Odpowiedź 401 woła `handleUnauthorized`, które nic nie robi, gdy router stoi na adresie `/login`, a w pozostałych przypadkach czyści `Session` i `ProfileDirectory` i nawiguje na `/login` z bieżącym adresem jako `returnUrl`. Nieudane żądanie nie jest ponawiane, błąd nadal trafia do wywołującego.
 

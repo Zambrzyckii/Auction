@@ -10,6 +10,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 - Komunikaty commitów to krótkie angielskie zdania opisujące zmianę (`Add inbox to Inventory Module`), bez prefiksów typu.
 - Sekrety nigdy nie trafiają do repozytorium. Hasła dla stosu Compose generuje `Infrastructure/secrets/gen-secrets.sh`, uruchamiany raz ręcznie albo przez CI, do ignorowanego przez git katalogu `Infrastructure/secrets/`, api czyta swoje sekrety aplikacyjne z OpenBao, a uruchomienie poza Compose bierze je z user secrets albo zmiennych środowiskowych.
 - `bin/`, `obj/`, `.idea/`, `.env`, cache'e Pythona i wirtualne środowisko, wyniki k6 oraz wygenerowane pliki sekretów są ignorowane. Cztery pliki `CLAUDE.md` (korzeń repozytorium, `Backend/`, `Frontend/` i `Bots/`) oraz `Backend/AuctionServer.sln.DotSettings.user` są śledzone.
+- `Backend/` nie ma `.editorconfig`, `Directory.Build.props` ani `global.json` i nie ma skonfigurowanego formatera ani lintera. `AuctionServer.sln.DotSettings.user` to prywatny stan Ridera, nie wspólny standard.
 
 ## 2. Dokumentacja
 
@@ -32,6 +33,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 - Zapisy przenoszące pieniądze lub rozliczające stan przekazują `CancellationToken.None`; odczyty przekazują token żądania.
 - Nazwy tabel niosą prefiks modułu (`WalletsOutboxMessages`, `InventoryItems`); tabela `OutboxMessages` w Auctions jest starsza niż ta reguła.
 - Migracje są tworzone per kontekst modułu z `--startup-project src/AuctionServer.Api` i `--output-dir` danego modułu.
+- Każdy `DbContext` modułu woła `ApplyConfigurationsFromAssembly`, więc każda `IEntityTypeConfiguration<T>` w assembly modułu działa. Auctions trzyma je w `Infrastructure/Configurations/`, pozostałe moduły w `Infrastructure/Configuration/`.
 - Unikalność pod warunkiem używa filtrowanego indeksu unikalnego (`HasFilter`), nie samych sprawdzeń w aplikacji.
 - Polityki autoryzacji są przywoływane przez nazwy tekstowe `"Bot"` i `"BotProvisioning"`.
 - Nazwy, komentarze, commity i gałęzie są po angielsku; komentarze pojawiają się tylko tam, gdzie kod nie tłumaczy się sam.
