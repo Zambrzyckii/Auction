@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Serialization;
 using AuctionServer.Api.Infrastructure.Caching;
 using AuctionServer.Modules.Auctions;
@@ -50,9 +49,7 @@ using AuctionServer.Shared.Infrastructure.Delivery;
 using AuctionServer.Shared.Integration.Messaging;
 using AuctionServer.Shared.Integration.Validators;
 using FluentValidation;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -70,26 +67,7 @@ var cacheOptions = CacheOptions.Load(builder.Configuration);
 var messagingOptions = MessagingOptions.Load(builder.Configuration);
 var rateLimitingOptions = RateLimitingOptions.Load(builder.Configuration);
 ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("en");
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
-        ValidIssuer = builder.Configuration["Jwt:Issuer"],
-        ValidAudience = builder.Configuration["Jwt:Audience"]
-    })
-    .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
-        ApiKeyAuthenticationOptions.SchemeName, options => options.ApiKey = builder.Configuration["Bots:ApiKey"]);
-
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("Bot", policy => policy.RequireRole("Bot"));
-    options.AddPolicy("BotProvisioning", policy =>
-    {
-        policy.AuthenticationSchemes.Add(ApiKeyAuthenticationOptions.SchemeName);
-        policy.RequireAuthenticatedUser();
-    });
-});
+builder.AddApiAuthentication();
 
 builder.Services.AddValidatorsFromAssembly(typeof(AuctionModuleExtensions).Assembly);
 builder.Services.AddMediatR(cfg =>
