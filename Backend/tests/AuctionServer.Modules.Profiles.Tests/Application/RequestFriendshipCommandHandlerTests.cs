@@ -105,6 +105,24 @@ public class RequestFriendshipCommandHandlerTests
         Assert.Empty(_repository.Friendships);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_WhenTargetAlreadyRequestedYouAndEitherSideIsAtFriendLimit_ShouldThrowLimitReached(
+        bool requesterIsFull)
+    {
+        var incoming = Friendship.Create(_target.UserId, _requester.UserId, DateTime.UtcNow);
+        _repository.Friendships.Add(incoming);
+        var fullUser = requesterIsFull ? _requester.UserId : _target.UserId;
+        _repository.AcceptedCountOverrides[fullUser] = Friendship.MaxFriends;
+
+        await Assert.ThrowsAsync<ProfilesExceptions.FriendLimitReachedException>(() =>
+            SendAsync(_requester.UserId, _target.UserId));
+
+        Assert.Equal(FriendshipStatus.Pending, incoming.Status);
+        Assert.Equal(0, _repository.SaveCalls);
+    }
+
     [Fact]
     public async Task Handle_WhenBothSidesAreJustBelowFriendLimit_ShouldStoreRequest()
     {
