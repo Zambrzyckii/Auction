@@ -40,7 +40,7 @@ Moduł dostaje z `AddAuctionModule` connection string, TTL cache odczytów i prz
 | interwał i partia closera | co 3 s, do 20 aukcji | `AuctionCloser` |
 | timeout oferty oczekującej | 1 min (`PendingBidTimeout`) | `AuctionCloser` |
 | timeout aktywacji aukcji | 10 min (`PendingActivationTimeout`) | `AuctionCloser` |
-| interwał i partia odpytywania outboxa | co 3 s, do 20 wierszy | `OutboxProcessor` |
+| wybudzenie, zapasowe odpytanie i partia outboxa | po commicie, inaczej co 3 s, do 20 wierszy | `OutboxProcessor` |
 | `EndsOn` akceptowane przez walidator | co najmniej teraz + 1 minuta (`Auction.MinimumDuration`) i wcześniej niż teraz + 30 dni | `CreateAuctionCommandValidator` |
 | `EndsOn` akceptowane przez encję | co najmniej teraz + 1 minuta (`Auction.MinimumDuration`) | `Auction.Create` |
 | `StartingPrice` i `Amount` oferty | większe od zera | walidatory i `Auction` |
