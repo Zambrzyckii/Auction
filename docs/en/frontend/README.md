@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/frontend/README.md](../../pl/frontend/README.md)
 
-The frontend is the Angular client of the game, a single-page application in [`Frontend/`](../../../Frontend) that talks to the backend only through the nginx gateway. This page lists the stack, the three code layers, the commands, the build and its deploy path, the tests and the decisions behind them, and indexes the chapters of this folder. Every command below runs from `Frontend/`, and the pass rules and per-template details of the pixel-art UI live in [`Frontend/CLAUDE.md`](../../../Frontend/CLAUDE.md).
+The frontend is the Angular client of the game, a single-page application in [`Frontend/`](../../../Frontend) that talks to the backend only through the nginx gateway. This page lists the stack, the three code layers, the commands, the build and its deploy path, the tests and the decisions behind them, and indexes the chapters of this folder. Every command below runs from `Frontend/`, and the rules of the pixel-art UI live in [design-system.md](design-system.md) and [canvas-scenes.md](canvas-scenes.md).
 
 ## Stack
 
@@ -128,4 +128,4 @@ A text search for `it(` and `test(` counts about 2,070 cases, which is approxima
 - [../backend/README.md](../backend/README.md) - the error contract and the authentication schemes a client must handle.
 - [../infrastructure.md](../infrastructure.md) - the gateway the client talks to.
 - [../deployment.md](../deployment.md) - how a commit reaches the production host.
-- [../../../Frontend/CLAUDE.md](../../../Frontend/CLAUDE.md) - the pixel UI pass rules and per-template details.
+- [../../../Frontend/CLAUDE.md](../../../Frontend/CLAUDE.md) - the commands and the short map for agents.

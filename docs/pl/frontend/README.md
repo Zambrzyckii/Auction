@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/frontend/README.md](../../en/frontend/README.md)
 
-Frontend to klient gry w Angularze, aplikacja jednostronicowa w [`Frontend/`](../../../Frontend), która rozmawia z backendem wyłącznie przez gateway nginx. Ta strona wylicza stack, trzy warstwy kodu, komendy, build i drogę wdrożenia, testy oraz stojące za nimi decyzje, a także indeksuje rozdziały tego folderu. Każda poniższa komenda biegnie z `Frontend/`, a reguły przejścia i szczegóły szablonów pikselowego UI leżą w [`Frontend/CLAUDE.md`](../../../Frontend/CLAUDE.md).
+Frontend to klient gry w Angularze, aplikacja jednostronicowa w [`Frontend/`](../../../Frontend), która rozmawia z backendem wyłącznie przez gateway nginx. Ta strona wylicza stack, trzy warstwy kodu, komendy, build i drogę wdrożenia, testy oraz stojące za nimi decyzje, a także indeksuje rozdziały tego folderu. Każda poniższa komenda biegnie z `Frontend/`, a reguły pikselowego UI leżą w [design-system.md](design-system.md) i [canvas-scenes.md](canvas-scenes.md).
 
 ## Stack
 
@@ -128,4 +128,4 @@ Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przy
 - [../backend/README.md](../backend/README.md) - kontrakt błędów i schematy uwierzytelniania, które musi obsłużyć klient.
 - [../infrastructure.md](../infrastructure.md) - gateway, z którym rozmawia klient.
 - [../deployment.md](../deployment.md) - jak commit trafia na host produkcyjny.
-- [../../../Frontend/CLAUDE.md](../../../Frontend/CLAUDE.md) - reguły przejścia pixel UI i szczegóły szablonów.
+- [../../../Frontend/CLAUDE.md](../../../Frontend/CLAUDE.md) - komendy i krótka mapa dla agentów.

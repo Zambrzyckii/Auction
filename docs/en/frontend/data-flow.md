@@ -107,6 +107,8 @@ The diagram shows the states of the client and what moves it between them.
 
 [`refreshOn(poller, topic, predicate?, settleMs?)`](../../../Frontend/src/app/core/push/refresh-on.ts) is the glue. It subscribes in the injection context of a component and unsubscribes when the component is destroyed. When the topic arrives and the optional predicate accepts the payload it calls `poller.refresh()`, except while that poller is backing off (its last error is status 0, 429 or 5xx), so a nudge cannot defeat the backoff. With `settleMs` it refreshes a second time after that delay. `idMatches(key, id)` and `idIn(key, ids)` build predicates that read a string field from the JSON payload.
 
+A view never calls `connect()` itself. It subscribes with one `refreshOn(poller, topic)` line in its constructor and keeps its poller as the fallback. Specs replace `PushClient` with `pushStub()` from [`src/testing/push-stub.ts`](../../../Frontend/src/testing/push-stub.ts).
+
 The auction views pass `AUCTION_SETTLE_MS`, 2000 ms. That equals the default 2-second TTL of the Auctions read cache ([`AuctionReadCacheOptions.cs`](../../../Backend/src/AuctionServer.Modules.Auctions/Application/Options/AuctionReadCacheOptions.cs), [ADR-009](../adr/009-hybrid-read-cache-in-auctions.md)), so a nudge can land inside the TTL and read a stale snapshot, and the second refresh catches up. This is the likely reason for the constant, the code carries no comment.
 
 | Subscriber | Topic | Filter |
