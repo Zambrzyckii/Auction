@@ -102,7 +102,7 @@ The register form mirrors `RegisterCommandValidator` in the Identity module ([`R
 |---|---|
 | `email` | required, a valid email |
 | `username`, `name`, `surname` | required, at most 30 characters |
-| `password` | required, at least 8 characters with a lowercase letter, an uppercase letter, a digit and a special character (the same regular expression as the validator) |
+| `password` | required, 8 to 64 characters and at most 72 UTF-8 bytes with a lowercase letter, an uppercase letter, a digit and a special character (the same rules as the validator) |
 | `birthday` | required, before today by an ISO date comparison |
 
 A successful registration logs in at once with the same credentials and navigates to `/hub`. A 409 shows `This email is already taken.`, and the backend also answers 409 for a taken username (`UsernameAlreadyTakenException`), so a taken username shows the email text. Other errors show the API message.

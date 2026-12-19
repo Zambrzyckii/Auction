@@ -6,6 +6,7 @@ import {
   form,
   maxDateError,
   maxLength,
+  maxLengthError,
   patternError,
   required,
   submit,
@@ -19,9 +20,15 @@ import { RevealPassword } from './reveal-password';
 
 // mirrored from the backend RegisterCommandValidator
 const PASSWORD_REQUIREMENTS = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\da-zA-Z]).{8,}$/;
+// BCrypt ignores everything after the first 72 UTF-8 bytes
+const PASSWORD_MAX_BYTES = 72;
 
 export function isPasswordStrong(password: string): boolean {
   return PASSWORD_REQUIREMENTS.test(password);
+}
+
+export function isPasswordWithinByteLimit(password: string): boolean {
+  return new TextEncoder().encode(password).length <= PASSWORD_MAX_BYTES;
 }
 
 export function isBirthdayBeforeToday(birthday: string): boolean {
@@ -61,6 +68,10 @@ export class Register {
     required(path.password);
     validate(path.password, ({ value }) =>
       value() === '' || isPasswordStrong(value()) ? undefined : patternError(PASSWORD_REQUIREMENTS),
+    );
+    maxLength(path.password, 64);
+    validate(path.password, ({ value }) =>
+      isPasswordWithinByteLimit(value()) ? undefined : maxLengthError(PASSWORD_MAX_BYTES),
     );
     required(path.birthday);
     validate(path.birthday, ({ value }) =>

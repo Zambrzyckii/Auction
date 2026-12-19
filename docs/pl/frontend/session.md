@@ -102,7 +102,7 @@ Formularz rejestracji odzwierciedla `RegisterCommandValidator` w module Identity
 |---|---|
 | `email` | wymagany, poprawny email |
 | `username`, `name`, `surname` | wymagane, najwyżej 30 znaków |
-| `password` | wymagane, co najmniej 8 znaków z małą literą, wielką literą, cyfrą i znakiem specjalnym (to samo wyrażenie regularne co w walidatorze) |
+| `password` | wymagane, od 8 do 64 znaków i najwyżej 72 bajtów UTF-8, z małą literą, wielką literą, cyfrą i znakiem specjalnym (te same reguły co w walidatorze) |
 | `birthday` | wymagane, wcześniej niż dziś, porównaniem dat ISO |
 
 Udana rejestracja loguje od razu tymi samymi danymi i nawiguje na `/hub`. 409 pokazuje `This email is already taken.`, a backend odpowiada 409 także dla zajętej nazwy użytkownika (`UsernameAlreadyTakenException`), więc zajęta nazwa pokazuje tekst o emailu. Inne błędy pokazują komunikat API.

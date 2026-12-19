@@ -44,11 +44,13 @@
       </button>
     </div>
     <p class="hint" id="register-password-hint">
-      Min 8 characters with a lowercase, an uppercase, a digit and a special character.
+      8 to 64 characters with a lowercase, an uppercase, a digit and a special character. Accented
+      letters and emoji use up more of the limit.
     </p>
     @if (registerForm.password().touched() && registerForm.password().invalid()) {
       <p class="error">
-        Min 8 characters with a lowercase, an uppercase, a digit and a special character.
+        8 to 64 characters with a lowercase, an uppercase, a digit and a special character. Accented
+        letters and emoji use up more of the limit.
       </p>
     }
     <label>
