@@ -41,8 +41,8 @@ Moduł dostaje z `AddAuctionModule` connection string, TTL cache odczytów i prz
 | timeout oferty oczekującej | 1 min (`PendingBidTimeout`) | `AuctionCloser` |
 | timeout aktywacji aukcji | 10 min (`PendingActivationTimeout`) | `AuctionCloser` |
 | interwał i partia odpytywania outboxa | co 3 s, do 20 wierszy | `OutboxProcessor` |
-| `EndsOn` akceptowane przez walidator | później niż teraz i wcześniej niż teraz + 30 dni | `CreateAuctionCommandValidator` |
-| `EndsOn` akceptowane przez encję | co najmniej teraz + 1 minuta | `Auction.Create` |
+| `EndsOn` akceptowane przez walidator | co najmniej teraz + 1 minuta (`Auction.MinimumDuration`) i wcześniej niż teraz + 30 dni | `CreateAuctionCommandValidator` |
+| `EndsOn` akceptowane przez encję | co najmniej teraz + 1 minuta (`Auction.MinimumDuration`) | `Auction.Create` |
 | `StartingPrice` i `Amount` oferty | większe od zera | walidatory i `Auction` |
 | `limit` w `GET /api/auctions` | od 1 do 100 | `AuctionEndpoints` |
 | wiersze `GET /api/auctions/mine` | najwyżej 50 (`MaxRows`) | `GetMyAuctionsQueryHandler` |

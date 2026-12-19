@@ -6,6 +6,7 @@ namespace AuctionServer.Modules.Auctions.Domain.Entities;
 public sealed class Auction
 {
     private static readonly TimeSpan AntiSnipingWindow = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan MinimumDuration = TimeSpan.FromMinutes(1);
     public Guid PublicAuctionId { get; init; } = Guid.NewGuid();
     
     public Guid SellerUserId { get; init; }
@@ -29,7 +30,7 @@ public sealed class Auction
     public static Auction Create(Guid sellerId, Guid itemId, decimal startingPrice, DateTime endsOn)
     {
         if (startingPrice <= 0) throw new AuctionExceptions.InvalidStartingPriceException();
-        if (endsOn < DateTime.UtcNow.AddMinutes(1)) throw new AuctionExceptions.InvalidAuctionEndDateException();
+        if (endsOn < DateTime.UtcNow + MinimumDuration) throw new AuctionExceptions.InvalidAuctionEndDateException();
         return new Auction { SellerUserId = sellerId, ItemId = itemId, CurrentPrice = startingPrice, EndsOn = endsOn, Status = AuctionStatus.Pending };
     }
 
