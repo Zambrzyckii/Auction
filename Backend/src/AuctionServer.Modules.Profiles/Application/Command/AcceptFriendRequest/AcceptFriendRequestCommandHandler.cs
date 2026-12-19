@@ -1,6 +1,6 @@
 using AuctionServer.Modules.Profiles.Application.Interfaces;
+using AuctionServer.Modules.Profiles.Domain;
 using AuctionServer.Modules.Profiles.Domain.Enums;
-using AuctionServer.Modules.Profiles.Domain.Exceptions;
 using MediatR;
 
 namespace AuctionServer.Modules.Profiles.Application.Command.AcceptFriendRequest;
@@ -12,12 +12,13 @@ public sealed class AcceptFriendRequestCommandHandler(IProfilesRepository reposi
     {
         var friendship = await repository.GetFriendshipAsync(request.PublicFriendshipId, token);
 
-        var limitReached = friendship.Status == FriendshipStatus.Pending
-            && await FriendLimit.IsReachedAsync(repository, friendship.RequesterId, friendship.AddresseeId, token);
+        var wasPending = friendship.Status == FriendshipStatus.Pending;
+        var requesterFriendCount = await repository.CountAcceptedFriendshipsAsync(friendship.RequesterId, token);
+        var addresseeFriendCount = await repository.CountAcceptedFriendshipsAsync(friendship.AddresseeId, token);
 
         friendship.Accept(request.UserId);
-        if (limitReached)
-            throw new ProfilesExceptions.FriendLimitReachedException();
+        if (wasPending)
+            FriendshipPolicy.EnsureWithinLimit(requesterFriendCount, addresseeFriendCount);
 
         await repository.SaveChangesAsync(token);
     }
