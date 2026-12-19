@@ -23,14 +23,12 @@ var rateLimitingOptions = RateLimitingOptions.Load(builder.Configuration);
 builder.AddApiAuthentication();
 builder.AddCaching();
 builder.AddModules(connectionString);
+builder.AddPush();
 builder.Services.AddDbContext<DeliveryDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddSingleton(IntegrationEventRecipients.Build());
 builder.Services.AddScoped<IIntegrationEventDispatcher, DeliveryDispatcher>();
 builder.Services.AddDeliveryProcessor();
 builder.Services.AddSingleton<MessagingMetrics>();
-builder.Services.AddSingleton(PushOptions.Default);
-builder.Services.AddSingleton<PushConnections>();
-builder.Services.AddSingleton(PushRoutes.Build());
 if (messagingOptions.Transport == MessagingTransport.Rabbit)
 {
     builder.Services.AddSingleton(messagingOptions.Rabbit!);
