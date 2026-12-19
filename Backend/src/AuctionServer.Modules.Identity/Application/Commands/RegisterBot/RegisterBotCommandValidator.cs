@@ -7,7 +7,7 @@ public sealed class RegisterBotCommandValidator : AbstractValidator<RegisterBotC
 {
     public RegisterBotCommandValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(64);
         // Password: 8-64 chars, at most 72 UTF-8 bytes (BCrypt ignores the rest), lowercase, uppercase, digit and special character
         RuleFor(x => x.Password)
             .Cascade(CascadeMode.Stop)
