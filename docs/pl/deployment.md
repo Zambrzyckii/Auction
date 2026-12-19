@@ -24,6 +24,7 @@ CI wypycha trzy obrazy do GHCR (`auction`, `auction-gateway` i `auction-bots`) i
 3. `deploy` czeka na każdy job testowy i na `image`, a potem działa w środowisku GitHub `production`, które przyjmuje wdrożenia tylko z `main`. Naraz działa jedno wdrożenie (grupa concurrency `deploy-production`), a job poddaje się po 15 minutach.
 4. Job ładuje klucz wdrożeniowy do `ssh-agent`, więc klucz nigdy nie trafia na dysk runnera, zapisuje klucze hosta z sekretu do `known_hosts` i wysyła `auctions <sha>` przez SSH.
 5. Host przełącza się na commit, pobiera obrazy z tym samym sha i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.
+6. Job wywołuje `https://auction-game.com/health/ready` przez `curl --fail`, z maksymalnie 10 ponowieniami co 6 sekund. To sprawdza drogę z internetu przez DNS, TLS i krawędziowego Caddy'ego, której własne `up --wait` hosta nie widzi. Błąd oznacza run na czerwono, ale niczego nie cofa.
 
 ## Komenda wdrożenia
 

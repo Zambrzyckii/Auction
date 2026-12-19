@@ -308,7 +308,7 @@ Every outbox table has the same ten columns (`Id`, `Type`, `Content`, `CreatedOn
 
 ## Build and CI
 
-The diagram shows the nine jobs of the GitHub Actions workflow defined in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+The diagram shows the ten jobs of the GitHub Actions workflow defined in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../diagrams/architecture-07-ci-pipeline.dark.svg">
@@ -316,12 +316,12 @@ The diagram shows the nine jobs of the GitHub Actions workflow defined in [`.git
 </picture>
 
 - Every job runs on `ubuntu-latest`, which has Docker preinstalled, so Testcontainers starts PostgreSQL on the runner directly. The .NET jobs install the SDK through `actions/setup-dotnet` and restore NuGet packages from a cache keyed on the csproj hashes.
-- `build` runs `dotnet build Backend/AuctionServer.slnx`; `unit-tests`, `integration-tests` and `image` depend on it through `needs`.
-- `unit-tests` runs `AuctionServer.Modules.Auctions.Tests` with `--filter "FullyQualifiedName!~IntegrationTests"`, and `integration-tests` runs the Auctions integration tests followed by the whole Wallets, Identity, Inventory, Warehouses, Banking, Pawnshop, Casino, Profiles, Shared.Infrastructure and Api test projects.
+- `build` runs `dotnet build Backend/AuctionServer.slnx`; `unit-tests`, `integration-tests`, `smoke-tests` and `image` depend on it through `needs`.
+- `unit-tests` runs `AuctionServer.Modules.Auctions.Tests` with `--filter "FullyQualifiedName!~IntegrationTests"`, and `integration-tests` runs the Auctions integration tests followed by the whole Wallets, Identity, Inventory, Warehouses, Banking, Pawnshop, Casino, Profiles and Shared.Infrastructure test projects and the Api test project with `--filter "FullyQualifiedName!~AuctionServer.Api.Tests.IntegrationTests.Smoke"`. `smoke-tests` runs the other half of the Api project with `--filter "FullyQualifiedName~AuctionServer.Api.Tests.IntegrationTests.Smoke"`, so the smoke suite shows as its own check. The filter names the namespace because `ObservabilityHostSmokeTests` also has `Smoke` in its name and belongs to the general run.
 - `gateway-config` runs `nginx -t` on both gateway variants from `Infrastructure/gateway/`, the dev and the edge overlay, in the nginx image read out of `Frontend/Dockerfile`, the same one the shipped gateway runs, and `compose-config` generates the secret files and validates the root `compose.yaml`, alone and with `compose.production.yaml`, through `docker compose config -q`; both run independently of `build`.
 - `frontend` runs `npm ci`, `npx ng build` and `npx ng test --watch=false` in `Frontend/` on Node 26, and `bots` runs `pip install -e ".[dev]"`, `ruff check`, `ruff format --check` and `pytest -q` in `Bots/` on Python 3.14; neither needs `build`.
 - `image` is a three-leg matrix building [`Backend/Dockerfile`](../../Backend/Dockerfile), [`Frontend/Dockerfile`](../../Frontend/Dockerfile) and [`Bots/Dockerfile`](../../Bots/Dockerfile) with buildx on the `gha` layer cache (one cache scope per image) and, only on a push to `main`, pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway` and `ghcr.io/zambrzyckii/auction-bots`, each tagged `latest` and with the commit sha. A leg whose sources (its build context plus the workflow file) the push left untouched retags the previous commit's image under the new sha instead of rebuilding, and falls back to a full build on any doubt, such as a missing previous tag. A pull request builds the images without pushing.
-- `deploy` runs only on a push, in the `production` environment, one deployment at a time with a 15-minute limit. It needs `unit-tests`, `integration-tests`, `gateway-config`, `compose-config`, `frontend`, `bots` and `image`, and sends `auctions <commit sha>` over SSH to the forced command of the production host, described in [deployment.md](deployment.md).
+- `deploy` runs only on a push, in the `production` environment, one deployment at a time with a 15-minute limit. It needs `unit-tests`, `integration-tests`, `smoke-tests`, `gateway-config`, `compose-config`, `frontend`, `bots` and `image`, and sends `auctions <commit sha>` over SSH to the forced command of the production host, described in [deployment.md](deployment.md). After the deployment it calls `https://auction-game.com/health/ready` with `curl --fail` and up to 10 retries, and a failure marks the run red without rolling anything back.
 
 ## Design patterns in use
 

@@ -94,7 +94,22 @@ jobs:
       - run: dotnet test Backend/tests/AuctionServer.Modules.Casino.Tests
       - run: dotnet test Backend/tests/AuctionServer.Modules.Profiles.Tests
       - run: dotnet test Backend/tests/AuctionServer.Shared.Infrastructure.Tests
-      - run: dotnet test Backend/tests/AuctionServer.Api.Tests
+      - run: dotnet test Backend/tests/AuctionServer.Api.Tests --filter "FullyQualifiedName!~AuctionServer.Api.Tests.IntegrationTests.Smoke"
+
+  smoke-tests:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('Backend/**/*.csproj') }}
+          restore-keys: nuget-
+      - run: dotnet test Backend/tests/AuctionServer.Api.Tests --filter "FullyQualifiedName~AuctionServer.Api.Tests.IntegrationTests.Smoke"
 
   frontend:
     runs-on: ubuntu-latest
@@ -189,7 +204,7 @@ jobs:
 
   deploy:
     runs-on: ubuntu-latest
-    needs: [unit-tests, integration-tests, gateway-config, compose-config, frontend, bots, image]
+    needs: [unit-tests, integration-tests, smoke-tests, gateway-config, compose-config, frontend, bots, image]
     if: github.event_name == 'push'
     environment: production
     timeout-minutes: 15
@@ -207,3 +222,4 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -o BatchMode=yes "deploy@$DEPLOY_HOST" "auctions $GITHUB_SHA"
+      - run: curl --fail --silent --show-error --retry 10 --retry-delay 6 --retry-all-errors --max-time 10 https://auction-game.com/health/ready
