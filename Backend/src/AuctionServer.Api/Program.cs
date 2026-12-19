@@ -1,20 +1,11 @@
-using System.Globalization;
 using System.Text.Json.Serialization;
 using AuctionServer.Api.Infrastructure.Caching;
-using AuctionServer.Modules.Auctions;
-using AuctionServer.Modules.Auctions.Application.Options;
 using AuctionServer.Modules.Auctions.Infrastructure.Persistence;
 using AuctionServer.Modules.Auctions.Presentation;
-using AuctionServer.Modules.Banking;
-using AuctionServer.Modules.Banking.Application.Options;
 using AuctionServer.Modules.Banking.Infrastructure.Persistence;
 using AuctionServer.Modules.Banking.Presentation;
-using AuctionServer.Modules.Casino;
-using AuctionServer.Modules.Casino.Application.Options;
 using AuctionServer.Modules.Casino.Infrastructure.Persistence;
 using AuctionServer.Modules.Casino.Presentation;
-using AuctionServer.Modules.Profiles;
-using AuctionServer.Modules.Profiles.Application.Options;
 using AuctionServer.Modules.Profiles.Infrastructure.Persistence;
 using AuctionServer.Modules.Profiles.Presentation;
 using AuctionServer.Api.Infrastructure;
@@ -22,126 +13,34 @@ using AuctionServer.Api.Infrastructure.Authentication;
 using AuctionServer.Api.Infrastructure.Gateway;
 using AuctionServer.Api.Infrastructure.Health;
 using AuctionServer.Api.Infrastructure.Messaging;
+using AuctionServer.Api.Infrastructure.Modules;
 using AuctionServer.Api.Infrastructure.Push;
 using AuctionServer.Api.Infrastructure.Observability;
 using AuctionServer.Api.Infrastructure.RateLimiting;
 using AuctionServer.Api.Infrastructure.Secrets;
 using AuctionServer.Api.Infrastructure.TestAccount;
-using AuctionServer.Modules.Identity;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
 using AuctionServer.Modules.Identity.Presentation;
-using AuctionServer.Modules.Inventory;
-using AuctionServer.Modules.Inventory.Application.Options;
 using AuctionServer.Modules.Inventory.Infrastructure.Persistence;
 using AuctionServer.Modules.Inventory.Presentation;
-using AuctionServer.Modules.Pawnshop;
-using AuctionServer.Modules.Pawnshop.Application.Options;
 using AuctionServer.Modules.Pawnshop.Infrastructure.Persistence;
 using AuctionServer.Modules.Pawnshop.Presentation;
-using AuctionServer.Modules.Wallets;
 using AuctionServer.Modules.Wallets.Infrastructure.Persistence;
 using AuctionServer.Modules.Wallets.Presentation;
-using AuctionServer.Modules.Warehouses;
-using AuctionServer.Modules.Warehouses.Application.Options;
 using AuctionServer.Modules.Warehouses.Infrastructure.Persistence;
 using AuctionServer.Modules.Warehouses.Presentation;
 using AuctionServer.Shared.Infrastructure.Delivery;
 using AuctionServer.Shared.Integration.Messaging;
-using AuctionServer.Shared.Integration.Validators;
-using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddVaultConfiguration();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Missing configuration value 'ConnectionStrings:DefaultConnection'");
-var startingFunds = builder.Configuration.GetValue<decimal?>("Wallets:StartingFunds") ?? throw new InvalidOperationException("Missing configuration value 'Wallets:StartingFunds'");
-var starterItems = builder.Configuration.GetSection("Inventory:StarterItems").Get<List<StarterItemDefinition>>() ?? [];
-var warehousesOptions = builder.Configuration.GetSection("Warehouses").Get<WarehousesOptions>() ?? throw new InvalidOperationException("Missing configuration section 'Warehouses'");
-var bankingOptions = builder.Configuration.GetSection("Banking").Get<BankingOptions>() ?? throw new InvalidOperationException("Missing configuration section 'Banking'");
-var pawnshopOptions = builder.Configuration.GetSection("Pawnshop").Get<PawnshopOptions>() ?? throw new InvalidOperationException("Missing configuration section 'Pawnshop'");
-var casinoOptions = builder.Configuration.GetSection("Casino").Get<CasinoOptions>() ?? throw new InvalidOperationException("Missing configuration section 'Casino'");
-var profilesOptions = builder.Configuration.GetSection("Profiles").Get<ProfilesOptions>() ?? throw new InvalidOperationException("Missing configuration section 'Profiles'");
-var auctionReadCacheOptions = builder.Configuration.GetSection("Auctions:ReadCache").Get<AuctionReadCacheOptions>() ?? new AuctionReadCacheOptions();
-var cacheOptions = CacheOptions.Load(builder.Configuration);
 var messagingOptions = MessagingOptions.Load(builder.Configuration);
 var rateLimitingOptions = RateLimitingOptions.Load(builder.Configuration);
-ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("en");
 builder.AddApiAuthentication();
-
-builder.Services.AddValidatorsFromAssembly(typeof(AuctionModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(AuctionModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(WalletModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(WalletModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(IdentityModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(IdentityModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(InventoryModuleExtension).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(InventoryModuleExtension).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(WarehouseModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(WarehouseModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(BankingModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(BankingModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(PawnshopModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(PawnshopModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(CasinoModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(CasinoModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
-builder.Services.AddValidatorsFromAssembly(typeof(ProfilesModuleExtensions).Assembly);
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(ProfilesModuleExtensions).Assembly);
-    cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
-});
-
 builder.AddCaching();
-
-builder.Services.AddAuctionModule(connectionString, auctionReadCacheOptions, cacheOptions.Enabled);
-builder.Services.AddWalletsModule(connectionString, startingFunds);
-builder.Services.AddIdentityModule(connectionString);
-builder.Services.AddInventoryModule(connectionString, starterItems);
-builder.Services.AddWarehousesModule(connectionString, warehousesOptions);
-builder.Services.AddBankingModule(connectionString, bankingOptions);
-builder.Services.AddPawnshopModule(connectionString, pawnshopOptions);
-builder.Services.AddCasinoModule(connectionString, casinoOptions);
-builder.Services.AddProfilesModule(connectionString, profilesOptions);
+builder.AddModules(connectionString);
 builder.Services.AddDbContext<DeliveryDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddSingleton(IntegrationEventRecipients.Build());
 builder.Services.AddScoped<IIntegrationEventDispatcher, DeliveryDispatcher>();
