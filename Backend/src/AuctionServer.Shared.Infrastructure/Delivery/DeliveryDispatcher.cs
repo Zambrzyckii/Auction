@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AuctionServer.Shared.Infrastructure.Delivery;
 
-public sealed class DeliveryDispatcher(DeliveryDbContext context, DeliveryRecipientRegistry registry)
+public sealed class DeliveryDispatcher(
+    DeliveryDbContext context, DeliveryRecipientRegistry registry, DeliveryWakeSignal signal)
     : IIntegrationEventDispatcher
 {
     public async Task AcceptAsync(Guid messageId, string type, string content, CancellationToken token)
@@ -16,6 +17,7 @@ public sealed class DeliveryDispatcher(DeliveryDbContext context, DeliveryRecipi
             .Select(m => m.Recipient)
             .ToListAsync(token);
 
+        var added = 0;
         for (var position = 0; position < recipients.Count; position++)
         {
             if (existing.Contains(recipients[position].Name))
@@ -29,8 +31,11 @@ public sealed class DeliveryDispatcher(DeliveryDbContext context, DeliveryRecipi
                 Type = type,
                 Content = content
             });
+            added++;
         }
 
         await context.SaveChangesAsync(token);
+        if (added > 0)
+            signal.Set();
     }
 }

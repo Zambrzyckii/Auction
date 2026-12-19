@@ -28,12 +28,12 @@ public class DeliveryProcessorTests(OutboxPostgresFixture fixture)
             [nameof(PlayerLevelledUpEvent)] = recipients
         });
 
-    private async Task<Guid> SeedEventAsync(DeliveryRecipientRegistry registry)
+    private async Task<Guid> SeedEventAsync(DeliveryRecipientRegistry registry, DeliveryWakeSignal? signal = null)
     {
         var id = Guid.NewGuid();
         var content = JsonSerializer.Serialize(new PlayerLevelledUpEvent(id, Guid.NewGuid(), 1, 2, 10m));
         await using var context = fixture.CreateDeliveryContext();
-        var dispatcher = new DeliveryDispatcher(context, registry);
+        var dispatcher = new DeliveryDispatcher(context, registry, signal ?? new DeliveryWakeSignal());
         await dispatcher.AcceptAsync(id, nameof(PlayerLevelledUpEvent), content, CancellationToken.None);
         return id;
     }
@@ -43,6 +43,21 @@ public class DeliveryProcessorTests(OutboxPostgresFixture fixture)
         await using var context = fixture.CreateDeliveryContext();
         await context.Database.ExecuteSqlRawAsync(
             """UPDATE "DeliveryMessages" SET "NextAttemptOn" = now(), "LeasedUntil" = NULL WHERE "ProcessedOn" IS NULL AND NOT "IsDead" """);
+    }
+
+    private async Task<bool> IsDeliveredWithinAsync(Guid messageId, TimeSpan within)
+    {
+        var deadline = DateTime.UtcNow + within;
+        while (DateTime.UtcNow < deadline)
+        {
+            await using var context = fixture.CreateDeliveryContext();
+            var rows = await context.DeliveryMessages.AsNoTracking().Where(m => m.MessageId == messageId).ToListAsync();
+            if (rows.Count > 0 && rows.All(m => m.ProcessedOn is not null))
+                return true;
+            await Task.Delay(100);
+        }
+
+        return false;
     }
 
     [Fact]
@@ -56,7 +71,8 @@ public class DeliveryProcessorTests(OutboxPostgresFixture fixture)
         var log = new DeliveryLog();
         await using var provider = BuildProvider(log);
 
-        var processor = new DeliveryProcessor(provider, registry, NullLogger<DeliveryProcessor>.Instance);
+        var processor = new DeliveryProcessor(
+            provider, registry, NullLogger<DeliveryProcessor>.Instance, new DeliveryWakeSignal());
         await processor.RunPassAsync(CancellationToken.None);
 
         Assert.Equal(new[] { "First", "Second" }, log.Entries);
@@ -76,7 +92,8 @@ public class DeliveryProcessorTests(OutboxPostgresFixture fixture)
         var log = new DeliveryLog();
         await using var provider = BuildProvider(log);
 
-        var processor = new DeliveryProcessor(provider, registry, NullLogger<DeliveryProcessor>.Instance);
+        var processor = new DeliveryProcessor(
+            provider, registry, NullLogger<DeliveryProcessor>.Instance, new DeliveryWakeSignal());
         await processor.RunPassAsync(CancellationToken.None);
 
         Assert.Equal(new[] { "Second" }, log.Entries);
@@ -101,7 +118,8 @@ public class DeliveryProcessorTests(OutboxPostgresFixture fixture)
         var id = await SeedEventAsync(registry);
         var log = new DeliveryLog();
         await using var provider = BuildProvider(log);
-        var processor = new DeliveryProcessor(provider, registry, NullLogger<DeliveryProcessor>.Instance);
+        var processor = new DeliveryProcessor(
+            provider, registry, NullLogger<DeliveryProcessor>.Instance, new DeliveryWakeSignal());
 
         foreach (var _ in Enumerable.Range(0, 5))
         {
@@ -117,5 +135,28 @@ public class DeliveryProcessorTests(OutboxPostgresFixture fixture)
         Assert.Equal(6, dead.AttemptCount);
         Assert.Null(dead.ProcessedOn);
         Assert.NotNull(delivered.ProcessedOn);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenSignalFires_ShouldDeliverBeforeFallbackPoll()
+    {
+        await fixture.ResetAsync();
+        var registry = Registry(
+            DeliveryRecipient.Of<PlayerLevelledUpEvent, FirstRecipientHandler>("First"),
+            DeliveryRecipient.Of<PlayerLevelledUpEvent, SecondRecipientHandler>("Second"));
+        var unsignalledId = await SeedEventAsync(registry);
+        await using var provider = BuildProvider(new DeliveryLog());
+        var signal = new DeliveryWakeSignal();
+        var processor = new DeliveryProcessor(
+            provider, registry, NullLogger<DeliveryProcessor>.Instance, signal, pollInterval: TimeSpan.FromSeconds(60));
+
+        await processor.StartAsync(CancellationToken.None);
+        Assert.True(await IsDeliveredWithinAsync(unsignalledId, TimeSpan.FromSeconds(5)));
+        var signalledId = await SeedEventAsync(registry, signal);
+
+        var deliveredBeforeFallback = await IsDeliveredWithinAsync(signalledId, TimeSpan.FromSeconds(5));
+        await processor.StopAsync(CancellationToken.None);
+
+        Assert.True(deliveredBeforeFallback);
     }
 }
