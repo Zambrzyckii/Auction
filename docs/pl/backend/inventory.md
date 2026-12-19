@@ -15,7 +15,7 @@
 | Domena | [`Domain/Entities/Item.cs`](../../../Backend/src/AuctionServer.Modules.Inventory/Domain/Entities/Item.cs), `Domain/Enums/ItemRarity.cs`, `Domain/Enums/ItemStatus.cs`, [`Domain/Exceptions/InventoryException.cs`](../../../Backend/src/AuctionServer.Modules.Inventory/Domain/Exceptions/InventoryException.cs) |
 | Infrastruktura | `Persistence/` (`InventoryDbContext`, `ItemRepository`, `Migrations/`), `Configuration/` (mapowania przedmiotu, outboxa i inboxa, to ostatnie w `ProcessedMessageConfiguration`) |
 
-[`InventoryModuleExtension.AddInventoryModule`](../../../Backend/src/AuctionServer.Modules.Inventory/InventoryModuleExtension.cs) rejestruje `InventoryDbContext` z Npgsql, `IItemRepository` jako scoped, współdzielony hosted service `OutboxProcessor<InventoryDbContext>` (przez `AddOutboxProcessor`) i singleton `InventoryOptions` z przedmiotami startowymi przekazanymi z `Program.cs` (wpis z pustą nazwą jest odrzucany na starcie); `MapInventoryEndpoints` mapuje grupę z `RequireAuthorization()` na samej grupie.
+[`InventoryModuleExtension.AddInventoryModule`](../../../Backend/src/AuctionServer.Modules.Inventory/InventoryModuleExtension.cs) rejestruje `InventoryDbContext` z Npgsql, `IItemRepository` jako scoped, współdzielony hosted service `OutboxProcessor<InventoryDbContext>` (przez `AddOutboxProcessor`) i singleton `InventoryOptions` z przedmiotami startowymi przekazanymi z `AddModules` (wpis z pustą nazwą jest odrzucany na starcie); `MapInventoryEndpoints` mapuje grupę z `RequireAuthorization()` na samej grupie.
 
 ## Uruchomienie
 
