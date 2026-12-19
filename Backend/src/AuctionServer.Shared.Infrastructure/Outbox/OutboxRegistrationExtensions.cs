@@ -14,7 +14,7 @@ public static class OutboxRegistrationExtensions
         services.AddSingleton(signal);
         services.ConfigureDbContext<TContext>((_, options) => options.AddInterceptors(interceptor));
         services.AddHostedService(provider => new OutboxProcessor<TContext>(
-            provider, moduleName, provider.GetRequiredService<ILogger<OutboxProcessor<TContext>>>()));
+            provider, moduleName, provider.GetRequiredService<ILogger<OutboxProcessor<TContext>>>(), signal));
         return services;
     }
 }

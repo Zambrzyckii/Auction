@@ -1,3 +1,4 @@
+using AuctionServer.Shared.Infrastructure.Signals;
 using AuctionServer.Shared.Integration.Messaging;
 using AuctionServer.Shared.Integration.Observability;
 using Microsoft.EntityFrameworkCore;
@@ -10,21 +11,26 @@ namespace AuctionServer.Shared.Infrastructure.Outbox;
 public sealed class OutboxProcessor<TContext>(
     IServiceProvider serviceProvider,
     string moduleName,
-    ILogger<OutboxProcessor<TContext>> logger) : BackgroundService where TContext : DbContext
+    ILogger<OutboxProcessor<TContext>> logger,
+    WakeSignal signal,
+    TimeSpan? pollInterval = null) : BackgroundService where TContext : DbContext
 {
     private const int BatchSize = 20;
     private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(3);
 
+    private readonly TimeSpan _pollInterval = pollInterval ?? DefaultPollInterval;
     private DateTime _nextCleanupOn;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            var claimed = 0;
             try
             {
-                await RunPassAsync(stoppingToken);
+                claimed = await RunPassAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -35,11 +41,12 @@ public sealed class OutboxProcessor<TContext>(
                 logger.LogError(e, "Outbox processing cycle failed");
             }
 
-            await Task.Delay(3000, stoppingToken);
+            if (claimed < BatchSize)
+                await signal.WaitAsync(_pollInterval, stoppingToken);
         }
     }
 
-    public async Task RunPassAsync(CancellationToken stoppingToken)
+    public async Task<int> RunPassAsync(CancellationToken stoppingToken)
     {
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TContext>();
@@ -75,7 +82,7 @@ public sealed class OutboxProcessor<TContext>(
                 await context.SaveChangesAsync(stoppingToken);
                 logger.LogWarning(e,
                     "Transport unavailable; released {Count} leases and aborted the outbox pass", messages.Count - index);
-                return;
+                return 0;
             }
             catch (Exception e)
             {
@@ -92,5 +99,7 @@ public sealed class OutboxProcessor<TContext>(
 
             await context.SaveChangesAsync(stoppingToken);
         }
+
+        return messages.Count;
     }
 }
