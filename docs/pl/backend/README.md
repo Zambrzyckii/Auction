@@ -166,17 +166,17 @@ Testy na poziomie hosta w Identity i Wallets (`WalletApiSmokeTests`, `HostSmokeT
 
 | Projekt | Metody testowe | Offline | Integracyjne |
 |---|---|---|---|
-| `AuctionServer.Modules.Auctions.Tests` | 100 | 60 | 40 |
-| `AuctionServer.Modules.Banking.Tests` | 55 | 37 | 18 |
-| `AuctionServer.Modules.Casino.Tests` | 108 | 75 | 33 |
-| `AuctionServer.Modules.Identity.Tests` | 83 | 44 | 39 |
-| `AuctionServer.Modules.Inventory.Tests` | 90 | 43 | 47 |
-| `AuctionServer.Modules.Pawnshop.Tests` | 89 | 62 | 27 |
-| `AuctionServer.Modules.Profiles.Tests` | 122 | 38 | 84 |
-| `AuctionServer.Modules.Wallets.Tests` | 153 | 65 | 88 |
-| `AuctionServer.Modules.Warehouses.Tests` | 74 | 44 | 30 |
+| `AuctionServer.Modules.Auctions.Tests` | 142 | 102 | 40 |
+| `AuctionServer.Modules.Banking.Tests` | 98 | 80 | 18 |
+| `AuctionServer.Modules.Casino.Tests` | 237 | 204 | 33 |
+| `AuctionServer.Modules.Identity.Tests` | 126 | 87 | 39 |
+| `AuctionServer.Modules.Inventory.Tests` | 127 | 80 | 47 |
+| `AuctionServer.Modules.Pawnshop.Tests` | 141 | 114 | 27 |
+| `AuctionServer.Modules.Profiles.Tests` | 180 | 96 | 84 |
+| `AuctionServer.Modules.Wallets.Tests` | 203 | 115 | 88 |
+| `AuctionServer.Modules.Warehouses.Tests` | 126 | 96 | 30 |
 | `AuctionServer.Shared.Infrastructure.Tests` | 23 | 5 | 18 |
-| `AuctionServer.Api.Tests` | 162 | 117 | 45 |
+| `AuctionServer.Api.Tests` | 183 | 117 | 66 |
 
 ```bash
 dotnet test AuctionServer.slnx                                                                       # wszystko, wymaga Dockera
