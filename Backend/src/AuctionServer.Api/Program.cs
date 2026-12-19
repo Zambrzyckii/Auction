@@ -50,7 +50,6 @@ using AuctionServer.Shared.Integration.Messaging;
 using AuctionServer.Shared.Integration.Validators;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddVaultConfiguration();
@@ -132,20 +131,7 @@ builder.Services.AddMediatR(cfg =>
     cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
 });
 
-if (cacheOptions.Enabled)
-{
-    builder.Services.AddHybridCache();
-    if (cacheOptions.Redis is not null)
-        builder.Services.AddStackExchangeRedisCache(redis =>
-        {
-            var redisOptions = ConfigurationOptions.Parse(cacheOptions.Redis.ConnectionString);
-            redisOptions.AbortOnConnectFail = false;
-            redisOptions.ConnectTimeout = 500;
-            redisOptions.SyncTimeout = 300;
-            redis.ConfigurationOptions = redisOptions;
-            redis.InstanceName = "auctionserver:";
-        });
-}
+builder.AddCaching();
 
 builder.Services.AddAuctionModule(connectionString, auctionReadCacheOptions, cacheOptions.Enabled);
 builder.Services.AddWalletsModule(connectionString, startingFunds);
