@@ -1,7 +1,7 @@
 flowchart TB
 
     subgraph Host ["AuctionServer.Api - ProjectReference to the nine modules"]
-        Program["Program.cs<br/>DI, authentication schemes and policies,<br/>MediatR + FluentValidation registered per module assembly"]:::host
+        Program["Program.cs + extensions<br/>DI, authentication schemes and policies,<br/>MediatR + FluentValidation registered once for all modules"]:::host
         ApiInfra["Infrastructure/<br/>Messaging: InProcess and Rabbit publishers, Instrumented and Push decorators,<br/>RabbitDeliveryConsumer, IntegrationEventRecipients<br/>Push, RateLimiting, Secrets (Vault provider), Caching, Gateway,<br/>Health, Observability, ApiKeyAuthenticationHandler, GlobalExceptionHandler"]:::host
     end
 
@@ -25,7 +25,7 @@ flowchart TB
     Identity & Wallets & Auctions & Inventory & Warehouses & Banking & Pawnshop & Casino & Profiles --> SharedInfra
     SharedInfra --> Shared
     ApiInfra -.->|"implements IIntegrationEventPublisher"| Shared
-    ApiInfra -.->|"Program.cs registers the delivery pipeline"| SharedInfra
+    ApiInfra -.->|"AddMessaging registers the delivery pipeline"| SharedInfra
 
     style Host fill:#EEF2FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B
     style Modules fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
