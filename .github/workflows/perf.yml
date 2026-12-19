@@ -108,10 +108,14 @@ jobs:
       - name: Summary
         if: always() && steps.inputs.outcome == 'success'
         env:
+          BEFORE: ${{ steps.inputs.outputs.before }}
+          AFTER: ${{ steps.inputs.outputs.after }}
           RUNS: ${{ steps.inputs.outputs.runs }}
         run: |
           results=Infrastructure/k6/results
           {
+            echo "before \`$BEFORE\`, after \`$AFTER\`, $RUNS run(s) per image"
+            echo
             echo "| Image | Run | k6 exit | Accepted bids | med | p90 | p95 | p99 | max | HTTP p95 | Failure rate |"
             echo "|---|---|---|---|---|---|---|---|---|---|---|"
             for label in before after; do
@@ -147,9 +151,32 @@ jobs:
         with:
           name: k6-results
           path: Infrastructure/k6/results/
-      - name: Check rows
+      - name: Check results
+        env:
+          RUNS: ${{ steps.inputs.outputs.runs }}
         run: |
+          results=Infrastructure/k6/results
+          bad=0
           for label in before after; do
+            for n in $(seq 1 "$RUNS"); do
+              code=$(cat "$results/$label-$n.exit" 2>/dev/null || echo missing)
+              if [ "$code" != 0 ] && [ "$code" != 99 ]; then
+                echo "::error::$label run $n ended with k6 exit code $code"
+                bad=1
+              fi
+              if [ ! -f "$results/$label-$n.json" ]; then
+                echo "::error::$label run $n wrote no summary"
+                bad=1
+              fi
+            done
             awk -v label="$label" '$2 > 0 || $3 > 0 { print "::error::" label " runs left " $2 " pending and " $3 " dead rows in " $1; bad = 1 } END { exit bad }' \
-              "Infrastructure/k6/results/$label-rows.txt"
+              "$results/$label-rows.txt" || bad=1
           done
+          exit "$bad"
+      - name: Compose state on failure
+        if: failure() && steps.inputs.outcome == 'success'
+        env:
+          IMAGE_TAG: ${{ steps.inputs.outputs.after }}
+        run: |
+          docker compose -f compose.yaml -f compose.perf.yaml ps -a
+          docker compose -f compose.yaml -f compose.perf.yaml logs --no-color --tail 300
