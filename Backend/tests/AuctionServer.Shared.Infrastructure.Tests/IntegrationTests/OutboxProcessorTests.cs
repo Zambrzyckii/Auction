@@ -77,9 +77,10 @@ public class OutboxProcessorTests(OutboxPostgresFixture fixture)
         var processor = new OutboxProcessor<OutboxTestDbContext>(
             provider, "Test", NullLogger<OutboxProcessor<OutboxTestDbContext>>.Instance, new WakeSignal());
 
-        var claimed = await processor.RunPassAsync(CancellationToken.None);
+        var pass = await processor.RunPassAsync(CancellationToken.None);
 
-        Assert.Equal(0, claimed);
+        Assert.Equal(0, pass.Claimed);
+        Assert.True(pass.TransportUnavailable);
         Assert.Equal(1, publisher.Calls);
         var rows = await LoadAllAsync();
         Assert.Equal(2, rows.Count);
@@ -103,9 +104,9 @@ public class OutboxProcessorTests(OutboxPostgresFixture fixture)
         var processor = new OutboxProcessor<OutboxTestDbContext>(
             provider, "Test", NullLogger<OutboxProcessor<OutboxTestDbContext>>.Instance, new WakeSignal());
 
-        var claimed = await processor.RunPassAsync(CancellationToken.None);
+        var pass = await processor.RunPassAsync(CancellationToken.None);
 
-        Assert.Equal(2, claimed);
+        Assert.Equal(2, pass.Claimed);
         Assert.Equal(2, publisher.Calls);
         var rows = await LoadAllAsync();
         Assert.All(rows, row =>
@@ -126,9 +127,9 @@ public class OutboxProcessorTests(OutboxPostgresFixture fixture)
         var processor = new OutboxProcessor<OutboxTestDbContext>(
             provider, "Test", NullLogger<OutboxProcessor<OutboxTestDbContext>>.Instance, new WakeSignal());
 
-        var claimed = await processor.RunPassAsync(CancellationToken.None);
+        var pass = await processor.RunPassAsync(CancellationToken.None);
 
-        Assert.Equal(2, claimed);
+        Assert.Equal(2, pass.Claimed);
         Assert.All(await LoadAllAsync(), row => Assert.NotNull(row.ProcessedOn));
     }
 
@@ -158,5 +159,30 @@ public class OutboxProcessorTests(OutboxPostgresFixture fixture)
         await processor.StopAsync(CancellationToken.None);
 
         Assert.True(processedBeforeFallback);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenTransportIsUnavailable_ShouldIgnoreSignalUntilFallbackPoll()
+    {
+        await fixture.ResetAsync();
+        await SeedTwoPendingAsync();
+        var publisher = new ThrowingPublisher(
+            new TransportUnavailableException("broker down", new InvalidOperationException()));
+        await using var provider = BuildProvider(publisher);
+        var signal = new WakeSignal();
+        var processor = new OutboxProcessor<OutboxTestDbContext>(
+            provider, "Test", NullLogger<OutboxProcessor<OutboxTestDbContext>>.Instance, signal,
+            pollInterval: TimeSpan.FromSeconds(60));
+
+        await processor.StartAsync(CancellationToken.None);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (publisher.Calls == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+        signal.Set();
+        await Task.Delay(500);
+        var callsAfterSignal = publisher.Calls;
+        await processor.StopAsync(CancellationToken.None);
+
+        Assert.Equal(1, callsAfterSignal);
     }
 }

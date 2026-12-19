@@ -27,10 +27,10 @@ public sealed class OutboxProcessor<TContext>(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var claimed = 0;
+            var pass = (Claimed: 0, TransportUnavailable: false);
             try
             {
-                claimed = await RunPassAsync(stoppingToken);
+                pass = await RunPassAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -41,12 +41,14 @@ public sealed class OutboxProcessor<TContext>(
                 logger.LogError(e, "Outbox processing cycle failed");
             }
 
-            if (claimed < BatchSize)
+            if (pass.TransportUnavailable)
+                await Task.Delay(_pollInterval, stoppingToken);
+            else if (pass.Claimed < BatchSize)
                 await signal.WaitAsync(_pollInterval, stoppingToken);
         }
     }
 
-    public async Task<int> RunPassAsync(CancellationToken stoppingToken)
+    public async Task<(int Claimed, bool TransportUnavailable)> RunPassAsync(CancellationToken stoppingToken)
     {
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<TContext>();
@@ -82,7 +84,7 @@ public sealed class OutboxProcessor<TContext>(
                 await context.SaveChangesAsync(stoppingToken);
                 logger.LogWarning(e,
                     "Transport unavailable; released {Count} leases and aborted the outbox pass", messages.Count - index);
-                return 0;
+                return (0, true);
             }
             catch (Exception e)
             {
@@ -100,6 +102,6 @@ public sealed class OutboxProcessor<TContext>(
             await context.SaveChangesAsync(stoppingToken);
         }
 
-        return messages.Count;
+        return (messages.Count, false);
     }
 }
