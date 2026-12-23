@@ -165,12 +165,14 @@ class GatewayClient(MarketApi):
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         max_429_retries: int = 3,
         backoff_s: Sequence[float] = (1.0, 2.0, 4.0),
+        max_in_flight: int = 20,
     ) -> None:
         self._bucket = bucket
         self._login_gate = login_gate
         self._sleep = sleep
         self._max_429_retries = max_429_retries
         self._backoff_s = tuple(backoff_s)
+        self._in_flight = asyncio.Semaphore(max_in_flight)
         self._http = httpx.AsyncClient(
             base_url=base_url, transport=transport, timeout=httpx.Timeout(10.0)
         )
@@ -199,6 +201,18 @@ class GatewayClient(MarketApi):
         except ValueError:
             return 1.0
 
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        json_body: Mapping[str, object] | None,
+        headers: Mapping[str, str],
+    ) -> httpx.Response:
+        async with self._in_flight:
+            await self._bucket.acquire()
+            self.stats.requests += 1
+            return await self._http.request(method, path, json=json_body, headers=headers)
+
     async def _send(
         self,
         method: str,
@@ -214,13 +228,11 @@ class GatewayClient(MarketApi):
         while True:
             if through_login_gate:
                 await self._login_gate.wait()
-            await self._bucket.acquire()
-            self.stats.requests += 1
             headers = dict(extra_headers or {})
             if token is not None:
                 headers["Authorization"] = f"Bearer {token}"
             try:
-                response = await self._http.request(method, path, json=json_body, headers=headers)
+                response = await self._request(method, path, json_body, headers)
             except httpx.TransportError as error:
                 self.stats.unavailable += 1
                 if server_failures >= len(self._backoff_s):
