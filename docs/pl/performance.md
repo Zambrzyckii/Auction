@@ -21,7 +21,22 @@ Każda zmiana obiecująca efekt wydajnościowy albo niezawodnościowy jest mierz
 - `bid-storm.js` każe 10 samofinansującym się botom tłuc w jedną aukcję. Projektową odpowiedzią na sztorm jest 409 (jeden oczekujący bid na aukcję), więc 409 są klasyfikowane jako oczekiwane; 400 (ponowny bid potwierdzonego lidera, kwota wyprzedzona w locie) zostają w odsetku błędów pod poluzowanym progiem.
 - `mixed.js` to 85% odczytów i 15% bidów, a jego trend `visibility_lag` mierzy czas od przyjętego `POST /bid` do pojawienia się bida w `GET /bids`, pipeline outboxa tak, jak doświadcza go gracz.
 - `gateway-limits.js` uruchamia cztery 20-sekundowe okna na gatewayu (anonimowo poniżej i powyżej limitu, z tokenem powyżej limitu, logowanie powyżej limitu), a jego progi sprawdzają, że każde okno dostaje takie 200 i 429, jakie powinno.
-- Progi, dobrane z pierwszego baseline z zapasem: odsetek błędów < 1% (bid-storm < 6%), HTTP p95 < 67 ms, `visibility_lag` p95 < 9 s od 2026-11-07, kiedy wpis o hardeningu zmierzył sufit potoku na ~8,5 s (< 8 s od 2026-11-01, kiedy faza czwarta wliczyła 2 s TTL bidów, a < 6 s wcześniej). Pęknięty próg failuje przebieg kodem wyjścia 99.
+- Progi, dobrane z pierwszego baseline z zapasem: odsetek błędów < 1% (bid-storm < 6%), HTTP p95 < 67 ms, `visibility_lag` p95 < 3 s od 2026-12-23, kiedy wpis o budzeniu zmierzył je na ~2 s (< 9 s od 2026-11-07, kiedy wpis o hardeningu zmierzył sufit potoku na ~8,5 s, < 8 s od 2026-11-01, kiedy faza czwarta wliczyła 2 s TTL bidów, a < 6 s wcześniej). Pęknięty próg failuje przebieg kodem wyjścia 99.
+
+## Budzenie outboxa — 2026-12-23, commit `cce49b1`
+
+Procesory outboxa i doręczeń spały dotąd 3 s między przebiegami, a teraz budzi je commit, który zapisał nowe wiersze (issue #106). Oba obrazy przeszły jeden po drugim w [jednym uruchomieniu workflow `perf`](https://github.com/Zambrzyckii/Auction/actions/runs/51356299133) na runnerze GitHuba na zamrożonych limitach, `ed337ae` tuż sprzed zmiany i `cce49b1` już z nią. Każdy obraz dostał świeży stack i dwa przebiegi `mixed.js` z domyślnym obciążeniem, 30 iteracji/s przez 60 s. HTTP utrzymało 2,2-3,2 ms p95 z 0% błędów na ~2600 żądań na przebieg, a osiem outboxów i tabela doręczeń miały po każdej parze zero oczekujących i zero martwych wierszy.
+
+| Obraz | Przebieg | Przyjęte bidy | med | p90 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|
+| przed, `ed337ae` | 1 | 30 | 6,02 s | 7,09 s | 7,52 s | 7,52 s | 7,52 s |
+| przed, `ed337ae` | 2 | 29 | 7,02 s | 7,53 s | 7,53 s | 8,25 s | 8,53 s |
+| po, `cce49b1` | 1 | 159 | 1,50 s | 2,01 s | 2,01 s | 2,03 s | 2,50 s |
+| po, `cce49b1` | 2 | 136 | 1,50 s | 2,01 s | 2,01 s | 2,01 s | 2,01 s |
+
+- p95 spada z 7,5 s do 2,0 s. To, co zostaje, odpowiada 2 s TTL bidów w cache odczytów plus 0,5 s ziarnistości sondy.
+- Przyjętych bidów jest 136-159 na przebieg zamiast około 30. Aukcja trzyma naraz jeden oczekujący bid i odpowiada 409, dopóki jego saga się nie rozstrzygnie, więc szybsza saga wcześniej zwalnia aukcję dla kolejnego licytującego.
+- Dawny próg 9 s przeszedł we wszystkich czterech przebiegach, więc nie mógłby wykryć utraty budzenia. Właściciel obniżył go do 3 s, dwa kroki sondy powyżej zmierzonego p95. Oba przebiegi starego obrazu by go przekroczyły.
 
 ## Autovacuum outboxa — 2026-12-05, commit `60bc64e`
 
