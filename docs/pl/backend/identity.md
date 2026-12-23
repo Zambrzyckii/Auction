@@ -101,6 +101,8 @@ Handler JWT bearer uwierzytelnia domyślnie każde żądanie, a schemat `ApiKey`
 
 Token wystawiany przez `JwtTokenFactory` to JWT podpisany `HmacSha256Signature`, którego claimy to `ClaimTypes.Name` = e-mail, `ClaimTypes.NameIdentifier` = `PublicUserId` i `ClaimTypes.Role` = `UserRoles.ToString()`, z `Issuer`, `Audience` i `Expires` z konfiguracji oraz czasem życia zależnym od roli. Sam JWT nigdy nie jest unieważniany i jest ważny do wygaśnięcia, więc wylogowanie działa dla wywołań API najpóźniej po 15 minutach. Wylogowanie albo wykryte ponowne użycie unieważnia refresh token, a z nim możliwość uzyskania kolejnego JWT.
 
+Od 2026-12-23 host przyjmuje także tokeny wydawane przez Keycloaka, gdy jego sekcja `Oidc` jest włączona ([README.md](README.md#pipeline-żądania)). Identity żadnego z nich nie wydaje i żaden klient jeszcze takiego nie przedstawia. Token Keycloaka dociera do endpointów z tymi samymi trzema claimami, bo realm zapisuje `nameid`, `unique_name` i `role`, czyli nazwy, pod którymi niesie je token z `JwtTokenFactory`. Jego `sub` to własny identyfikator użytkownika w Keycloaku. Framework domyślnie mapuje zarówno `sub`, jak i `nameid` na `NameIdentifier`, więc dla tych tokenów host usuwa mapowanie `sub` i odrzuca token bez `nameid`. Bez tego token zawierający tylko `sub` dotarłby do endpointów z obcym identyfikatorem w miejscu `PublicUserId`. Realm i jego klientów opisuje [infrastructure.md](../infrastructure.md#dostawca-oidc).
+
 ## Zdarzenia
 
 | Kierunek | Zdarzenie | Gdzie |

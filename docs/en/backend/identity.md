@@ -101,6 +101,8 @@ The JWT bearer handler authenticates every request by default, and the `ApiKey` 
 
 A token issued by `JwtTokenFactory` is a JWT signed with `HmacSha256Signature` whose claims are `ClaimTypes.Name` = e-mail, `ClaimTypes.NameIdentifier` = `PublicUserId` and `ClaimTypes.Role` = `UserRoles.ToString()`, with `Issuer`, `Audience` and `Expires` from the configuration and the role-based lifetime. The JWT itself is never revoked and stays valid until it expires, so a logout takes effect for API calls after at most 15 minutes. What a logout or a detected reuse revokes is the refresh token, and with it the ability to get another JWT.
 
+Since 2026-12-23 the host also accepts tokens issued by Keycloak when its `Oidc` section is enabled ([README.md](README.md#request-pipeline)). Identity issues none of them and no client presents one yet. A Keycloak token reaches the endpoints with the same three claims, because the realm writes `nameid`, `unique_name` and `role`, the names a `JwtTokenFactory` token carries on the wire. Its `sub` is Keycloak's own user id. The framework maps both `sub` and `nameid` to `NameIdentifier` by default, so for these tokens the host drops the `sub` mapping and rejects a token without `nameid`. Without that a token holding only `sub` would reach the endpoints with a foreign id in place of the `PublicUserId`. The realm and its clients are described in [infrastructure.md](../infrastructure.md#oidc-provider).
+
 ## Events
 
 | Direction | Event | Where |
