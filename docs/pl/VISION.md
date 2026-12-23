@@ -36,7 +36,7 @@ AuctionServer to zgamifikowany dom aukcyjny: zarejestrowani użytkownicy dostaj�
 
 ## 4. Docelowy system
 
-Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15) i poprzedniego README, a 2026-10-22 właściciel rozszerzył go o plan infrastruktury serwerowej. Każda część tego celu działa dziś, poza dwiema odłożonymi z tyłu głowy. System w takiej postaci, w jakiej działa, rysuje [diagram kontekstu systemu](ARCHITECTURE.md#kontekst-systemu), a spis komponentów leży w [ARCHITECTURE.md](ARCHITECTURE.md), więc ta sekcja wymienia tylko to, z czego cel się składa.
+Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15) i poprzedniego README, a 2026-10-22 właściciel rozszerzył go o plan infrastruktury serwerowej. Każda część tego celu działa dziś, poza Kubernetesem, odłożonym z tyłu głowy, i Keycloakiem, który jest rozpoczęty i nieukończony. System w takiej postaci, w jakiej działa, rysuje [diagram kontekstu systemu](ARCHITECTURE.md#kontekst-systemu), a spis komponentów leży w [ARCHITECTURE.md](ARCHITECTURE.md), więc ta sekcja wymienia tylko to, z czego cel się składa.
 
 - **frontend Angular** jako interfejs użytkownika, wbudowany w obraz gatewaya ([frontend/README.md](frontend/README.md));
 - **gateway nginx** jako jedyny punkt wejścia dla frontendu i botów, niosący limity IP, limity rozmiaru body i kompresję, podczas gdy limity per użytkownik i CORS zostają w backendzie. Nasłuchuje na zwykłym HTTP, a na produkcji TLS kończy przed nim brzegowy Caddy hosta, poza tym repozytorium ([deployment.md](deployment.md));
@@ -48,8 +48,11 @@ Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15
 
 Odłożone celowo, bez rozpoczętej pracy:
 
-- **Kubernetes**: Deploymenty z HPA, Ingress, operatory Postgresa i RabbitMQ, opisane w [infrastructure.md](infrastructure.md#przyszły-deployment-na-kubernetes);
-- opcjonalny **Keycloak/OIDC** zastępujący własnoręczne wydawanie JWT, opisany w [infrastructure.md](infrastructure.md#dostawca-oidc).
+- **Kubernetes**: Deploymenty z HPA, Ingress, operatory Postgresa i RabbitMQ, opisane w [infrastructure.md](infrastructure.md#przyszły-deployment-na-kubernetes).
+
+Rozpoczęte i nieukończone:
+
+- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a api przyjmuje jej tokeny, podczas gdy Identity, boty i klient Angular nadal używają własnoręcznych ([infrastructure.md](infrastructure.md#dostawca-oidc)).
 
 ## 5. Co istnieje dziś
 
@@ -65,7 +68,7 @@ Odłożone celowo, bez rozpoczętej pracy:
 - Przekrojowo: pipeline FluentValidation, globalny kontrakt błędów, optymistyczna współbieżność, GitHub Actions CI z Testcontainers.
 - Frontend: klient Angular 22 z widokami dla każdego modułu, klientem push na Server-Sent Events i wyglądem w pixel arcie, serwowany przez gateway ([frontend/README.md](frontend/README.md)).
 - Boty rynkowe: pythonowa flota 100 skryptowych kont, która handluje przez gateway, część stacku Compose i produkcji ([bots/README.md](bots/README.md)).
-- Platforma: gateway nginx, PgBouncer, Redis, RabbitMQ, SeaweedFS i OpenBao w Compose, stack telemetrii w stacku deweloperskim, `pgbackup` oraz, na produkcji, `restic`, a także ciągłe wdrażanie każdego zielonego pusha do `main` za brzegowym Caddy hosta ([infrastructure.md](infrastructure.md), [deployment.md](deployment.md)).
+- Platforma: gateway nginx, PgBouncer, Redis, RabbitMQ, SeaweedFS, OpenBao i Keycloak w Compose, stack telemetrii w stacku deweloperskim, `pgbackup` oraz, na produkcji, `restic`, a także ciągłe wdrażanie każdego zielonego pusha do `main` za brzegowym Caddy hosta ([infrastructure.md](infrastructure.md), [deployment.md](deployment.md)).
 
 ## 6. Planowane dalej
 

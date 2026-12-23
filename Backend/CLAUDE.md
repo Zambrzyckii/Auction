@@ -86,8 +86,9 @@ dotnet user-secrets set "Bots:ApiKey" "<random-string>" --project src/AuctionSer
   missing `Warehouses`, `Banking`, `Pawnshop`, `Casino` or `Profiles` section.
 - **A missing `Jwt:Key` does not fail at startup.** The app starts and every request answers 500.
 - A missing `Bots:ApiKey` also starts fine, and `POST /api/users/bots` answers 401.
-- Optional sections (`Gateway`, `Cache`, `RateLimiting`, `Observability`, `Vault`, `Oidc`, `TestAccount`) are
-  off when absent and fail fast on bad values once enabled. `Messaging` defaults to the in-process transport.
+- Optional sections (`Gateway`, `Cache`, `RateLimiting`, `Observability`, `Vault`, `Oidc`,
+  `TestAccount`) are off when absent and fail fast on bad values once enabled. `Messaging` defaults
+  to the in-process transport.
 - Every key with its default and failure mode: [backend/README.md#configuration](../docs/en/backend/README.md#configuration).
   Secret rotation runbook: [operations.md](../docs/en/operations.md).
 
