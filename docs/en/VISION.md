@@ -36,7 +36,7 @@ AuctionServer is a gamified auction house: registered users receive a wallet wit
 
 ## 4. Target system
 
-The original target comes from the project's design note (`AGENTS.md`, deleted on 2026-08-15) and the previous README, and on 2026-10-22 the owner extended it with the server-infrastructure plan. Every part of that target now runs, except the two parked at the back of the head. The system as it runs today is drawn in the [system context diagram](ARCHITECTURE.md#system-context), and the component inventory lives in [ARCHITECTURE.md](ARCHITECTURE.md), so this section only lists what the target consists of.
+The original target comes from the project's design note (`AGENTS.md`, deleted on 2026-08-15) and the previous README, and on 2026-10-22 the owner extended it with the server-infrastructure plan. Every part of that target now runs, except Kubernetes, parked at the back of the head, and Keycloak, which is started and not finished. The system as it runs today is drawn in the [system context diagram](ARCHITECTURE.md#system-context), and the component inventory lives in [ARCHITECTURE.md](ARCHITECTURE.md), so this section only lists what the target consists of.
 
 - an **Angular frontend** as the user interface, built into the gateway image ([frontend/README.md](frontend/README.md));
 - an **nginx API gateway** as the single entry point for the frontend and the bots, carrying IP rate limits, body caps and compression, while per-user limits and CORS stay in the backend. It listens on plain HTTP, and in production the host's edge Caddy, outside this repository, terminates TLS in front of it ([deployment.md](deployment.md));
@@ -48,8 +48,11 @@ The original target comes from the project's design note (`AGENTS.md`, deleted o
 
 Parked on purpose, with no work started:
 
-- **Kubernetes**: Deployments with HPA, an Ingress, Postgres and RabbitMQ operators, mapped in [infrastructure.md](infrastructure.md#a-future-kubernetes-deployment);
-- an optional **Keycloak/OIDC** issuer replacing the hand-rolled JWT, described in [infrastructure.md](infrastructure.md#a-future-oidc-provider).
+- **Kubernetes**: Deployments with HPA, an Ingress, Postgres and RabbitMQ operators, mapped in [infrastructure.md](infrastructure.md#a-future-kubernetes-deployment).
+
+Started and not finished:
+
+- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack and the api accepts its tokens, while Identity, the bots and the Angular client still use the hand-rolled ones ([infrastructure.md](infrastructure.md#oidc-provider)).
 
 ## 5. What exists today
 
@@ -65,7 +68,7 @@ Parked on purpose, with no work started:
 - Cross-cutting: FluentValidation pipeline, global error contract, optimistic concurrency, GitHub Actions CI with Testcontainers.
 - Frontend: the Angular 22 client with views for every module, the Server-Sent Events push client and the pixel-art look, served by the gateway ([frontend/README.md](frontend/README.md)).
 - Market bots: the Python fleet of 100 scripted accounts that trades through the gateway, part of the Compose stack and of production ([bots/README.md](bots/README.md)).
-- Platform: the nginx gateway, PgBouncer, Redis, RabbitMQ, SeaweedFS and OpenBao in Compose, the telemetry stack in the dev stack, `pgbackup` and, in production, `restic`, and continuous deployment of every green push to `main` behind the host's edge Caddy ([infrastructure.md](infrastructure.md), [deployment.md](deployment.md)).
+- Platform: the nginx gateway, PgBouncer, Redis, RabbitMQ, SeaweedFS, OpenBao and Keycloak in Compose, the telemetry stack in the dev stack, `pgbackup` and, in production, `restic`, and continuous deployment of every green push to `main` behind the host's edge Caddy ([infrastructure.md](infrastructure.md), [deployment.md](deployment.md)).
 
 ## 6. Planned next
 

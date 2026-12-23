@@ -48,7 +48,7 @@ services:
     mem_limit: 128m
     environment:
       POSTGRES_HOST: postgres
-      POSTGRES_DB: auctionserver
+      POSTGRES_DB: auctionserver,keycloak
       POSTGRES_USER: auction
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       SCHEDULE: "@daily"
@@ -157,6 +157,7 @@ services:
       - redis_password
       - jwt_key
       - bots_api_key
+      - keycloak_api_client
     networks:
       - data
     depends_on:
@@ -180,11 +181,87 @@ services:
       - redis_password
       - jwt_key
       - bots_api_key
+      - keycloak_api_client
     networks:
       - data
     depends_on:
       vault:
         condition: service_healthy
+
+  keycloak-db-init:
+    image: postgres:16-alpine
+    restart: "no"
+    entrypoint: ["/bin/sh", "/db-init.sh"]
+    volumes:
+      - ./Infrastructure/keycloak/db-init.sh:/db-init.sh:ro
+    secrets:
+      - postgres_password
+      - keycloak_db_password
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 768m
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db_password)"
+        KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin_password)"
+        API_CLIENT_SECRET="$$(cat /run/secrets/keycloak_api_client)"
+        BOTS_CLIENT_SECRET="$$(cat /run/secrets/keycloak_bots_client)";
+        : "$${KC_DB_PASSWORD:?}" "$${KC_BOOTSTRAP_ADMIN_PASSWORD:?}"
+        "$${API_CLIENT_SECRET:?}" "$${BOTS_CLIENT_SECRET:?}"
+        "$${SPA_ORIGIN:?}" "$${SPA_DEV_ORIGIN:?}";
+        exec /opt/keycloak/bin/kc.sh start --import-realm
+    environment:
+      KC_DB: "postgres"
+      KC_DB_URL_HOST: "postgres"
+      KC_DB_URL_DATABASE: "keycloak"
+      KC_DB_USERNAME: "keycloak"
+      KC_DB_POOL_MAX_SIZE: "10"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: "/auth"
+      KC_HOSTNAME: "http://localhost:8080/auth"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: "xforwarded"
+      KC_PROXY_TRUSTED_ADDRESSES: "172.16.80.0/24"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
+      SPA_ORIGIN: "http://localhost:8080"
+      SPA_DEV_ORIGIN: "http://localhost:4200"
+    volumes:
+      - ./Infrastructure/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+      - ./Infrastructure/keycloak/providers/keycloak-bcrypt-1.8.1.jar:/opt/keycloak/providers/keycloak-bcrypt-1.8.1.jar:ro
+    secrets:
+      - keycloak_db_password
+      - keycloak_admin_password
+      - keycloak_api_client
+      - keycloak_bots_client
+    networks:
+      - edge
+      - data
+    depends_on:
+      keycloak-db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          { printf 'HEAD /auth/health/ready HTTP/1.0\r\n\r\n' >&0; grep -q 'HTTP/1.0 200'; }
+          0<>/dev/tcp/127.0.0.1/9000
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 180s
 
   api:
     build: ./Backend
@@ -216,6 +293,10 @@ services:
       RateLimiting__Uploads__TokenLimit: "3"
       RateLimiting__Uploads__TokensPerPeriod: "1"
       RateLimiting__Uploads__PeriodSeconds: "10"
+      Oidc__Enabled: "true"
+      Oidc__Authority: "http://localhost:8080/auth/realms/auctionserver"
+      Oidc__MetadataAddress: "http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration"
+      Oidc__AdminClientId: "api-service"
       Vault__Enabled: "true"
       Vault__Address: "http://vault:8200"
       Vault__RoleIdFile: "/vault/credentials/role-id"
@@ -385,6 +466,14 @@ secrets:
     file: ./Infrastructure/secrets/bots-api-key.secret
   vault_root_token:
     file: ./Infrastructure/secrets/vault-root-token.secret
+  keycloak_db_password:
+    file: ./Infrastructure/secrets/keycloak-db-password.secret
+  keycloak_admin_password:
+    file: ./Infrastructure/secrets/keycloak-admin-password.secret
+  keycloak_api_client:
+    file: ./Infrastructure/secrets/keycloak-api-client.secret
+  keycloak_bots_client:
+    file: ./Infrastructure/secrets/keycloak-bots-client.secret
 
 volumes:
   pgdata:

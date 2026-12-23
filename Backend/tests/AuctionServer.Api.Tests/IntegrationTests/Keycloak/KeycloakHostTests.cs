@@ -1,0 +1,111 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using AuctionServer.Api.Infrastructure.Push;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AuctionServer.Api.Tests.IntegrationTests.Keycloak;
+
+[Collection(KeycloakCollection.Name)]
+public sealed class KeycloakHostTests(KeycloakFixture fixture)
+{
+    private const string Password = "Password1!";
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
+
+    private WebApplicationFactory<Program> CreateFactory() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseEnvironment("Production");
+            host.UseSetting("ConnectionStrings:DefaultConnection",
+                "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none");
+            host.UseSetting("Jwt:Key", "keycloak-host-tests-signing-key-long-enough-for-hmac-sha256");
+            host.UseSetting("Oidc:Enabled", "true");
+            host.UseSetting("Oidc:Authority", fixture.PublicIssuer);
+            host.UseSetting("Oidc:MetadataAddress", new Uri(
+                fixture.BaseAddress, $"realms/{KeycloakFixture.Realm}/.well-known/openid-configuration").ToString());
+            host.UseSetting("Oidc:AdminClientId", "api-service");
+            host.UseSetting("Oidc:AdminClientSecret", KeycloakFixture.ApiClientSecret);
+        });
+
+    private async Task<(Guid PublicUserId, string Email)> CreateUserAsync(string role)
+    {
+        var publicUserId = Guid.NewGuid();
+        var email = $"host-{publicUserId:N}@players.test";
+        await fixture.CreateUserAsync(publicUserId, email, role, new { type = "password", value = Password, temporary = false });
+        return (publicUserId, email);
+    }
+
+    private static string AccessToken(JsonElement response) => response.GetProperty("access_token").GetString()!;
+
+    private static async Task<HttpResponseMessage> OpenStreamAsync(HttpClient client, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/push");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+    }
+
+    private static async Task<bool> ReceivesAsync(HttpResponseMessage response, string topic)
+    {
+        using var timeout = new CancellationTokenSource(ReadTimeout);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        try
+        {
+            while (await reader.ReadLineAsync(timeout.Token) is { } line)
+                if (line.StartsWith("event:") && line[6..].Trim() == topic) return true;
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    [Fact]
+    public async Task BotToken_WhenIssuedByKeycloak_ShouldOpenThatUsersStream()
+    {
+        var (publicUserId, email) = await CreateUserAsync("Bot");
+        var token = AccessToken(await fixture.RequestBotTokenAsync(email, Password));
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await OpenStreamAsync(client, token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        factory.Services.GetRequiredService<PushConnections>()
+            .SendToUser(publicUserId, PushMessage.Of(PushTopics.WalletChanged));
+        Assert.True(await ReceivesAsync(response, PushTopics.WalletChanged));
+    }
+
+    [Fact]
+    public async Task PlayerToken_WhenIssuedByKeycloak_ShouldOpenThatUsersStream()
+    {
+        var (publicUserId, email) = await CreateUserAsync("User");
+        var token = AccessToken(await fixture.RequestPlayerTokenAsync(email, Password));
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await OpenStreamAsync(client, token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        factory.Services.GetRequiredService<PushConnections>()
+            .SendToUser(publicUserId, PushMessage.Of(PushTopics.WalletChanged));
+        Assert.True(await ReceivesAsync(response, PushTopics.WalletChanged));
+    }
+
+    [Fact]
+    public async Task KeycloakToken_WhenSignatureIsTampered_ShouldAnswer401()
+    {
+        var (_, email) = await CreateUserAsync("Bot");
+        var token = AccessToken(await fixture.RequestBotTokenAsync(email, Password));
+        var signature = token.LastIndexOf('.') + 1;
+        var tampered = token[..signature] + (token[signature] == 'A' ? 'B' : 'A') + token[(signature + 1)..];
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await OpenStreamAsync(client, tampered);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+}

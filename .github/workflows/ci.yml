@@ -72,6 +72,45 @@ jobs:
       - run: IMAGE_TAG=ci docker compose -f compose.yaml -f compose.production.yaml config -q
       - run: IMAGE_TAG=ci docker compose -f compose.yaml -f compose.perf.yaml config -q
 
+  compose-keycloak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./Infrastructure/secrets/gen-secrets.sh
+      - run: docker compose up -d --wait --wait-timeout 300 keycloak
+      - run: docker compose up -d --wait --wait-timeout 300 --force-recreate keycloak
+      - run: >-
+          docker compose exec -T keycloak sh -c
+          'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)"
+          /opt/keycloak/bin/kcadm.sh get realms/auctionserver --fields realm --no-config
+          --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+          | grep auctionserver
+      - run: docker compose up -d --wait --wait-timeout 300 redis gateway
+      - name: Keycloak token against the api
+        run: |
+          user="ci-bot@bots.test"
+          password="$(openssl rand -hex 12)"
+          docker compose exec -T keycloak sh -c '
+            KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" \
+            /opt/keycloak/bin/kcadm.sh create realms/auctionserver/users -f - --no-config \
+              --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' <<EOF
+          {"username": "$user", "email": "$user", "enabled": true,
+           "attributes": {"publicUserId": ["$(cat /proc/sys/kernel/random/uuid)"]}, "groups": ["/Bot"],
+           "credentials": [{"type": "password", "value": "$password", "temporary": false}]}
+          EOF
+          token="$(curl -sf http://localhost:8080/auth/realms/auctionserver/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=bots -d "username=$user" -d "password=$password" \
+            -d "client_secret=$(cat Infrastructure/secrets/keycloak-bots-client.secret)" | jq -er .access_token)"
+          push() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$@" http://localhost:8080/api/push || true; }
+          test "$(push)" = 401
+          test "$(push -H "Authorization: Bearer $token")" = 200
+      - run: docker stats --no-stream
+      - name: Compose state on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 300
+
   integration-tests:
     runs-on: ubuntu-latest
     needs: build
@@ -202,7 +241,7 @@ jobs:
 
   deploy:
     runs-on: ubuntu-latest
-    needs: [unit-tests, integration-tests, smoke-tests, gateway-config, compose-config, frontend, bots, image]
+    needs: [unit-tests, integration-tests, smoke-tests, gateway-config, compose-config, compose-keycloak, frontend, bots, image]
     if: github.event_name == 'push'
     environment: production
     timeout-minutes: 15
