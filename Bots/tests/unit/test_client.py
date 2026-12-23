@@ -1,3 +1,4 @@
+import asyncio
 import json
 from uuid import UUID
 
@@ -82,6 +83,96 @@ async def test_server_errors_back_off_1_2_4_then_raise() -> None:
         await client.get_auction(AUCTION_ID)
 
     assert sleep.calls == [1.0, 2.0, 4.0]
+
+
+async def test_at_most_twenty_requests_are_in_flight() -> None:
+    in_flight = 0
+    peak = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.01)
+        in_flight -= 1
+        return httpx.Response(200, json=[])
+
+    client = make_client(handler)
+
+    await asyncio.gather(*(client.get_inventory("token") for _ in range(60)))
+
+    assert peak == 20
+
+
+async def test_a_backoff_does_not_hold_a_place_in_flight() -> None:
+    backing_off = 0
+    everyone_backs_off = asyncio.Event()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[]) if everyone_backs_off.is_set() else httpx.Response(500)
+
+    async def sleep(seconds: float) -> None:
+        nonlocal backing_off
+        backing_off += 1
+        if backing_off == 30:
+            everyone_backs_off.set()
+        await everyone_backs_off.wait()
+
+    client = make_client(handler, sleep=sleep)
+    calls = asyncio.gather(*(client.get_inventory("token") for _ in range(30)))
+
+    assert await asyncio.wait_for(calls, timeout=2.0) == [[]] * 30
+
+
+async def test_the_client_recovers_after_a_slow_gateway() -> None:
+    delay_s = 0.1
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            while True:
+                await reader.readuntil(b"\r\n\r\n")
+                await asyncio.sleep(delay_s)
+                writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]")
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0, backlog=512)
+    port = server.sockets[0].getsockname()[1]
+    client = GatewayClient(
+        f"http://127.0.0.1:{port}",
+        TokenBucket(rate=10_000, burst=10_000),
+        FakeGate(),
+        transport=httpx.AsyncHTTPTransport(limits=httpx.Limits(max_connections=25)),
+        sleep=RecordedSleep(),
+    )
+    client._http.timeout = httpx.Timeout(0.05)
+
+    slow = await asyncio.gather(
+        *(client.get_inventory("token") for _ in range(100)), return_exceptions=True
+    )
+    delay_s = 0.0
+
+    assert {type(result) for result in slow} == {ApiUnavailable}
+    assert httpx.PoolTimeout not in {type(result.__cause__) for result in slow}
+    assert await client.get_inventory("token") == []
+    await client.aclose()
+    server.close()
+
+
+async def test_a_transport_error_logs_its_class(caplog: pytest.LogCaptureFixture) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.PoolTimeout("")
+
+    client = make_client(handler)
+
+    with pytest.raises(ApiUnavailable):
+        await client.get_inventory("token")
+
+    assert [record.error for record in caplog.records if hasattr(record, "error")] == [
+        "PoolTimeout"
+    ]
 
 
 async def test_bid_in_progress_maps_to_its_own_error() -> None:

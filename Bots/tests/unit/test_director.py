@@ -108,3 +108,38 @@ def test_fast_sagas_restore_the_saga_rate() -> None:
     assert saga_rate_step(0.25, 8.0, SETTINGS.budget) == 0.5
     assert saga_rate_step(0.25, 10.0, SETTINGS.budget) == 0.25
     assert saga_rate_step(0.25, None, SETTINGS.budget) == 0.25
+
+
+def test_the_saga_rate_stops_at_its_floor() -> None:
+    assert saga_rate_step(0.06, 13.0, SETTINGS.budget) == 0.05
+    assert saga_rate_step(0.05, 13.0, SETTINGS.budget) == 0.05
+
+
+def test_the_saga_rate_holds_without_new_latencies() -> None:
+    registry = FleetRegistry(expected=1)
+    ledger = OutcomeLedger(capacity=50)
+    state = MarketState(registry.is_human, ledger, lambda: AT)
+    bucket = TokenBucket(0.5, 5)
+    director = Director(ledger, state, bucket, SETTINGS, lambda: AT)
+
+    director.record_saga_latency(13.0)
+    director.step()
+    director.step()
+
+    assert bucket.rate == 0.25
+
+
+def test_the_saga_rate_forgets_an_old_slow_spell() -> None:
+    registry = FleetRegistry(expected=1)
+    ledger = OutcomeLedger(capacity=50)
+    state = MarketState(registry.is_human, ledger, lambda: AT)
+    bucket = TokenBucket(0.5, 5)
+    director = Director(ledger, state, bucket, SETTINGS, lambda: AT)
+
+    for _ in range(50):
+        director.record_saga_latency(13.0)
+    director.step()
+    director.record_saga_latency(1.0)
+    director.step()
+
+    assert bucket.rate == 0.5

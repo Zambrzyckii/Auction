@@ -80,3 +80,18 @@ async def test_set_rate_takes_effect_during_a_long_sleep() -> None:
     await task
 
     assert fake.now < 30.0
+
+
+async def test_a_zero_rate_waits_for_a_new_rate() -> None:
+    fake = FakeTime()
+    bucket = TokenBucket(rate=0.0, burst=1, clock=fake.clock, sleep=fake.sleep)
+    await bucket.acquire()
+
+    task = asyncio.ensure_future(bucket.acquire())
+    for _ in range(3):
+        await asyncio.sleep(0)
+
+    assert not task.done()
+
+    bucket.set_rate(10.0)
+    await asyncio.wait_for(task, timeout=1.0)

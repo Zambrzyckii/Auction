@@ -19,7 +19,7 @@ from auction_bots.api.client import (
     NotFound,
     RateLimited,
 )
-from auction_bots.api.models import Rarity
+from auction_bots.api.models import Rarity, WalletDto
 from auction_bots.config import load_settings
 from auction_bots.director.knobs import Knobs
 from auction_bots.feed.dedupe import RecentIds
@@ -418,6 +418,29 @@ async def test_concurrent_reactions_respect_max_open_bids() -> None:
     assert len(fleet_bids(h)) == 1
     stop.set()
     await task
+
+
+async def test_concurrent_reactions_share_one_wallet_request() -> None:
+    h = harness(persona_of(reaction_delay_s=1.0))
+    seller = h.fake.register_human(ALICE, 10_000)
+    auctions = [await listed(h, seller) for _ in range(3)]
+    requests: list[UUID] = []
+    original = h.fake.get_wallet
+
+    async def slow(token: str, user_id: UUID) -> WalletDto:
+        requests.append(user_id)
+        await h.scheduler.sleep(5.0)
+        return await original(token, user_id)
+
+    h.fake.get_wallet = slow
+    reactions = [
+        asyncio.ensure_future(h.agent.react(MarketChange(auction_id, "resynced")))
+        for auction_id in auctions
+    ]
+    await run_for(h, 10.0)
+    await asyncio.gather(*reactions)
+
+    assert requests == [BOT]
 
 
 async def test_saga_latency_counts_from_the_confirmation_event() -> None:
