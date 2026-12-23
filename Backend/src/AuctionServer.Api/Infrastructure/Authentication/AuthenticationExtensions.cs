@@ -59,7 +59,7 @@ public static class AuthenticationExtensions
             var issuer = new JsonWebToken(authorization[BearerPrefix.Length..].Trim()).Issuer;
             return issuer == oidc.Authority ? OidcScheme : LegacyScheme;
         }
-        catch (Exception exception) when (exception is ArgumentException or SecurityTokenException)
+        catch (ArgumentException)
         {
             return LegacyScheme;
         }
