@@ -177,7 +177,7 @@ Testy na poziomie hosta w Identity i Wallets (`WalletApiSmokeTests`, `HostSmokeT
 | `AuctionServer.Modules.Wallets.Tests` | 203 | 115 | 88 |
 | `AuctionServer.Modules.Warehouses.Tests` | 126 | 96 | 30 |
 | `AuctionServer.Shared.Infrastructure.Tests` | 23 | 5 | 18 |
-| `AuctionServer.Api.Tests` | 212 | 131 | 81 |
+| `AuctionServer.Api.Tests` | 215 | 133 | 82 |
 
 ```bash
 dotnet test AuctionServer.slnx                                                                       # wszystko, wymaga Dockera
