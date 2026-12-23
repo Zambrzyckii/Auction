@@ -47,8 +47,8 @@ The gateway configuration lives in `Infrastructure/gateway/` as one shared core 
 | `/health`, `/health/live`, `/health/ready` | proxied to the api |
 | `/openapi/` | proxied for `127.0.0.1`, `172.16.0.0/12` and `192.168.0.0/16`, everyone else gets 403 |
 | `/auth/realms/auctionserver/protocol/openid-connect/`, `/auth/realms/auctionserver/.well-known/`, `/auth/resources/` | proxied to Keycloak under the `anonymous` and `authenticated` zones |
-| `/auth/realms/auctionserver/login-actions/` and the token endpoint | proxied to Keycloak under the `login` zone |
-| any other `/auth/` path | 404, which covers the admin console, the `master` realm and the account console |
+| `/auth/realms/auctionserver/login-actions/` and the token endpoint with every path below it | proxied to Keycloak under the `login` zone |
+| any other `/auth/` path | 404, which covers the admin console, the `master` realm and the account console. A routed path that carries an encoded slash, backslash or dot (`%2F`, `%5C`, `%2E`) gets 404 too, because nginx matches the decoded path and forwards the raw one |
 | `/gateway-health` | answered by nginx itself, used by its container healthcheck |
 | hashed bundles (`chunk-*.js`, `main-*.js`, `styles-*.css`) | served from the image with a year of `immutable` cache, because a new build changes the hash in the name. A missing one gets 404 instead of the index fallback, so a stale tab fails cleanly after a deploy |
 | `/fonts/`, `/pixel/`, `/street/` | served from the image with a day of cache |
@@ -174,7 +174,7 @@ Since 2026-12-23 Keycloak 26.8.4 runs in the stack and the api accepts its token
 | `Oidc__Authority` | `http://localhost:8080/auth/realms/auctionserver` | the issuer the api expects |
 | `Oidc__MetadataAddress` | `http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration` | where the api fetches the signing keys, inside the Compose network |
 
-- The realm. `Infrastructure/keycloak/realm.json` describes the realm `auctionserver` with the three clients, the roles `User`, `Bot` and `Admin` and a group for each role. Keycloak imports the file on the first start and skips it once the realm exists, so a later edit of the file does not reach a running realm.
+- The realm. `Infrastructure/keycloak/realm.json` describes the realm `auctionserver` with the three clients, the roles `User`, `Bot` and `Admin` and a group for each role. The file also declares `admin-cli` as a disabled client, because the import otherwise adds it as a public client with the password grant. Keycloak imports the file on the first start and skips it once the realm exists, so a later edit of the file does not reach a running realm.
 - Token claims. The client scope `game-claims` writes `nameid` from the user attribute `publicUserId`, `unique_name` from the e-mail, `role` as a single realm role and the audience `AuctionServer.Client`. These are the claims of the tokens Identity issues, so the endpoints read both kinds the same way. `publicUserId` is required and must be a lowercase GUID, so the admin API cannot create a user without it.
 - Sessions and passwords. An access token lives 15 minutes and a refresh token works once. A session ends after 7 days without use and after 365 days at the latest. Self-registration is off, brute-force protection is on and a password has 8 to 64 characters.
 - Addresses. The issuer is the public address and the keys come from the internal one, as the second table shows. `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` lets Keycloak answer on the internal address while the tokens keep the public issuer. The production override replaces `KC_HOSTNAME` and `Oidc__Authority` with the `https` address of the domain ([deployment.md](deployment.md#production-override)).

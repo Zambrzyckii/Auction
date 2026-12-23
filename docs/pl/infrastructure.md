@@ -47,8 +47,8 @@ Konfiguracja gatewaya leży w `Infrastructure/gateway/` jako jeden wspólny trzo
 | `/health`, `/health/live`, `/health/ready` | przekazywane do api |
 | `/openapi/` | przekazywane dla `127.0.0.1`, `172.16.0.0/12` i `192.168.0.0/16`, pozostali dostają 403 |
 | `/auth/realms/auctionserver/protocol/openid-connect/`, `/auth/realms/auctionserver/.well-known/`, `/auth/resources/` | przekazywane do Keycloaka w strefach `anonymous` i `authenticated` |
-| `/auth/realms/auctionserver/login-actions/` i endpoint tokenów | przekazywane do Keycloaka w strefie `login` |
-| każda inna ścieżka pod `/auth/` | 404, co obejmuje konsolę administracyjną, realm `master` i konsolę konta |
+| `/auth/realms/auctionserver/login-actions/` i endpoint tokenów z każdą ścieżką pod nim | przekazywane do Keycloaka w strefie `login` |
+| każda inna ścieżka pod `/auth/` | 404, co obejmuje konsolę administracyjną, realm `master` i konsolę konta. Przekazywana ścieżka z zakodowanym ukośnikiem, backslashem albo kropką (`%2F`, `%5C`, `%2E`) też dostaje 404, bo nginx dopasowuje ścieżkę zdekodowaną, a przekazuje surową |
 | `/gateway-health` | odpowiada sam nginx, korzysta z tego healthcheck jego kontenera |
 | hashowane bundle (`chunk-*.js`, `main-*.js`, `styles-*.css`) | serwowane z obrazu z rocznym cache `immutable`, bo nowy build zmienia hash w nazwie. Brakujący dostaje 404 zamiast fallbacku na index, więc nieświeża karta po deployu dostaje czysty błąd |
 | `/fonts/`, `/pixel/`, `/street/` | serwowane z obrazu z dobowym cache |
@@ -174,7 +174,7 @@ Od 2026-12-23 w stacku działa Keycloak 26.8.4, a api przyjmuje jego tokeny obok
 | `Oidc__Authority` | `http://localhost:8080/auth/realms/auctionserver` | wystawca, którego oczekuje api |
 | `Oidc__MetadataAddress` | `http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration` | skąd api pobiera klucze podpisu, wewnątrz sieci Compose |
 
-- Realm. `Infrastructure/keycloak/realm.json` opisuje realm `auctionserver` z trzema klientami, rolami `User`, `Bot` i `Admin` oraz grupą dla każdej roli. Keycloak importuje plik przy pierwszym starcie i pomija go, gdy realm już istnieje, więc późniejsza edycja pliku nie trafia do działającego realmu.
+- Realm. `Infrastructure/keycloak/realm.json` opisuje realm `auctionserver` z trzema klientami, rolami `User`, `Bot` i `Admin` oraz grupą dla każdej roli. Plik deklaruje też `admin-cli` jako klienta wyłączonego, bo import inaczej dodaje go jako klienta publicznego z password grant. Keycloak importuje plik przy pierwszym starcie i pomija go, gdy realm już istnieje, więc późniejsza edycja pliku nie trafia do działającego realmu.
 - Claimy tokenu. Zakres klienta `game-claims` zapisuje `nameid` z atrybutu użytkownika `publicUserId`, `unique_name` z e-maila, `role` jako pojedynczą rolę realmu oraz odbiorcę `AuctionServer.Client`. To te same claimy, które mają tokeny Identity, więc endpointy czytają oba rodzaje tak samo. Atrybut `publicUserId` jest wymagany i musi być GUID-em zapisanym małymi literami, więc admin API nie utworzy użytkownika bez niego.
 - Sesje i hasła. Token dostępu żyje 15 minut, a refresh token działa raz. Sesja kończy się po 7 dniach bez użycia i najpóźniej po 365 dniach. Samodzielna rejestracja jest wyłączona, ochrona przed brute force włączona, a hasło ma od 8 do 64 znaków.
 - Adresy. Wystawcą jest adres publiczny, a klucze pochodzą z wewnętrznego, co pokazuje druga tabela. `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` pozwala Keycloakowi odpowiadać pod adresem wewnętrznym, podczas gdy tokeny zachowują publicznego wystawcę. Nakładka produkcyjna podmienia `KC_HOSTNAME` i `Oidc__Authority` na adres `https` domeny ([deployment.md](deployment.md#nakładka-produkcyjna)).
