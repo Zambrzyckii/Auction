@@ -85,6 +85,25 @@ jobs:
           /opt/keycloak/bin/kcadm.sh get realms/auctionserver --fields realm --no-config
           --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
           | grep auctionserver
+      - run: docker compose up -d --wait --wait-timeout 300 redis gateway
+      - name: Keycloak token against the api
+        run: |
+          user="ci-bot@bots.test"
+          password="$(openssl rand -hex 12)"
+          docker compose exec -T keycloak sh -c '
+            KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" \
+            /opt/keycloak/bin/kcadm.sh create realms/auctionserver/users -f - --no-config \
+              --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' <<EOF
+          {"username": "$user", "email": "$user", "enabled": true,
+           "attributes": {"publicUserId": ["$(cat /proc/sys/kernel/random/uuid)"]}, "groups": ["/Bot"],
+           "credentials": [{"type": "password", "value": "$password", "temporary": false}]}
+          EOF
+          token="$(curl -sf http://localhost:8080/auth/realms/auctionserver/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=bots -d "username=$user" -d "password=$password" \
+            -d "client_secret=$(cat Infrastructure/secrets/keycloak-bots-client.secret)" | jq -er .access_token)"
+          push() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$@" http://localhost:8080/api/push || true; }
+          test "$(push)" = 401
+          test "$(push -H "Authorization: Bearer $token")" = 200
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
