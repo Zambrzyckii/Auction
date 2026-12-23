@@ -296,6 +296,8 @@ services:
       Oidc__Enabled: "true"
       Oidc__Authority: "http://localhost:8080/auth/realms/auctionserver"
       Oidc__MetadataAddress: "http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration"
+      Oidc__AdminAddress: "http://keycloak:8080/auth/admin/realms/auctionserver"
+      Oidc__TokenAddress: "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token"
       Oidc__AdminClientId: "api-service"
       Vault__Enabled: "true"
       Vault__Address: "http://vault:8200"

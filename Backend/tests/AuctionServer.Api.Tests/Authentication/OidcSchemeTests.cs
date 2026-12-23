@@ -31,6 +31,8 @@ public class OidcSchemeTests
             host.UseSetting("Oidc:Enabled", "true");
             host.UseSetting("Oidc:Authority", Authority);
             host.UseSetting("Oidc:MetadataAddress", "http://127.0.0.1:1/.well-known/openid-configuration");
+            host.UseSetting("Oidc:AdminAddress", "http://127.0.0.1:1/admin/realms/auctionserver");
+            host.UseSetting("Oidc:TokenAddress", "http://127.0.0.1:1/realms/auctionserver/protocol/openid-connect/token");
             host.UseSetting("Oidc:AdminClientId", "api-service");
             host.UseSetting("Oidc:AdminClientSecret", "admin-client-secret");
             host.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(

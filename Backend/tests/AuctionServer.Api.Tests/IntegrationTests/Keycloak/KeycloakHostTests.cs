@@ -25,6 +25,10 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
             host.UseSetting("Oidc:Authority", fixture.PublicIssuer);
             host.UseSetting("Oidc:MetadataAddress", new Uri(
                 fixture.BaseAddress, $"realms/{KeycloakFixture.Realm}/.well-known/openid-configuration").ToString());
+            host.UseSetting("Oidc:AdminAddress", new Uri(
+                fixture.BaseAddress, $"admin/realms/{KeycloakFixture.Realm}").ToString());
+            host.UseSetting("Oidc:TokenAddress", new Uri(
+                fixture.BaseAddress, $"realms/{KeycloakFixture.Realm}/protocol/openid-connect/token").ToString());
             host.UseSetting("Oidc:AdminClientId", "api-service");
             host.UseSetting("Oidc:AdminClientSecret", KeycloakFixture.ApiClientSecret);
         });

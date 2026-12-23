@@ -8,6 +8,9 @@ public class OidcOptionsTests
     private const string Authority = "https://game.example/auth/realms/auctionserver";
     private const string MetadataAddress =
         "http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration";
+    private const string AdminAddress = "http://keycloak:8080/auth/admin/realms/auctionserver";
+    private const string TokenAddress =
+        "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token";
 
     private static IConfiguration BuildConfiguration(params (string Key, string Value)[] pairs)
     {
@@ -23,6 +26,8 @@ public class OidcOptionsTests
             ["Enabled"] = "true",
             ["Authority"] = Authority,
             ["MetadataAddress"] = MetadataAddress,
+            ["AdminAddress"] = AdminAddress,
+            ["TokenAddress"] = TokenAddress,
             ["AdminClientId"] = "api-service",
             ["AdminClientSecret"] = "admin-client-secret"
         };
@@ -68,6 +73,8 @@ public class OidcOptionsTests
         Assert.True(options.Enabled);
         Assert.Equal(Authority, options.Authority);
         Assert.Equal(MetadataAddress, options.MetadataAddress);
+        Assert.Equal(AdminAddress, options.AdminAddress);
+        Assert.Equal(TokenAddress, options.TokenAddress);
         Assert.Equal("api-service", options.AdminClientId);
         Assert.Equal("admin-client-secret", options.AdminClientSecret);
     }
@@ -78,6 +85,8 @@ public class OidcOptionsTests
     [InlineData("Authority", "ftp://game.example/auth")]
     [InlineData("MetadataAddress", " ")]
     [InlineData("MetadataAddress", "keycloak:8080")]
+    [InlineData("AdminAddress", "keycloak:8080")]
+    [InlineData("TokenAddress", "not-a-url")]
     public void Load_WhenAddressIsInvalid_ShouldThrow(string key, string address)
     {
         var configuration = BuildConfiguration(ValidPairs((key, address)));
@@ -90,6 +99,8 @@ public class OidcOptionsTests
     [Theory]
     [InlineData("Authority")]
     [InlineData("MetadataAddress")]
+    [InlineData("AdminAddress")]
+    [InlineData("TokenAddress")]
     [InlineData("AdminClientId")]
     [InlineData("AdminClientSecret")]
     public void Load_WhenAKeyIsMissing_ShouldThrow(string key)
