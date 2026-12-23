@@ -3,7 +3,7 @@ sequenceDiagram
     participant K as Warehouses - WarehouseKeeper, 1 s loop
     participant W as Warehouses - WarehouseEndpoints + event handlers
     participant WDB as Warehouses tables
-    participant OP as OutboxProcessors - one per module, 3 s poll
+    participant OP as OutboxProcessors - one per module, woken by commits, 3 s fallback poll
     participant DEL as Delivery (dispatcher, store, processor)
     participant I as Inventory - warehouse event handlers
     participant WA as Wallets - warehouse event handlers
@@ -14,7 +14,7 @@ sequenceDiagram
     DEL->>I: DeliveryProcessor claims the row and calls the Inventory handler
     I->>I: roll a name and a price per requested rarity, no item is saved
     I->>OP: WarehouseStockedEvent(Stock) into the Inventory outbox
-    OP->>DEL: Publish(WarehouseStockedEvent) on the next Inventory poll, a row for Warehouses
+    OP->>DEL: Publish(WarehouseStockedEvent) from the Inventory outbox, a row for Warehouses
     DEL->>W: DeliveryProcessor claims the row and calls the Warehouses handler
     W->>WDB: INSERT WarehousesStockItems (hidden manifest) + estimates from the total value, Status = Open
 
@@ -25,7 +25,7 @@ sequenceDiagram
     DEL->>WA: DeliveryProcessor claims the row and calls the Wallets handler
     WA->>WA: Wallet.LockFunds(PublicWarehouseId, EntryFee)
     WA->>OP: WarehouseEntryLockedEvent or WarehouseEntryLockRejectedEvent into the Wallets outbox
-    OP->>DEL: Publish(the reply) on the next Wallets poll, a row for Warehouses
+    OP->>DEL: Publish(the reply) from the Wallets outbox, a row for Warehouses
     DEL->>W: DeliveryProcessor claims the row and calls the Warehouses handler
     alt WarehouseEntryLockedEvent
         W->>WDB: ConfirmParticipant - Active, countdown from min players, immediate start at full capacity
@@ -43,7 +43,7 @@ sequenceDiagram
     OP->>DEL: Publish(WarehouseWonEvent), a row for Wallets only
     DEL->>WA: the Wallets handler calls winner Wallet.SpendLock(FinalPrice) - the money leaves the economy, the rest of the fee returns
     WA->>OP: WarehouseSettledEvent(Stock) into the Wallets outbox in the same transaction
-    OP->>DEL: Publish(WarehouseSettledEvent) on the next Wallets poll, a row for Inventory
+    OP->>DEL: Publish(WarehouseSettledEvent) from the Wallets outbox, a row for Inventory
     DEL->>I: the Inventory handler mints the manifest with Item.CreateWithPrice for the winner - items follow the money
     OP->>DEL: Publish(FundsUnlockRequestedEvent) per loser, a row for Wallets
     DEL->>WA: every loser gets the entry fee back
