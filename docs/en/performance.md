@@ -21,7 +21,22 @@ Every change that claims a performance or reliability effect is measured with k6
 - `bid-storm.js` lets 10 self-funded bots hammer one auction. The design answer to a storm is a 409 (one pending bid per auction), so 409s are classified as expected; the 400s (a confirmed leader re-bidding, an amount overtaken in flight) stay in the failure rate under a loosened threshold.
 - `mixed.js` is 85% reads and 15% bids, and its `visibility_lag` trend measures the time from an accepted `POST /bid` to the bid appearing in `GET /bids`, the outbox pipeline as a player experiences it.
 - `gateway-limits.js` runs four 20-second windows against the gateway (anonymous below and above its limit, with a token above its limit, login above its limit), and its thresholds assert that each window gets the 200s and 429s it should.
-- Thresholds, chosen from the first baseline with headroom: failure rate < 1% (bid-storm < 6%), HTTP p95 < 67 ms, `visibility_lag` p95 < 9 s since 2026-11-07, when the hardening entry measured the pipeline's ceiling at ~8.5 s (< 8 s from 2026-11-01, when phase four priced in the 2 s bids TTL, and < 6 s before that). A threshold breach fails the run with exit code 99.
+- Thresholds, chosen from the first baseline with headroom: failure rate < 1% (bid-storm < 6%), HTTP p95 < 67 ms, `visibility_lag` p95 < 3 s since 2026-12-23, when the wakeup entry measured it at ~2 s (< 9 s from 2026-11-07, when the hardening entry measured the pipeline's ceiling at ~8.5 s, < 8 s from 2026-11-01, when phase four priced in the 2 s bids TTL, and < 6 s before that). A threshold breach fails the run with exit code 99.
+
+## Outbox wakeup — 2026-12-23, commit `cce49b1`
+
+The outbox and delivery processors used to sleep 3 s between passes and now wake when a commit stores new rows (issue #106). Both images ran one after the other in [one run of the `perf` workflow](https://github.com/Zambrzyckii/Auction/actions/runs/51356299133) on a GitHub-hosted runner at the frozen limits, `ed337ae` from just before the change and `cce49b1` with it. Each image got a fresh stack and two `mixed.js` runs at the default load, 30 iterations/s for 60 s. HTTP stayed at 2.2-3.2 ms p95 with 0% failures out of ~2600 requests per run, and the eight outboxes and the delivery table held zero pending and zero dead rows after each pair.
+
+| Image | Run | Accepted bids | med | p90 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|
+| before, `ed337ae` | 1 | 30 | 6.02 s | 7.09 s | 7.52 s | 7.52 s | 7.52 s |
+| before, `ed337ae` | 2 | 29 | 7.02 s | 7.53 s | 7.53 s | 8.25 s | 8.53 s |
+| after, `cce49b1` | 1 | 159 | 1.50 s | 2.01 s | 2.01 s | 2.03 s | 2.50 s |
+| after, `cce49b1` | 2 | 136 | 1.50 s | 2.01 s | 2.01 s | 2.01 s | 2.01 s |
+
+- The p95 falls from 7.5 s to 2.0 s. What remains matches the 2 s bids TTL of the read cache plus the 0.5 s probe granularity.
+- Accepted bids rise from about 30 to 136-159 per run. An auction holds one pending bid at a time and answers 409 until its saga settles, so a faster saga frees the auction for the next bidder sooner.
+- The old 9 s threshold passed in all four runs, so it could not have caught a lost wakeup. The owner lowered it to 3 s, two probe steps above the measured p95. Both runs of the old image would breach it.
 
 ## Outbox autovacuum — 2026-12-05, commit `60bc64e`
 
