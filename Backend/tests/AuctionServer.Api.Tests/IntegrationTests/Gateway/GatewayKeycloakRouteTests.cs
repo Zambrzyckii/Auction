@@ -24,7 +24,6 @@ public class GatewayKeycloakRouteTests(GatewayFixture gateway) : IClassFixture<G
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // No Keycloak runs behind this gateway, so a request that passes the limit ends as 502.
     [Fact]
     public async Task Token_WhenFloodExceedsBurst_ShouldReturn429OnEveryTokenPath()
     {

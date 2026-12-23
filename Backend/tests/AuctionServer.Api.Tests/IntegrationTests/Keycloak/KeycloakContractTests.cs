@@ -55,8 +55,6 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
             credentialData = JsonSerializer.Serialize(new { hashIterations = int.Parse(hash.Split('$')[2]), algorithm = "bcrypt" })
         });
 
-        // Keycloak re-hashes the password with its own algorithm after the first login,
-        // so the second login proves the migrated credential still works.
         var first = await fixture.RequestBotTokenAsync(email, Password);
         var second = await fixture.RequestBotTokenAsync(email, Password);
 

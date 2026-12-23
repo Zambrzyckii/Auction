@@ -52,8 +52,6 @@ public sealed class KeycloakFixture : IAsyncLifetime
         HealthStartPeriod = ComposeStartPeriod(service);
         SpaOrigin = environment["SPA_ORIGIN"];
 
-        // Keycloak trusts forwarded headers only from the compose edge subnet, so the test
-        // network takes that subnet and the gateway is a trusted proxy here as well.
         _network = new NetworkBuilder()
             .WithCreateParameterModifier(network => network.IPAM = new IPAM
             {
@@ -162,8 +160,6 @@ public sealed class KeycloakFixture : IAsyncLifetime
         if (!form.Success)
             throw new InvalidOperationException("No login form found on the Keycloak login page.");
 
-        // The form posts to the public address, while the test reaches Keycloak on a mapped port.
-        // Keycloak marks its cookies Secure on localhost, which CookieContainer would not send over http.
         var login = new HttpRequestMessage(
             HttpMethod.Post, new Uri(entry, new Uri(WebUtility.HtmlDecode(form.Groups[1].Value)).PathAndQuery))
         {
@@ -256,8 +252,6 @@ public sealed class KeycloakFixture : IAsyncLifetime
                 $"{action} answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }
 
-    // The tests must run the Keycloak that compose runs, so the image and the
-    // environment come from the copied compose.yaml instead of pinned constants.
     private static string ComposeImage(string compose)
     {
         var image = Regex.Match(compose, @"quay\.io/keycloak/keycloak:[0-9.]+");
