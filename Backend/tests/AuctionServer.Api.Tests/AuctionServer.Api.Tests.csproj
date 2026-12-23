@@ -35,6 +35,10 @@
         <None Include="..\..\..\Infrastructure\gateway\security-headers.conf" Link="gateway\security-headers.conf" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\..\Frontend\Dockerfile" Link="gateway\Dockerfile" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\..\Infrastructure\pgbouncer\pgbouncer.ini" Link="pgbouncer\pgbouncer.ini" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\..\compose.yaml" Link="keycloak\compose.yaml" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\..\Infrastructure\keycloak\realm.json" Link="keycloak\realm.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\..\Infrastructure\keycloak\db-init.sh" Link="keycloak\db-init.sh" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\..\Infrastructure\keycloak\providers\*.jar" Link="keycloak\providers\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>
