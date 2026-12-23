@@ -1,4 +1,8 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AuctionServer.TestSupport;
 using DotNet.Testcontainers.Builders;
@@ -78,6 +82,49 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
     public TimeSpan StartupTime { get; private set; }
 
+    public HttpClient CreateClient() => new() { BaseAddress = BaseAddress };
+
+    public async Task<JsonElement> RequestTokenAsync(Dictionary<string, string> form)
+    {
+        using var client = CreateClient();
+        var response = await client.PostAsync($"realms/{Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(form));
+        await EnsureAsync(response, HttpStatusCode.OK, "Token request");
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    public Task<JsonElement> RequestBotTokenAsync(string email, string password) => RequestTokenAsync(new()
+    {
+        ["grant_type"] = "password",
+        ["client_id"] = "bots",
+        ["client_secret"] = BotsClientSecret,
+        ["username"] = email,
+        ["password"] = password
+    });
+
+    public async Task CreateUserAsync(Guid publicUserId, string email, string role, object credential)
+    {
+        var serviceToken = await RequestTokenAsync(new()
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = "api-service",
+            ["client_secret"] = ApiClientSecret
+        });
+
+        using var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", serviceToken.GetProperty("access_token").GetString());
+        var response = await client.PostAsJsonAsync($"admin/realms/{Realm}/users", new
+        {
+            username = email,
+            email,
+            enabled = true,
+            attributes = new { publicUserId = new[] { publicUserId.ToString() } },
+            groups = new[] { $"/{role}" },
+            credentials = new[] { credential }
+        });
+        await EnsureAsync(response, HttpStatusCode.Created, "User creation");
+    }
+
     public async Task InitializeAsync()
     {
         await _network.CreateAsync();
@@ -87,7 +134,16 @@ public sealed class KeycloakFixture : IAsyncLifetime
         if (init.ExitCode != 0)
             throw new InvalidOperationException($"db-init.sh failed: {init.Stderr}");
 
-        await _keycloak.StartAsync();
+        try
+        {
+            await _keycloak.StartAsync();
+        }
+        catch (Exception e)
+        {
+            var (stdout, stderr) = await _keycloak.GetLogsAsync(timestampsEnabled: false);
+            throw new InvalidOperationException($"Keycloak did not become ready.\n{stdout}\n{stderr}", e);
+        }
+
         StartupTime = DateTime.UtcNow - _keycloak.StartedTime;
     }
 
@@ -96,6 +152,13 @@ public sealed class KeycloakFixture : IAsyncLifetime
         await _keycloak.DisposeAsync();
         await _postgres.DisposeAsync();
         await _network.DisposeAsync();
+    }
+
+    private static async Task EnsureAsync(HttpResponseMessage response, HttpStatusCode expected, string action)
+    {
+        if (response.StatusCode != expected)
+            throw new InvalidOperationException(
+                $"{action} answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }
 
     // The tests must run the Keycloak that compose runs, so the image and the
