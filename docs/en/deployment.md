@@ -6,7 +6,7 @@ Every push to `main` that passes CI is deployed to the production host without a
 
 ## Status
 
-Continuous deployment landed on 2026-11-21. The production host runs the stack as the Compose project `auctions` with the telemetry services switched off. Since 2026-12-04 the stack faces the internet through the host's edge Caddy, which terminates TLS and owns the certificates.
+Continuous deployment landed on 2026-11-21. The production host runs the stack as the Compose project `auctions` with the telemetry services switched off. Since 2026-12-04 the stack faces the internet through the host's edge Caddy, which terminates TLS and owns the certificates. Since 2026-12-23 the stack also runs Keycloak, reachable under `/auth/` of the game's domain through the same edge and gateway.
 
 ## Pipeline
 
@@ -17,7 +17,7 @@ The diagram shows how a push to `main` becomes the running production stack and 
   <img alt="Production deployment path diagram" src="../diagrams/deployment-01-production-path.svg">
 </picture>
 
-CI pushes the three images to GHCR (`auction`, `auction-gateway` and `auction-bots`) and sends the commit sha over SSH to the forced command, the deploy script on the production host, which pulls the api and the gateway at that sha and the bots by the content of `Bots/`, and starts the stack. Players arrive over HTTPS at the edge Caddy, which runs on the host outside the repository, terminates TLS and proxies to the nginx gateway on `127.0.0.1:8080`. Inside the stack the gateway sits on the `edge` network, the api and the bots on both networks, and PostgreSQL behind PgBouncer, `pgbackup` and `restic` on the `data` network. `pgbackup` dumps the database daily straight to postgres, bypassing PgBouncer, and `restic` copies the dumps and the avatars to Backblaze B2 every 24 hours. The telemetry services, drawn dashed, stay off unless the `observability` profile starts them. The numbered steps below follow one push through CI and the host.
+CI pushes the three images to GHCR (`auction`, `auction-gateway` and `auction-bots`) and sends the commit sha over SSH to the forced command, the deploy script on the production host, which pulls the api and the gateway at that sha and the bots by the content of `Bots/`, and starts the stack. Players arrive over HTTPS at the edge Caddy, which runs on the host outside the repository, terminates TLS and proxies to the nginx gateway on `127.0.0.1:8080`. Inside the stack the gateway sits on the `edge` network, the api and the bots on both networks, and PostgreSQL behind PgBouncer, `pgbackup` and `restic` on the `data` network. `pgbackup` dumps the database daily straight to postgres, bypassing PgBouncer, and `restic` copies the dumps and the avatars to Backblaze B2 every 24 hours. The telemetry services, drawn dashed, stay off unless the `observability` profile starts them. Keycloak and its one-shot `keycloak-db-init`, both added on 2026-12-23, are not drawn yet. Keycloak sits on both networks and `pgbackup` dumps its database as well. The numbered steps below follow one push through CI and the host.
 
 1. Every job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on the push to `main`.
 2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest`, with the commit sha and with `tree-<hash>`, where the hash is git's id of the build context (`git rev-parse HEAD:Bots`). The job is a three-leg matrix. A leg that finds its `tree-<hash>` image published tags it with the new sha instead of rebuilding.
@@ -55,6 +55,8 @@ When the rollback fails as well, the script stops at that command and exits with
 [`compose.production.yaml`](../../compose.production.yaml) adapts [`compose.yaml`](../../compose.yaml) to the host and is validated in the `compose-config` job with `IMAGE_TAG=ci`.
 
 - `api` runs the GHCR image tagged `IMAGE_TAG` instead of building `Backend/`, and exports no telemetry (`Observability__Enabled` is `false`).
+- `api` also expects the public issuer. `Oidc__Authority` is `https://auction-game.com/auth/realms/auctionserver`, while `Oidc__MetadataAddress` keeps the internal address from `compose.yaml`.
+- `keycloak` gets `KC_HOSTNAME` with the `https` address of the domain, so every token carries that issuer. `SPA_ORIGIN` and `SPA_DEV_ORIGIN` both point at the domain, so the realm holds no `localhost` redirect address. The realm import writes the two origins into the realm on the first start only ([operations.md](operations.md#keycloak-administration)).
 - `gateway` likewise runs its GHCR image tagged `IMAGE_TAG` instead of building `Frontend/`, so the host needs no Node toolchain.
 - `postgres` publishes no port and `gateway` publishes `127.0.0.1:8080` only, for the edge Caddy. Docker writes its own firewall rules, so a port published on all interfaces would be public even with the host firewall closed.
 - `gateway` also swaps the mounted server file for [`server-edge.conf`](../../Infrastructure/gateway/server-edge.conf), which trusts the `X-Forwarded-For` header from the edge (`real_ip`), so the nginx rate limits and the access log key on players instead of on Docker's bridge gateway, through which every connection from the host arrives.
@@ -71,7 +73,7 @@ When the rollback fails as well, the script stops at that command and exits with
 | `DEPLOY_SSH_KEY` | private half of the deploy key, the only copy |
 | `DEPLOY_KNOWN_HOSTS` | host keys of the production host, so the job refuses any other machine |
 
-The three secrets live in the GitHub environment `production`, not in the repository, so a job on another branch never receives them. The application secrets never leave the host. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generates them there once, and because the files are gitignored a checkout never touches them. The host pulls from GHCR with a read-only token of its own.
+The three secrets live in the GitHub environment `production`, not in the repository, so a job on another branch never receives them. The application secrets never leave the host. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generates them there once, and because the files are gitignored a checkout never touches them. The host pulls from GHCR with a read-only token of its own. A commit that adds a secret file needs the generator run again on the host before that commit is deployed, because the deploy script never runs it. The generator keeps every existing file. The four Keycloak files of 2026-12-23 were the first such case.
 
 ## Preparing a host
 
@@ -91,7 +93,7 @@ The three secrets live in the GitHub environment `production`, not in the reposi
    }
    ```
 
-   `docker restart edge-caddy-1` applies the edit (the Caddy admin API is off). Caddy then issues and renews the Let's Encrypt certificate on its own, so the domain never appears in this repository.
+   `docker restart edge-caddy-1` applies the edit (the Caddy admin API is off). Caddy then issues and renews the Let's Encrypt certificate on its own, so no certificate lives in this repository. The domain itself appears in `compose.production.yaml` and in the health call of the `deploy` job.
 6. A private Backblaze B2 bucket with an application key scoped to it, for the off-host backups. Overwrite three placeholder files in `Infrastructure/secrets/` with the real values: `restic-repository.secret` with `s3:https://<endpoint>/<bucket>`, `b2-key-id.secret` with the keyID and `b2-application-key.secret` with the applicationKey. Keep a copy of the generated `restic-password.secret` away from the host, because without it the backups cannot be read.
 7. The environment `production` in the GitHub repository, limited to `main`, with the three secrets.
 
@@ -101,6 +103,7 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 - The rollback starts the previous commit with the images tagged by its sha and by its `Bots/` content, so it relies on every deployed commit coming from `main`, where CI pushes those images.
 - The deploy script on the host is a copy installed by hand, so a change of [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) takes effect only after step 3 of [Preparing a host](#preparing-a-host) is repeated.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
+- The api does not wait for Keycloak. After a deployment that recreates both, a Keycloak token answers 401 until the api can fetch the realm keys ([infrastructure.md](infrastructure.md#oidc-provider)). No client uses such tokens yet.
 
 ## Related documents
 

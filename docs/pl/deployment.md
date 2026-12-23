@@ -6,7 +6,7 @@ Każdy push do `main`, który przejdzie CI, trafia na host produkcyjny bez ręcz
 
 ## Status
 
-Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako projekt Compose `auctions` z wyłączonymi usługami telemetrii. Od 2026-12-04 stos jest wystawiony do internetu przez krawędziowego Caddy'ego hosta, który terminuje TLS i jest właścicielem certyfikatów.
+Ciągłe wdrażanie działa od 2026-11-21. Host produkcyjny uruchamia stos jako projekt Compose `auctions` z wyłączonymi usługami telemetrii. Od 2026-12-04 stos jest wystawiony do internetu przez krawędziowego Caddy'ego hosta, który terminuje TLS i jest właścicielem certyfikatów. Od 2026-12-23 w stosie działa też Keycloak, osiągalny pod `/auth/` domeny gry przez tę samą krawędź i ten sam gateway.
 
 ## Pipeline
 
@@ -17,7 +17,7 @@ Diagram pokazuje, jak push do `main` staje się działającym stosem produkcyjny
   <img alt="Diagram: ścieżka wdrożenia produkcyjnego" src="../diagrams/deployment-01-production-path.svg">
 </picture>
 
-CI wypycha trzy obrazy do GHCR (`auction`, `auction-gateway` i `auction-bots`) i wysyła sha commita przez SSH do wymuszonej komendy, czyli skryptu wdrożeniowego na hoście produkcyjnym, który pobiera api i gateway z tym sha, a boty według zawartości `Bots/`, i uruchamia stos. Gracze trafiają po HTTPS do Caddy krawędzi, który działa na hoście poza repozytorium, terminuje TLS i przekazuje ruch do gatewaya nginx na `127.0.0.1:8080`. W stosie gateway siedzi w sieci `edge`, api i boty w obu sieciach, a PostgreSQL za PgBouncerem, `pgbackup` i `restic` w sieci `data`. `pgbackup` robi codzienny zrzut bazy prosto z postgresa, omijając PgBouncera, a `restic` kopiuje zrzuty i awatary do Backblaze B2 co 24 godziny. Usługi telemetrii, narysowane przerywaną linią, pozostają wyłączone, dopóki nie uruchomi ich profil `observability`. Numerowane kroki poniżej prowadzą jeden push przez CI i host.
+CI wypycha trzy obrazy do GHCR (`auction`, `auction-gateway` i `auction-bots`) i wysyła sha commita przez SSH do wymuszonej komendy, czyli skryptu wdrożeniowego na hoście produkcyjnym, który pobiera api i gateway z tym sha, a boty według zawartości `Bots/`, i uruchamia stos. Gracze trafiają po HTTPS do Caddy krawędzi, który działa na hoście poza repozytorium, terminuje TLS i przekazuje ruch do gatewaya nginx na `127.0.0.1:8080`. W stosie gateway siedzi w sieci `edge`, api i boty w obu sieciach, a PostgreSQL za PgBouncerem, `pgbackup` i `restic` w sieci `data`. `pgbackup` robi codzienny zrzut bazy prosto z postgresa, omijając PgBouncera, a `restic` kopiuje zrzuty i awatary do Backblaze B2 co 24 godziny. Usługi telemetrii, narysowane przerywaną linią, pozostają wyłączone, dopóki nie uruchomi ich profil `observability`. Keycloak i jego jednorazowy `keycloak-db-init`, oba dodane 2026-12-23, nie są jeszcze narysowane. Keycloak siedzi w obu sieciach, a `pgbackup` zrzuca także jego bazę. Numerowane kroki poniżej prowadzą jeden push przez CI i host.
 
 1. Każdy job z [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) uruchamia się przy pushu do `main`.
 2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest`, sha commita i `tree-<hash>`, gdzie hash to identyfikator kontekstu builda w gicie (`git rev-parse HEAD:Bots`). Job to trzynożny matrix. Noga, która znajdzie opublikowany obraz `tree-<hash>`, taguje go nowym sha zamiast budować.
@@ -55,6 +55,8 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 [`compose.production.yaml`](../../compose.production.yaml) dopasowuje [`compose.yaml`](../../compose.yaml) do hosta i jest walidowany w jobie `compose-config` z `IMAGE_TAG=ci`.
 
 - `api` uruchamia obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Backend/` i nie eksportuje telemetrii (`Observability__Enabled` ma wartość `false`).
+- `api` oczekuje też publicznego wystawcy. `Oidc__Authority` ma wartość `https://auction-game.com/auth/realms/auctionserver`, a `Oidc__MetadataAddress` zachowuje adres wewnętrzny z `compose.yaml`.
+- `keycloak` dostaje `KC_HOSTNAME` z adresem `https` domeny, więc każdy token niesie tego wystawcę. `SPA_ORIGIN` i `SPA_DEV_ORIGIN` wskazują oba na domenę, więc realm nie zawiera adresu przekierowania na `localhost`. Import realmu zapisuje oba adresy w realmie tylko przy pierwszym starcie ([operations.md](operations.md#administracja-keycloakiem)).
 - `gateway` analogicznie uruchamia swój obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Frontend/`, więc host nie potrzebuje toolchaina Node.
 - `postgres` nie publikuje portu, a `gateway` publikuje tylko `127.0.0.1:8080`, dla krawędziowego Caddy'ego. Docker zapisuje własne reguły zapory, więc port opublikowany na wszystkich interfejsach byłby publiczny nawet przy zamkniętej zaporze hosta.
 - `gateway` podmienia też zamontowany plik serwera na [`server-edge.conf`](../../Infrastructure/gateway/server-edge.conf), który ufa nagłówkowi `X-Forwarded-For` od krawędzi (`real_ip`), więc limity nginx i access log kluczują po graczach, a nie po bramie mostka Dockera, przez którą przychodzi każde połączenie z hosta.
@@ -71,7 +73,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 | `DEPLOY_SSH_KEY` | prywatna połowa klucza wdrożeniowego, jedyna kopia |
 | `DEPLOY_KNOWN_HOSTS` | klucze hosta produkcyjnego, więc job odrzuca każdą inną maszynę |
 
-Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, więc job z innej gałęzi nigdy ich nie dostaje. Sekrety aplikacji nigdy nie opuszczają hosta. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generuje je tam jeden raz, a ponieważ pliki są w gitignore, checkout nigdy ich nie dotyka. Host pobiera obrazy z GHCR własnym tokenem tylko do odczytu.
+Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, więc job z innej gałęzi nigdy ich nie dostaje. Sekrety aplikacji nigdy nie opuszczają hosta. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generuje je tam jeden raz, a ponieważ pliki są w gitignore, checkout nigdy ich nie dotyka. Host pobiera obrazy z GHCR własnym tokenem tylko do odczytu. Commit, który dodaje plik sekretu, wymaga ponownego uruchomienia generatora na hoście, zanim zostanie wdrożony, bo skrypt wdrożenia nigdy go nie uruchamia. Generator zachowuje każdy istniejący plik. Cztery pliki Keycloaka z 2026-12-23 były pierwszym takim przypadkiem.
 
 ## Przygotowanie hosta
 
@@ -91,7 +93,7 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
    }
    ```
 
-   Edycję wdraża `docker restart edge-caddy-1` (API administracyjne Caddy'ego jest wyłączone). Caddy sam wydaje i odnawia certyfikat Let's Encrypt, więc domena nigdy nie pojawia się w tym repozytorium.
+   Edycję wdraża `docker restart edge-caddy-1` (API administracyjne Caddy'ego jest wyłączone). Caddy sam wydaje i odnawia certyfikat Let's Encrypt, więc w tym repozytorium nie ma żadnego certyfikatu. Sama domena pojawia się w `compose.production.yaml` i w wywołaniu health w jobie `deploy`.
 6. Prywatny bucket Backblaze B2 z kluczem aplikacji ograniczonym do niego, dla backupów poza hostem. Nadpisz trzy pliki zaślepki w `Infrastructure/secrets/` prawdziwymi wartościami: `restic-repository.secret` wartością `s3:https://<endpoint>/<bucket>`, `b2-key-id.secret` wartością keyID, a `b2-application-key.secret` wartością applicationKey. Kopię wygenerowanego `restic-password.secret` trzymaj poza hostem, bo bez niego backupów nie da się odczytać.
 7. Środowisko `production` w repozytorium GitHub, ograniczone do `main`, z trzema sekretami.
 
@@ -101,6 +103,7 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 - Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha i zawartością jego `Bots/`, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
 - Skrypt wdrożenia na hoście to kopia zainstalowana ręcznie, więc zmiana [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) działa dopiero po powtórzeniu kroku 3 z [Przygotowania hosta](#przygotowanie-hosta).
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
+- Api nie czeka na Keycloaka. Po wdrożeniu, które odtwarza oba kontenery, token Keycloaka dostaje 401, dopóki api nie może pobrać kluczy realmu ([infrastructure.md](infrastructure.md#dostawca-oidc)). Żaden klient jeszcze takich tokenów nie używa.
 
 ## Powiązane dokumenty
 
