@@ -96,11 +96,17 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
     public async Task<JsonElement> RequestTokenAsync(Dictionary<string, string> form)
     {
-        using var client = CreateClient();
-        var response = await client.PostAsync($"realms/{Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(form));
+        var response = await PostTokenAsync(form);
         await EnsureAsync(response, HttpStatusCode.OK, "Token request");
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
+
+    public Task<HttpResponseMessage> RefreshPlayerTokenAsync(string refreshToken) => PostTokenAsync(new()
+    {
+        ["grant_type"] = "refresh_token",
+        ["client_id"] = "game-spa",
+        ["refresh_token"] = refreshToken
+    });
 
     public Task<JsonElement> RequestBotTokenAsync(string email, string password) => RequestTokenAsync(new()
     {
@@ -203,6 +209,12 @@ public sealed class KeycloakFixture : IAsyncLifetime
         await _keycloak.DisposeAsync();
         await _postgres.DisposeAsync();
         await _network.DisposeAsync();
+    }
+
+    private async Task<HttpResponseMessage> PostTokenAsync(Dictionary<string, string> form)
+    {
+        using var client = CreateClient();
+        return await client.PostAsync($"realms/{Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(form));
     }
 
     private static async Task EnsureAsync(HttpResponseMessage response, HttpStatusCode expected, string action)

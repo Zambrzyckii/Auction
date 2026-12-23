@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -80,6 +81,24 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
         Assert.Equal("User", Claim(token, "role"));
         Assert.Equal(token.IssuedAt.AddMinutes(15), token.ValidTo, TimeSpan.FromSeconds(5));
         Assert.True(response.TryGetProperty("refresh_token", out _));
+    }
+
+    [Fact]
+    public async Task RefreshToken_WhenUsedASecondTime_ShouldBeRejected()
+    {
+        var publicUserId = Guid.NewGuid();
+        var email = $"player-{publicUserId:N}@players.test";
+        await fixture.CreateUserAsync(publicUserId, email, "User", new { type = "password", value = Password, temporary = false });
+        var login = await fixture.RequestPlayerTokenAsync(email, Password);
+        var refreshToken = login.GetProperty("refresh_token").GetString()!;
+
+        var rotated = await fixture.RefreshPlayerTokenAsync(refreshToken);
+        var replayed = await fixture.RefreshPlayerTokenAsync(refreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        Assert.NotEqual(refreshToken, (await rotated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refresh_token").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, replayed.StatusCode);
+        Assert.Equal("invalid_grant", (await replayed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
     }
 
     [Fact]
