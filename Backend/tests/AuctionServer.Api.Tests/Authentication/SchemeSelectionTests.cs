@@ -112,14 +112,14 @@ public class SchemeSelectionTests
     }
 
     [Fact]
-    public async Task KeycloakToken_WhenKeycloakIsUnreachable_ShouldAnswer500()
+    public async Task KeycloakToken_WhenKeycloakIsUnreachable_ShouldAnswer401()
     {
         await using var factory = CreateFactory(oidcEnabled: true);
         using var client = factory.CreateClient();
 
         using var response = await OpenStreamAsync(client, CreateToken(Authority));
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
