@@ -72,6 +72,20 @@ jobs:
       - run: IMAGE_TAG=ci docker compose -f compose.yaml -f compose.production.yaml config -q
       - run: IMAGE_TAG=ci docker compose -f compose.yaml -f compose.perf.yaml config -q
 
+  compose-keycloak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./Infrastructure/secrets/gen-secrets.sh
+      - run: docker compose up -d --wait --wait-timeout 300 keycloak
+      - run: docker compose up -d --wait --wait-timeout 300 --force-recreate keycloak
+      - run: docker stats --no-stream
+      - name: Compose state on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 300
+
   integration-tests:
     runs-on: ubuntu-latest
     needs: build
@@ -202,7 +216,7 @@ jobs:
 
   deploy:
     runs-on: ubuntu-latest
-    needs: [unit-tests, integration-tests, smoke-tests, gateway-config, compose-config, frontend, bots, image]
+    needs: [unit-tests, integration-tests, smoke-tests, gateway-config, compose-config, compose-keycloak, frontend, bots, image]
     if: github.event_name == 'push'
     environment: production
     timeout-minutes: 15
