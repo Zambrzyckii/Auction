@@ -142,7 +142,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
-      "defaultClientScopes": ["basic"]
+      "defaultClientScopes": ["basic", "kc-admin-api"]
     }
   ],
   "users": [
