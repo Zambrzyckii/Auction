@@ -79,6 +79,12 @@ jobs:
       - run: ./Infrastructure/secrets/gen-secrets.sh
       - run: docker compose up -d --wait --wait-timeout 300 keycloak
       - run: docker compose up -d --wait --wait-timeout 300 --force-recreate keycloak
+      - run: >-
+          docker compose exec -T keycloak sh -c
+          'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)"
+          /opt/keycloak/bin/kcadm.sh get realms/auctionserver --fields realm --no-config
+          --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+          | grep auctionserver
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
