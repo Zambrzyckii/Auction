@@ -40,8 +40,10 @@ public sealed class KeycloakFixture : IAsyncLifetime
     public KeycloakFixture()
     {
         var compose = File.ReadAllText(Path.Combine(Files, "compose.yaml"));
-        var environment = ComposeEnvironment(compose);
+        var service = ComposeService(compose);
+        var environment = ComposeEnvironment(service);
         PublicIssuer = $"{environment["KC_HOSTNAME"]}/realms/{Realm}";
+        HealthStartPeriod = ComposeStartPeriod(service);
 
         _network = new NetworkBuilder().Build();
         _postgres = new PostgreSqlBuilder(TestDatabase.Image)
@@ -81,6 +83,8 @@ public sealed class KeycloakFixture : IAsyncLifetime
     public Uri BaseAddress => new($"http://{_keycloak.Hostname}:{_keycloak.GetMappedPublicPort(HttpPort)}/auth/");
 
     public TimeSpan StartupTime { get; private set; }
+
+    public TimeSpan HealthStartPeriod { get; }
 
     public HttpClient CreateClient() => new() { BaseAddress = BaseAddress };
 
@@ -171,13 +175,28 @@ public sealed class KeycloakFixture : IAsyncLifetime
             : throw new InvalidOperationException("No Keycloak image found in the copied compose.yaml.");
     }
 
-    private static Dictionary<string, string> ComposeEnvironment(string compose)
+    private static string ComposeService(string compose)
     {
-        var service = Regex.Match(compose, @"^  keycloak:\n(?:    .*\n|\n)+", RegexOptions.Multiline).Value;
+        var service = Regex.Match(compose, @"^  keycloak:\n(?:    .*\n|\n)+", RegexOptions.Multiline);
+        return service.Success
+            ? service.Value
+            : throw new InvalidOperationException("No keycloak service found in the copied compose.yaml.");
+    }
+
+    private static Dictionary<string, string> ComposeEnvironment(string service)
+    {
         var environment = Regex.Matches(service, @"^      ([A-Z_]+): ""(.*)""$", RegexOptions.Multiline)
             .ToDictionary(entry => entry.Groups[1].Value, entry => entry.Groups[2].Value);
         return environment.Count > 0
             ? environment
             : throw new InvalidOperationException("No Keycloak environment found in the copied compose.yaml.");
+    }
+
+    private static TimeSpan ComposeStartPeriod(string service)
+    {
+        var period = Regex.Match(service, @"start_period: (\d+)s");
+        return period.Success
+            ? TimeSpan.FromSeconds(int.Parse(period.Groups[1].Value))
+            : throw new InvalidOperationException("No Keycloak start_period found in the copied compose.yaml.");
     }
 }

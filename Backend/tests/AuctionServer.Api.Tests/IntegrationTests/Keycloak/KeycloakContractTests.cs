@@ -30,7 +30,7 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
 
         var response = await fixture.RequestBotTokenAsync(email, Password);
 
-        var token = new JwtSecurityTokenHandler().ReadJwtToken(response.GetProperty("access_token").GetString()!);
+        var token = AccessToken(response);
         Assert.Equal(fixture.PublicIssuer, token.Issuer);
         Assert.Equal("AuctionServer.Client", Assert.Single(token.Audiences));
         Assert.Equal(publicUserId.ToString(), Claim(token, "nameid"));
@@ -40,6 +40,37 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
         Assert.Equal(token.IssuedAt.AddHours(24), token.ValidTo, TimeSpan.FromSeconds(5));
         Assert.False(response.TryGetProperty("refresh_token", out _));
     }
+
+    [Fact]
+    public async Task PasswordGrant_WhenPasswordWasImportedAsBcryptHash_ShouldAcceptTheOldPassword()
+    {
+        var publicUserId = Guid.NewGuid();
+        var email = $"bot-{publicUserId:N}@bots.test";
+        var hash = BCrypt.Net.BCrypt.HashPassword(Password);
+        await fixture.CreateUserAsync(publicUserId, email, "Bot", new
+        {
+            type = "password",
+            secretData = JsonSerializer.Serialize(new { value = hash }),
+            credentialData = JsonSerializer.Serialize(new { hashIterations = int.Parse(hash.Split('$')[2]), algorithm = "bcrypt" })
+        });
+
+        // Keycloak re-hashes the password with its own algorithm after the first login,
+        // so the second login proves the migrated credential still works.
+        var first = await fixture.RequestBotTokenAsync(email, Password);
+        var second = await fixture.RequestBotTokenAsync(email, Password);
+
+        Assert.Equal(publicUserId.ToString(), Claim(AccessToken(first), "nameid"));
+        Assert.Equal(publicUserId.ToString(), Claim(AccessToken(second), "nameid"));
+    }
+
+    [Fact]
+    public void Startup_WhenRealmIsImported_ShouldFitTheComposeStartPeriod()
+    {
+        Assert.InRange(fixture.StartupTime, TimeSpan.Zero, fixture.HealthStartPeriod);
+    }
+
+    private static JwtSecurityToken AccessToken(JsonElement response) =>
+        new JwtSecurityTokenHandler().ReadJwtToken(response.GetProperty("access_token").GetString()!);
 
     private static string Claim(JwtSecurityToken token, string name) => Assert.IsType<string>(token.Payload[name]);
 }
