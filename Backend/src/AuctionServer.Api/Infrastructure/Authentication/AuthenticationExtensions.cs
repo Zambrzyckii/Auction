@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -10,8 +11,6 @@ public static class AuthenticationExtensions
 {
     public const string LegacyScheme = "Legacy";
     public const string OidcScheme = "Oidc";
-
-    private const string BearerPrefix = "Bearer ";
 
     public static WebApplicationBuilder AddApiAuthentication(this WebApplicationBuilder builder)
     {
@@ -50,14 +49,16 @@ public static class AuthenticationExtensions
 
     private static string SelectScheme(HttpRequest request, OidcOptions oidc)
     {
-        var authorization = request.Headers.Authorization.ToString();
-        if (!oidc.Enabled || !authorization.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
+        if (!oidc.Enabled
+            || !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var header)
+            || !header.Scheme.Equals(JwtBearerDefaults.AuthenticationScheme, StringComparison.OrdinalIgnoreCase)
+            || header.Parameter is null)
             return LegacyScheme;
 
         try
         {
-            var issuer = new JsonWebToken(authorization[BearerPrefix.Length..].Trim()).Issuer;
-            return issuer == oidc.Authority ? OidcScheme : LegacyScheme;
+            var token = new JsonWebToken(header.Parameter);
+            return token.Issuer == oidc.Authority ? OidcScheme : LegacyScheme;
         }
         catch (ArgumentException)
         {
@@ -67,7 +68,6 @@ public static class AuthenticationExtensions
 
     private static void ConfigureOidc(JwtBearerOptions options, OidcOptions oidc, string? audience)
     {
-        // The keys come from the internal http address, the issuer stays the public one.
         options.MetadataAddress = oidc.MetadataAddress;
         options.RequireHttpsMetadata = false;
         options.TokenValidationParameters = new TokenValidationParameters
@@ -76,7 +76,6 @@ public static class AuthenticationExtensions
             ValidAudience = audience
         };
 
-        // .NET maps both sub and nameid to NameIdentifier, and only nameid holds the PublicUserId.
         options.TokenHandlers.OfType<JsonWebTokenHandler>().Single()
             .InboundClaimTypeMap.Remove(JwtRegisteredClaimNames.Sub);
         options.Events = new JwtBearerEvents
