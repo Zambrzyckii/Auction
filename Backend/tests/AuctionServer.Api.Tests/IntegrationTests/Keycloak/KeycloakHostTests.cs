@@ -2,9 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using AuctionServer.Api.Infrastructure.Push;
+using AuctionServer.Modules.Identity.Application.Interfaces;
+using AuctionServer.Modules.Identity.Domain.Entities;
+using AuctionServer.Modules.Identity.Domain.Exceptions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace AuctionServer.Api.Tests.IntegrationTests.Keycloak;
 
@@ -39,6 +43,12 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
         var email = $"host-{publicUserId:N}@players.test";
         await fixture.CreateUserAsync(publicUserId, email, role, new { type = "password", value = Password, temporary = false });
         return (publicUserId, email);
+    }
+
+    private static DirectoryUser NewDirectoryUser(Role role)
+    {
+        var publicUserId = Guid.NewGuid();
+        return new DirectoryUser(publicUserId, $"directory-{publicUserId:N}@players.test", role);
     }
 
     private static string AccessToken(JsonElement response) => response.GetProperty("access_token").GetString()!;
@@ -111,5 +121,54 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
         using var response = await OpenStreamAsync(client, tampered);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(Role.User)]
+    [InlineData(Role.Bot)]
+    [InlineData(Role.Admin)]
+    public async Task UserDirectory_WhenUserIsCreated_ShouldIssueTheGameClaimsForThatUser(Role role)
+    {
+        var user = NewDirectoryUser(role);
+        await using var factory = CreateFactory();
+        var directory = factory.Services.GetRequiredService<IUserDirectory>();
+
+        await directory.CreateUserAsync(user, Password, CancellationToken.None);
+
+        var token = new JsonWebToken(AccessToken(await fixture.RequestBotTokenAsync(user.Email, Password)));
+        Assert.Equal(user.PublicUserId.ToString(), token.GetPayloadValue<string>("nameid"));
+        Assert.Equal(user.Email, token.GetPayloadValue<string>("unique_name"));
+        Assert.Equal(role.ToString(), token.GetPayloadValue<string>("role"));
+    }
+
+    [Fact]
+    public async Task UserDirectory_WhenEmailIsTaken_ShouldThrowEmailAlreadyTaken()
+    {
+        var user = NewDirectoryUser(Role.User);
+        var sameEmail = user with { PublicUserId = Guid.NewGuid() };
+        await using var factory = CreateFactory();
+        var directory = factory.Services.GetRequiredService<IUserDirectory>();
+        await directory.CreateUserAsync(user, Password, CancellationToken.None);
+
+        await Assert.ThrowsAsync<IdentityException.EmailAlreadyTakenException>(() =>
+            directory.CreateUserAsync(sameEmail, Password, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UserDirectory_WhenUserIsDeleted_ShouldRejectOnlyThatUsersLogin()
+    {
+        var removed = NewDirectoryUser(Role.Bot);
+        var kept = NewDirectoryUser(Role.Bot);
+        await using var factory = CreateFactory();
+        var directory = factory.Services.GetRequiredService<IUserDirectory>();
+        await directory.CreateUserAsync(removed, Password, CancellationToken.None);
+        await directory.CreateUserAsync(kept, Password, CancellationToken.None);
+
+        await directory.DeleteUserAsync(removed.PublicUserId, CancellationToken.None);
+
+        using var removedLogin = await fixture.PostBotTokenAsync(removed.Email, Password);
+        using var keptLogin = await fixture.PostBotTokenAsync(kept.Email, Password);
+        Assert.False(removedLogin.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.OK, keptLogin.StatusCode);
     }
 }
