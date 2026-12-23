@@ -49,7 +49,7 @@ Pierwotny cel pochodzi z notatki projektowej (`AGENTS.md`, usuniętej 2026-08-15
 Odłożone celowo, bez rozpoczętej pracy:
 
 - **Kubernetes**: Deploymenty z HPA, Ingress, operatory Postgresa i RabbitMQ, opisane w [infrastructure.md](infrastructure.md#przyszły-deployment-na-kubernetes);
-- opcjonalny **Keycloak/OIDC** zastępujący własnoręczne wydawanie JWT, opisany w [infrastructure.md](infrastructure.md#przyszły-dostawca-oidc).
+- opcjonalny **Keycloak/OIDC** zastępujący własnoręczne wydawanie JWT, opisany w [infrastructure.md](infrastructure.md#dostawca-oidc).
 
 ## 5. Co istnieje dziś
 

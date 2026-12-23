@@ -49,7 +49,7 @@ The original target comes from the project's design note (`AGENTS.md`, deleted o
 Parked on purpose, with no work started:
 
 - **Kubernetes**: Deployments with HPA, an Ingress, Postgres and RabbitMQ operators, mapped in [infrastructure.md](infrastructure.md#a-future-kubernetes-deployment);
-- an optional **Keycloak/OIDC** issuer replacing the hand-rolled JWT, described in [infrastructure.md](infrastructure.md#a-future-oidc-provider).
+- an optional **Keycloak/OIDC** issuer replacing the hand-rolled JWT, described in [infrastructure.md](infrastructure.md#oidc-provider).
 
 ## 5. What exists today
 
