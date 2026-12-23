@@ -28,18 +28,28 @@ the `http` level, `server-common.conf` the whole server body, `server-dev.conf` 
 plain port-80 server that `compose.yaml` mounts, `server-edge.conf` is the production server behind
 the host's edge Caddy (`real_ip` from its `X-Forwarded-For`) and `security-headers.conf` is the
 shared snippet with HSTS, the Content-Security-Policy and the other security headers. It serves the bundle with an `index.html` fallback
-for client routes, proxies `/api/` and `/health` to the api, opens `/openapi/` to loopback and
-private networks only, limits each client address on the proxied api locations (anonymous 20 r/s,
-with an `Authorization` header 60 r/s, login and register 1 r/s), caps request bodies at 64 KB
+for client routes, proxies `/api/` and `/health` to the api, proxies the login, token and discovery
+paths under `/auth/` to Keycloak and answers 404 for the rest of `/auth/`, opens `/openapi/` to
+loopback and private networks only, limits each client address on the proxied locations (anonymous 20 r/s,
+with an `Authorization` header 60 r/s, login, register and the Keycloak login 1 r/s), caps request bodies at 64 KB
 (4 MB for the avatar upload), compresses JSON and the bundle's JS and CSS, writes one JSON access
 log line per request to stdout and re-resolves the api through Docker's DNS every 5 s. Check a change with
 the two `nginx -t` runs of the `gateway-config` job in `.github/workflows/ci.yml`, which mount the
 overlays exactly as compose does.
 The full description is in `docs/en/infrastructure.md` and the decision in ADR-006.
 
+## keycloak/
+
+The OIDC provider, added on 2026-12-23. `realm.json` describes the realm `auctionserver` with its
+three clients, and Keycloak imports it on the first start only. `db-init.sh` runs as the one-shot
+`keycloak-db-init` service and creates the `keycloak` role and database in the shared postgres.
+`providers/` holds the BCrypt password provider JAR with its license, mounted into the container.
+The realm, the addresses and the limits are in `docs/en/infrastructure.md`, the `kcadm` runbook in
+`docs/en/operations.md`.
+
 ## secrets/
 
-Gitignored secret files for the whole stack. `gen-secrets.sh` generates six random `*.secret`
+Gitignored secret files for the whole stack. `gen-secrets.sh` generates eleven random `*.secret`
 values plus two derived files (the PgBouncer userlist and the RabbitMQ defaults config) and never
 overwrites an existing `.secret`. Only the generator and the `*.example` templates are tracked.
 Run it once before the first `docker compose up`; the rotation steps are in `docs/en/operations.md`.
@@ -47,7 +57,7 @@ Run it once before the first `docker compose up`; the rotation steps are in `doc
 ## vault/
 
 The OpenBao side of phase six. `vault-init.sh` runs as a one-shot compose service on every stack
-start and seeds the dev-mode vault: the `auction-api` policy, the AppRole, the five application
+start and seeds the dev-mode vault: the `auction-api` policy, the AppRole, the six application
 secrets under `secret/auction/api` and the `role-id`/`secret-id` files the api reads at startup.
 `vault-persistent.hcl` is the raft configuration used by the `compose.vault-persistent.yaml`
 overlay, whose manual unseal drill is described in `docs/en/operations.md` and ADR-014.

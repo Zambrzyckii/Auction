@@ -73,7 +73,7 @@ When the rollback fails as well, the script stops at that command and exits with
 | `DEPLOY_SSH_KEY` | private half of the deploy key, the only copy |
 | `DEPLOY_KNOWN_HOSTS` | host keys of the production host, so the job refuses any other machine |
 
-The three secrets live in the GitHub environment `production`, not in the repository, so a job on another branch never receives them. The application secrets never leave the host. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generates them there once, and because the files are gitignored a checkout never touches them. The host pulls from GHCR with a read-only token of its own. A commit that adds a secret file needs the generator run again on the host before that commit is deployed, because the deploy script never runs it. The generator keeps every existing file. The four Keycloak files of 2026-12-23 were the first such case.
+The three secrets live in the GitHub environment `production`, not in the repository, so a job on another branch never receives them. The application secrets never leave the host. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generates them there once, and because the files are gitignored a checkout never touches them. The host pulls from GHCR with a read-only token of its own. A commit that adds a secret file needs the generator run again on the host before that commit is deployed, because the deploy script never runs it. The generator keeps every existing file. `restic-password.secret` of 2026-12-04 and the four Keycloak files of 2026-12-23 are the two cases so far.
 
 ## Preparing a host
 

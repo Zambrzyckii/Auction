@@ -73,7 +73,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 | `DEPLOY_SSH_KEY` | prywatna połowa klucza wdrożeniowego, jedyna kopia |
 | `DEPLOY_KNOWN_HOSTS` | klucze hosta produkcyjnego, więc job odrzuca każdą inną maszynę |
 
-Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, więc job z innej gałęzi nigdy ich nie dostaje. Sekrety aplikacji nigdy nie opuszczają hosta. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generuje je tam jeden raz, a ponieważ pliki są w gitignore, checkout nigdy ich nie dotyka. Host pobiera obrazy z GHCR własnym tokenem tylko do odczytu. Commit, który dodaje plik sekretu, wymaga ponownego uruchomienia generatora na hoście, zanim zostanie wdrożony, bo skrypt wdrożenia nigdy go nie uruchamia. Generator zachowuje każdy istniejący plik. Cztery pliki Keycloaka z 2026-12-23 były pierwszym takim przypadkiem.
+Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, więc job z innej gałęzi nigdy ich nie dostaje. Sekrety aplikacji nigdy nie opuszczają hosta. [`Infrastructure/secrets/gen-secrets.sh`](../../Infrastructure/secrets/gen-secrets.sh) generuje je tam jeden raz, a ponieważ pliki są w gitignore, checkout nigdy ich nie dotyka. Host pobiera obrazy z GHCR własnym tokenem tylko do odczytu. Commit, który dodaje plik sekretu, wymaga ponownego uruchomienia generatora na hoście, zanim zostanie wdrożony, bo skrypt wdrożenia nigdy go nie uruchamia. Generator zachowuje każdy istniejący plik. `restic-password.secret` z 2026-12-04 i cztery pliki Keycloaka z 2026-12-23 to dwa dotychczasowe przypadki.
 
 ## Przygotowanie hosta
 
