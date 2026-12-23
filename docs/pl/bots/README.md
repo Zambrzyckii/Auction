@@ -45,8 +45,9 @@ Diagram pokazuje przepływ danych i sterowania między częściami procesu a hos
 | Krok | Co się dzieje |
 |---|---|
 | obiekty | buduje `FleetRegistry`, `OutcomeLedger` (pojemność `max(window * 2, 100)`, czyli 100 przy domyślnym oknie 50), `MarketState`, `RecentIds`, `GatewayClient` i `FeedConsumer` |
+| strażnik | startuje `watch_for_stall`, który sprawdza co 30 sekund i kończy proces kodem 1, gdy przez `stall_timeout_s` (600 sekund) nie przyszła żadna odpowiedź |
 | konta | dla każdego indeksu od 0 do `fleet.size - 1` losuje personę z `random.Random(seed + index)`, wyprowadza tożsamość i woła `provision_or_login`, nieudany bot jest pomijany i odnotowany w rejestrze |
-| straż | gdy żaden bot nie zdołał się zalogować, loguje błąd i czeka bezczynnie na zdarzenie stopu |
+| straż | gdy żaden bot nie zdołał się zalogować, loguje błąd i czeka bezczynnie na zdarzenie stopu albo strażnika |
 | pierwsza resynchronizacja | jedno `GET /api/auctions`, porażka jest tylko logowana, a ledger zaczyna zapisywać przez `enable_outcomes()` dopiero po tym wywołaniu |
 | sterowanie | tworzy kubełek sag, `Director` i `AuctionGate` |
 | agenci | jeden `BotAgent` na sesję w kolejności indeksów, każdy z własnym `random.Random` z ziarnem złożonym z `seed` i indeksu |
@@ -78,18 +79,18 @@ Obie sumy czytają `ledger.recent(500)`, ale ledger trzyma co najwyżej 100 wyni
 [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md) podaje niezmienniki floty, a kod potwierdza każdy z nich.
 
 - Funkcje polityk w [`fleet/policies/`](../../../Bots/src/auction_bots/fleet/policies) decydują wyłącznie ze swoich argumentów. Nie importują IO ani zegara, i to samo dotyczy `control_step` dyrektora.
-- Każde żądanie HTTP idzie przez jeden `GatewayClient`, a jego kubełek i bramka logowania to jedyne bramki przed siecią. Kubełek sag to drugi `TokenBucket`, ale dotykają go tylko agenci i dyrektor.
+- Każde żądanie HTTP idzie przez jeden `GatewayClient`, a jego 20 miejsc dla żądań w toku, kubełek i bramka logowania to jedyne bramki przed siecią. Kubełek sag to drugi `TokenBucket`, ale dotykają go tylko agenci i dyrektor.
 - Konto jest człowiekiem, gdy jego id nie ma w rejestrze. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) jest prawdziwe dla każdego id, które nie jest `None` i nie jest zarejestrowane, więc backend nie potrzebuje na to flagi.
 - Sekrety nie trafiają do logów ani do `repr`. Filtr logowania zastępuje klucz API i hasło AMQP, a wyprowadzone hasła botów są trzymane z dala przez `repr=False` na polu i przez to, że nigdy się ich nie loguje.
 - Flota niczego nie zmienia w `Backend/` ani `Frontend/`. Używa publicznego API, endpointów tylko dla botów i feedu rynkowego.
 
 ## Testy
 
-Zestaw ma 155 testów, policzonych przez `pytest --collect-only -q`. Uruchamiaj z `Bots/` po utworzeniu środowiska wirtualnego opisanego w [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
+Zestaw ma 168 testów, policzonych przez `pytest --collect-only -q`. Uruchamiaj z `Bots/` po utworzeniu środowiska wirtualnego opisanego w [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
 
 | Grupa | Testy | Co obejmuje |
 |---|---|---|
-| `tests/unit/` | 144 | polityki, dyrektora, stan i ledger, klienta i budżet, tożsamość, konsumenta, watchera i agenta, w 24 plikach |
+| `tests/unit/` | 157 | polityki, dyrektora, stan i ledger, klienta i budżet, tożsamość, konsumenta, watchera i agenta, w 24 plikach |
 | `tests/sim/` | 10 | symulator w czasie wirtualnym, 5 testów fałszywego rynku i 5 scenariuszy gwarancji |
 | `tests/broker/` | 1 | konsument wobec prawdziwego kontenera RabbitMQ, oznaczony `broker` |
 
@@ -101,10 +102,10 @@ Marker `broker` jest zadeklarowany w [`pyproject.toml`](../../../Bots/pyproject.
 
 To fakty o obecnym kodzie, a nie plany.
 
-- Gdy żaden bot nie może się zalogować, na przykład przez zły klucz API, `run` loguje błąd i czeka bezczynnie na zdarzenie stopu. Proces nigdy się nie kończy, więc `restart: unless-stopped` nigdy go nie restartuje.
+- Gdy żaden bot nie może się zalogować, na przykład przez zły klucz API, `run` loguje błąd i czeka bezczynnie. Strażnik kończy proces po 10 minutach ciszy, a `restart: unless-stopped` startuje go znowu, więc flota powtarza logowania w pętli, aż przyczyna zniknie.
 - Bot odświeża token dopiero po 401. `BotSession.relogin_at` jest liczone i nigdy nie czytane, a cała flota loguje się w ciągu kilku minut. Tokeny wygasają więc w tych samych kilku minutach około 24 godziny później, a ponowne logowania ustawiają się w kolejce za bramką logowania 1,2 sekundy, która obsługuje dwa wywołania na bota.
 - Watcher nie ma ścieżki ponownego logowania. Błąd `ApiError` obsługuje jako linię logu i polega na ticku agenta, który podmienia współdzielony obiekt sesji zwracany przez `agent.session`. To, że watcher potem widzi nowy token, wynika z lektury kodu, a nie z obserwacji.
-- `saga_rate_step` nie ma dolnej granicy, a mediana sag zmienia się tylko wtedy, gdy oferta zostaje potwierdzona. Wolna passa może więc zostawić tempo sag niskie, dopóki oferty nie zaczną się potwierdzać szybko, zobacz [director.md](director.md).
+- Awaria gatewaya dłuższa niż 10 minut restartuje flotę, gdy gateway wciąż nie działa. Bot, któremu nie uda się logowanie, jest pomijany do następnego restartu, a flota traktuje wtedy jego stare aukcje jak ludzkie.
 - `Persona.bot_war_cap` i `Persona.rarity_taste` są losowane i nigdy nie czytane, zużywają tylko losowania. Parametr `knobs` funkcji `value_of` jest nieużywany, a `leave_warehouse` jest zdefiniowane i nigdy nie wołane.
 - Pieniądze botów są bite. Bot poniżej progu doładowania woła `POST /api/wallets/funds` tylko dla botów, więc flota handlująca sama ze sobą dodaje walutę i nic jej nie wycofuje. [performance.md](../performance.md) zmierzył 278 tysięcy dodanych w dziesięć minut przez licznik `topups`.
 - Ledger i sumy w podsumowaniu są ograniczone pojemnością ledgera 100, a nie 500, o które prosi podsumowanie.

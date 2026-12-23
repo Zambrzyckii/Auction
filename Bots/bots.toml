@@ -5,12 +5,14 @@ startup_ramp_s = 600
 
 [gateway]
 url = "http://gateway"
+stall_timeout_s = 600
 
 [budget]
 rate_per_s = 45
 burst = 60
 login_interval_s = 1.2
 saga_rate_per_s = 0.5
+saga_rate_min_per_s = 0.05
 saga_burst = 5
 
 [amqp]

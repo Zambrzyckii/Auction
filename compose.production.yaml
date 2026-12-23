@@ -18,7 +18,7 @@ services:
 
   bots:
     build: !reset null
-    image: ghcr.io/zambrzyckii/auction-bots:${IMAGE_TAG:?IMAGE_TAG is required}
+    image: ghcr.io/zambrzyckii/auction-bots:${BOTS_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG is required}}
     profiles: !reset []
     environment:
       BOTS_FLEET_SIZE: "100"

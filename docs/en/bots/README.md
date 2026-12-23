@@ -45,8 +45,9 @@ The diagram shows the data and the control flow between the parts of the process
 | Step | What happens |
 |---|---|
 | objects | builds `FleetRegistry`, `OutcomeLedger` (capacity `max(window * 2, 100)`, so 100 with the default window of 50), `MarketState`, `RecentIds`, `GatewayClient` and `FeedConsumer` |
+| watchdog | starts `watch_for_stall`, which checks every 30 seconds and ends the process with code 1 when no response has arrived for `stall_timeout_s` (600 seconds) |
 | accounts | for each index from 0 to `fleet.size - 1` samples a persona from `random.Random(seed + index)`, derives the identity and calls `provision_or_login`, a failed bot is skipped and noted in the registry |
-| guard | when no bot could log in, logs an error and idles until the stop event |
+| guard | when no bot could log in, logs an error and idles until the stop event or the watchdog |
 | first resync | one `GET /api/auctions`, a failure is only logged, and the ledger starts recording through `enable_outcomes()` only after this call |
 | control | creates the saga bucket, the `Director` and the `AuctionGate` |
 | agents | one `BotAgent` per session in index order, each with its own `random.Random` seeded from `seed` and the index |
@@ -78,18 +79,18 @@ The two sums read `ledger.recent(500)`, but the ledger keeps at most 100 outcome
 [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md) states the invariants of the fleet, and the code backs each of them.
 
 - The policy functions in [`fleet/policies/`](../../../Bots/src/auction_bots/fleet/policies) decide from their arguments only. They import no IO and no clock, and the same holds for the director's `control_step`.
-- Every HTTP request goes through one `GatewayClient`, and its bucket and the login gate are the only gates in front of the network. The saga bucket is a second `TokenBucket`, but only agents and the director touch it.
+- Every HTTP request goes through one `GatewayClient`, and its 20 places in flight, its bucket and the login gate are the only gates in front of the network. The saga bucket is a second `TokenBucket`, but only agents and the director touch it.
 - An account is human when its id is not in the registry. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) is true for any id that is not `None` and not registered, so the backend needs no flag for it.
 - Secrets stay out of logs and `repr`. The logging filter replaces the API key and the AMQP password, and the derived bot passwords are kept out by `repr=False` on the field and by never being logged.
 - The fleet changes nothing in `Backend/` or `Frontend/`. It uses the public API, the bot-only endpoints and the market feed.
 
 ## Testing
 
-The suite has 155 tests, counted with `pytest --collect-only -q`. Run from `Bots/` after creating the virtual environment described in [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
+The suite has 168 tests, counted with `pytest --collect-only -q`. Run from `Bots/` after creating the virtual environment described in [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
 
 | Group | Tests | What it covers |
 |---|---|---|
-| `tests/unit/` | 144 | the policies, the director, the state and ledger, the client and budget, identity, the consumer, the watcher and the agent, in 24 files |
+| `tests/unit/` | 157 | the policies, the director, the state and ledger, the client and budget, identity, the consumer, the watcher and the agent, in 24 files |
 | `tests/sim/` | 10 | the virtual-time simulator, 5 tests of the fake market and 5 guarantee scenarios |
 | `tests/broker/` | 1 | the consumer against a real RabbitMQ container, marked `broker` |
 
@@ -101,10 +102,10 @@ The `broker` marker is declared in [`pyproject.toml`](../../../Bots/pyproject.to
 
 These are facts about the current code, not plans.
 
-- When no bot can log in, for example because of a wrong API key, `run` logs an error and idles until the stop event. The process never exits, so `restart: unless-stopped` never restarts it.
+- When no bot can log in, for example because of a wrong API key, `run` logs an error and idles. The watchdog ends the process after 10 minutes of silence and `restart: unless-stopped` starts it again, so the fleet repeats the logins in a loop until the cause is gone.
 - A bot refreshes its token only after a 401. `BotSession.relogin_at` is computed and never read, and the whole fleet logs in within a few minutes. The tokens therefore expire within the same few minutes about 24 hours later, and the re-logins queue behind the 1.2 second login gate, which serves two calls per bot.
 - The watcher has no re-login path. It handles `ApiError` as a log line and relies on the tick of an agent to replace the shared session object, which `agent.session` returns. That the watcher then sees the new token is read from the code and not observed.
-- `saga_rate_step` has no lower bound, and the saga median changes only when a bid is confirmed. A slow spell can therefore leave the saga rate low until bids confirm fast again, see [director.md](director.md).
+- A gateway outage longer than 10 minutes restarts the fleet while the gateway is still down. A bot whose login fails is skipped until the next restart, and the fleet then treats its old auctions as human ones.
 - `Persona.bot_war_cap` and `Persona.rarity_taste` are drawn and never read, they only consume random draws. The `knobs` parameter of `value_of` is unused, and `leave_warehouse` is defined and never called.
 - Bot money is minted. A bot below its top-up threshold calls the bot-only `POST /api/wallets/funds`, so a fleet that trades with itself adds currency, and nothing removes it. [performance.md](../performance.md) measured 278 thousand added in ten minutes through the `topups` counter.
 - The ledger and the summary sums are bounded by the ledger capacity of 100, not by the 500 the summary asks for.

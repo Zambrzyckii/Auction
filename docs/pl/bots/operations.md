@@ -22,8 +22,8 @@ Ten rozdział jest dla osoby, która uruchamia flotę. Opisuje, jak ładowana je
 | Tabela | Klucze | Działanie |
 |---|---|---|
 | `[fleet]` | `size`, `seed`, `startup_ramp_s` | liczba botów, ziarno person i rozrzut pierwszych ticków |
-| `[gateway]` | `url` | bazowy URL gatewaya |
-| `[budget]` | `rate_per_s`, `burst`, `login_interval_s`, `saga_rate_per_s`, `saga_burst` | kubełek żądań, bramka logowania i kubełek sag |
+| `[gateway]` | `url`, `stall_timeout_s` | bazowy URL gatewaya i cisza, po której proces się kończy |
+| `[budget]` | `rate_per_s`, `burst`, `login_interval_s`, `saga_rate_per_s`, `saga_rate_min_per_s`, `saga_burst` | kubełek żądań, bramka logowania i kubełek sag |
 | `[amqp]` | `host`, `port`, `user`, `vhost`, `exchange`, `queue_prefix`, `message_ttl_ms`, `queue_expires_ms`, `prefetch` | połączenie z brokerem i kolejka floty |
 | `[secrets]` | `api_key_file`, `amqp_password_file` | dwa pliki sekretów |
 | `[market]` | `resync_interval_s`, `prune_after_s` | okres resynchronizacji i horyzont czyszczenia |
@@ -63,7 +63,7 @@ Plik Compose ma też profil `loadtest` dla scenariuszy k6. Scenariusze celują b
 
 ## Produkcja
 
-[`compose.production.yaml`](../../../compose.production.yaml) nadpisuje usługę. Usuwa build i używa obrazu `ghcr.io/zambrzyckii/auction-bots` z tagiem `IMAGE_TAG`, resetuje profile do pustej listy, więc flota startuje bez żadnego profilu, i przypina `BOTS_FLEET_SIZE` do 100. Komenda wdrożenia w [`Infrastructure/deploy/deploy`](../../../Infrastructure/deploy/deploy) pobiera obrazy i uruchamia `up -d --wait` z limitem 300 sekund, a gdy to się nie uda, wraca do poprzedniego commita. Drogę od commita do hosta opisuje [deployment.md](../deployment.md).
+[`compose.production.yaml`](../../../compose.production.yaml) nadpisuje usługę. Usuwa build i używa obrazu `ghcr.io/zambrzyckii/auction-bots` z tagiem `BOTS_IMAGE_TAG`, a gdy jest pusty, z `IMAGE_TAG`, resetuje profile do pustej listy, więc flota startuje bez żadnego profilu, i przypina `BOTS_FLEET_SIZE` do 100. Komenda wdrożenia w [`Infrastructure/deploy/deploy`](../../../Infrastructure/deploy/deploy) pobiera obrazy i uruchamia `up -d --wait` z limitem 300 sekund, a gdy to się nie uda, wraca do poprzedniego commita. `BOTS_IMAGE_TAG` nazywa zawartość `Bots/`, więc wdrożenie, które nie dotyka floty, zostawia jej kontener w spokoju. Drogę od commita do hosta opisuje [deployment.md](../deployment.md).
 
 ## CI
 

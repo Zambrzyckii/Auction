@@ -22,8 +22,8 @@ This chapter is for the person who runs the fleet. It covers how the configurati
 | Table | Keys | Effect |
 |---|---|---|
 | `[fleet]` | `size`, `seed`, `startup_ramp_s` | the number of bots, the seed of the personas and the spread of the first ticks |
-| `[gateway]` | `url` | the base URL of the gateway |
-| `[budget]` | `rate_per_s`, `burst`, `login_interval_s`, `saga_rate_per_s`, `saga_burst` | the request bucket, the login gate and the saga bucket |
+| `[gateway]` | `url`, `stall_timeout_s` | the base URL of the gateway and the silence after which the process exits |
+| `[budget]` | `rate_per_s`, `burst`, `login_interval_s`, `saga_rate_per_s`, `saga_rate_min_per_s`, `saga_burst` | the request bucket, the login gate and the saga bucket |
 | `[amqp]` | `host`, `port`, `user`, `vhost`, `exchange`, `queue_prefix`, `message_ttl_ms`, `queue_expires_ms`, `prefetch` | the broker connection and the fleet's queue |
 | `[secrets]` | `api_key_file`, `amqp_password_file` | the two secret files |
 | `[market]` | `resync_interval_s`, `prune_after_s` | the resync period and the pruning horizon |
@@ -63,7 +63,7 @@ The Compose file also has a profile `loadtest` for the k6 scenarios. The scenari
 
 ## Production
 
-[`compose.production.yaml`](../../../compose.production.yaml) overrides the service. It removes the build and uses the image `ghcr.io/zambrzyckii/auction-bots` with the tag `IMAGE_TAG`, it resets the profiles to an empty list so the fleet starts without any profile, and it pins `BOTS_FLEET_SIZE` to 100. The deploy command in [`Infrastructure/deploy/deploy`](../../../Infrastructure/deploy/deploy) pulls the images and runs `up -d --wait` with a timeout of 300 seconds, and it rolls back to the previous commit when that fails. The path from a commit to the host is described in [deployment.md](../deployment.md).
+[`compose.production.yaml`](../../../compose.production.yaml) overrides the service. It removes the build and uses the image `ghcr.io/zambrzyckii/auction-bots` with the tag `BOTS_IMAGE_TAG`, or `IMAGE_TAG` when that is empty, it resets the profiles to an empty list so the fleet starts without any profile, and it pins `BOTS_FLEET_SIZE` to 100. The deploy command in [`Infrastructure/deploy/deploy`](../../../Infrastructure/deploy/deploy) pulls the images and runs `up -d --wait` with a timeout of 300 seconds, and it rolls back to the previous commit when that fails. `BOTS_IMAGE_TAG` names the content of `Bots/`, so a deploy that does not touch the fleet leaves its container running. The path from a commit to the host is described in [deployment.md](../deployment.md).
 
 ## CI
 

@@ -17,13 +17,13 @@ Diagram pokazuje, jak push do `main` staje się działającym stosem produkcyjny
   <img alt="Diagram: ścieżka wdrożenia produkcyjnego" src="../diagrams/deployment-01-production-path.svg">
 </picture>
 
-CI wypycha trzy obrazy do GHCR (`auction`, `auction-gateway` i `auction-bots`) i wysyła sha commita przez SSH do wymuszonej komendy, czyli skryptu wdrożeniowego na hoście produkcyjnym, który pobiera obrazy z tym sha i uruchamia stos. Gracze trafiają po HTTPS do Caddy krawędzi, który działa na hoście poza repozytorium, terminuje TLS i przekazuje ruch do gatewaya nginx na `127.0.0.1:8080`. W stosie gateway siedzi w sieci `edge`, api i boty w obu sieciach, a PostgreSQL za PgBouncerem, `pgbackup` i `restic` w sieci `data`. `pgbackup` robi codzienny zrzut bazy prosto z postgresa, omijając PgBouncera, a `restic` kopiuje zrzuty i awatary do Backblaze B2 co 24 godziny. Usługi telemetrii, narysowane przerywaną linią, pozostają wyłączone, dopóki nie uruchomi ich profil `observability`. Numerowane kroki poniżej prowadzą jeden push przez CI i host.
+CI wypycha trzy obrazy do GHCR (`auction`, `auction-gateway` i `auction-bots`) i wysyła sha commita przez SSH do wymuszonej komendy, czyli skryptu wdrożeniowego na hoście produkcyjnym, który pobiera api i gateway z tym sha, a boty według zawartości `Bots/`, i uruchamia stos. Gracze trafiają po HTTPS do Caddy krawędzi, który działa na hoście poza repozytorium, terminuje TLS i przekazuje ruch do gatewaya nginx na `127.0.0.1:8080`. W stosie gateway siedzi w sieci `edge`, api i boty w obu sieciach, a PostgreSQL za PgBouncerem, `pgbackup` i `restic` w sieci `data`. `pgbackup` robi codzienny zrzut bazy prosto z postgresa, omijając PgBouncera, a `restic` kopiuje zrzuty i awatary do Backblaze B2 co 24 godziny. Usługi telemetrii, narysowane przerywaną linią, pozostają wyłączone, dopóki nie uruchomi ich profil `observability`. Numerowane kroki poniżej prowadzą jeden push przez CI i host.
 
 1. Każdy job z [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) uruchamia się przy pushu do `main`.
-2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest` i sha commita. Job to trzynożny matrix: noga, której źródeł (kontekstu builda plus pliku workflow) push nie dotknął, przetagowuje obraz poprzedniego commita pod nowe sha zamiast budować.
+2. `image` publikuje `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, gateway nginx z bundlem Angulara zbudowanym z `Frontend/`, oraz `ghcr.io/zambrzyckii/auction-bots`, flotę botów rynkowych zbudowaną z `Bots/`, każdy z tagami `latest`, sha commita i `tree-<hash>`, gdzie hash to identyfikator kontekstu builda w gicie (`git rev-parse HEAD:Bots`). Job to trzynożny matrix. Noga, która znajdzie opublikowany obraz `tree-<hash>`, taguje go nowym sha zamiast budować.
 3. `deploy` czeka na każdy job testowy i na `image`, a potem działa w środowisku GitHub `production`, które przyjmuje wdrożenia tylko z `main`. Naraz działa jedno wdrożenie (grupa concurrency `deploy-production`), a job poddaje się po 15 minutach.
 4. Job ładuje klucz wdrożeniowy do `ssh-agent`, więc klucz nigdy nie trafia na dysk runnera, zapisuje klucze hosta z sekretu do `known_hosts` i wysyła `auctions <sha>` przez SSH.
-5. Host przełącza się na commit, pobiera obrazy z tym samym sha i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.
+5. Host przełącza się na commit, pobiera api i gateway z tym samym sha, a boty z tagiem `tree-<hash>` tego commita, i uruchamia stos. Jeśli cokolwiek zawiedzie, uruchamia ponownie poprzedni commit.
 6. Job wywołuje `https://auction-game.com/health/ready` przez `curl --fail`, z maksymalnie 10 ponowieniami co 6 sekund. To sprawdza drogę z internetu przez DNS, TLS i krawędziowego Caddy'ego, której własne `up --wait` hosta nie widzi. Błąd oznacza run na czerwono, ale niczego nie cofa.
 
 ## Komenda wdrożenia
@@ -36,8 +36,8 @@ Komenda ma postać `<app> <sha>`. Nazwa aplikacji może zawierać tylko małe li
 |---|---|
 | blokada | `flock` na `/srv/<app>/.lock`, więc dwa wdrożenia jednej aplikacji nigdy się nie nakładają |
 | checkout | `git fetch --prune origin` i `git checkout --detach <sha>` w `/srv/<app>/repo` |
-| start | `docker compose -p <app> -f compose.yaml -f compose.production.yaml` z `IMAGE_TAG=<sha>`, najpierw `pull`, potem `up -d --wait --wait-timeout 300 --remove-orphans` |
-| rollback | przy każdej awarii checkout poprzedniego commita i to samo `up` z jego sha |
+| start | `docker compose -p <app> -f compose.yaml -f compose.production.yaml` z `IMAGE_TAG=<sha>` i `BOTS_IMAGE_TAG=tree-<hash katalogu Bots/>`, najpierw `pull`, potem `up -d --wait --wait-timeout 300 --remove-orphans` |
+| rollback | przy każdej awarii checkout poprzedniego commita i to samo `up` z jego sha i jego tagiem botów |
 
 Oba pliki Compose pochodzą z katalogu głównego repozytorium albo z `deploy/`, gdy w katalogu głównym nie ma `compose.yaml`. Skrypt sprawdza to po każdym checkoucie, więc rollback używa układu commita, do którego wraca.
 
@@ -61,7 +61,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 - `otel-collector`, `prometheus`, `tempo` i `grafana` przechodzą za profil `observability` i startują tylko z `--profile observability`.
 - `pgbackup` sprawdza swoje zdrowie co 15 s zamiast co 5 minut z obrazu, więc `up --wait` nie utyka na pierwszej próbie.
 - `restic` dochodzi jako usługa tylko produkcyjna: raz na starcie, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do repozytorium restic poza hostem, na Backblaze B2, szyfrując po stronie klienta i trzymając 7 kopii dziennych, 4 tygodniowe i 6 miesięcznych ([operations.md](operations.md#kopie-poza-hostem)).
-- `bots` opuszcza profil `bots` (`profiles: !reset []`) i działa ze swojego obrazu GHCR, więc produkcyjny rynek zawsze ma flotę. Rozmiar jest przybity do 100 w nakładce zamiast interpolacji `BOTS_FLEET_SIZE`, żeby zabłąkany `.env` na hoście nie mógł go zmienić.
+- `bots` opuszcza profil `bots` (`profiles: !reset []`) i działa ze swojego obrazu GHCR, więc produkcyjny rynek zawsze ma flotę. Jego tag to `BOTS_IMAGE_TAG`, który nie zmienia się, dopóki nie zmieni się coś w `Bots/`, więc inne wdrożenia zostawiają w spokoju kontener i jego 100 sesji. Bez tej zmiennej tag wraca do `IMAGE_TAG`. Rozmiar jest przybity do 100 w nakładce zamiast interpolacji `BOTS_FLEET_SIZE`, żeby zabłąkany `.env` na hoście nie mógł go zmienić.
 
 ## Sekrety
 
@@ -98,7 +98,8 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 ## Znane ograniczenia
 
 - Krawędziowy Caddy to współdzielona infrastruktura hosta spoza tego repozytorium, więc TLS gry, jej certyfikat i przekierowanie `www` konfiguruje się na hoście, nie tutaj. Odbudowany host wymaga ręcznego przywrócenia bloku w Caddyfile.
-- Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
+- Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha i zawartością jego `Bots/`, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
+- Skrypt wdrożenia na hoście to kopia zainstalowana ręcznie, więc zmiana [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) działa dopiero po powtórzeniu kroku 3 z [Przygotowania hosta](#przygotowanie-hosta).
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
 
 ## Powiązane dokumenty

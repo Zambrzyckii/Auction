@@ -5,11 +5,12 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from sim.fake_market import FakeMarket
 from sim.scheduler import Scheduler
 
 from auction_bots.api.client import ClientStats
-from auction_bots.app import FleetSummary, run, summary_line
+from auction_bots.app import FleetSummary, run, summary_line, watch_for_stall
 from auction_bots.config import Settings, load_settings
 from auction_bots.director.knobs import Knobs
 from auction_bots.feed.dedupe import RecentIds
@@ -129,3 +130,68 @@ async def test_skipped_bot_does_not_block_the_start() -> None:
     await asyncio.wait_for(task, timeout=5.0)
 
     assert fake.user_count() == 10
+
+
+async def watch(stats: ClientStats, now: float, exits: list[int]) -> None:
+    stop = asyncio.Event()
+
+    def exit_process(code: int) -> None:
+        exits.append(code)
+        stop.set()
+
+    watchdog = asyncio.ensure_future(
+        watch_for_stall(
+            stats,
+            600.0,
+            stop,
+            check_interval_s=0.001,
+            clock=lambda: now,
+            exit_process=exit_process,
+        )
+    )
+    await asyncio.sleep(0.05)
+    stop.set()
+    await asyncio.wait_for(watchdog, timeout=1.0)
+
+
+async def test_a_silent_gateway_ends_the_process(caplog: pytest.LogCaptureFixture) -> None:
+    exits: list[int] = []
+
+    await watch(ClientStats(last_response_at=100.0), 701.0, exits)
+
+    assert exits == [1]
+    assert [record.silence_s for record in caplog.records if hasattr(record, "silence_s")] == [601]
+
+
+async def test_an_answering_gateway_keeps_the_process() -> None:
+    exits: list[int] = []
+
+    await watch(ClientStats(last_response_at=100.0), 699.0, exits)
+
+    assert exits == []
+
+
+async def test_the_watchdog_covers_the_login_phase(monkeypatch: pytest.MonkeyPatch) -> None:
+    watched: list[float] = []
+
+    async def record(stats: ClientStats, stall_timeout_s: float, stop: asyncio.Event) -> None:
+        watched.append(stall_timeout_s)
+
+    monkeypatch.setattr("auction_bots.app.watch_for_stall", record)
+    fake = fake_market()
+    logging_in = asyncio.Event()
+
+    async def hang(api_key: str, body: dict[str, str]) -> None:
+        logging_in.set()
+        await asyncio.Event().wait()
+
+    fake.provision_bot = hang
+    task = asyncio.ensure_future(
+        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer())
+    )
+    await asyncio.wait_for(logging_in.wait(), timeout=1.0)
+
+    assert watched == [600.0]
+
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)

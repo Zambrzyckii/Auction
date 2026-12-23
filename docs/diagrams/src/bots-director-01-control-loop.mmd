@@ -2,12 +2,12 @@ flowchart TB
 
     Market["Auction market through MarketState<br/>finished auctions and live listings"]:::client
     Ledger["OutcomeLedger<br/>human_bought, human_sold, human_won_war<br/>the last 50 are used, each with its margin"]:::client
-    Lat["Saga latencies<br/>fleet-wide deque of the last 200"]:::client
+    Lat["Saga latencies<br/>fleet-wide, since the last step"]:::client
 
     subgraph Step ["Director.step(), every interval_s = 60 s"]
         C["control_step<br/>needs 5 outcomes or more<br/>error = 0.15 - median margin<br/>no change when the error is within 0.03<br/>generosity += 0.5 x error, kept in 0 to 1"]:::client
         L["liveness_step<br/>under 20 live: listing_rate x 1.25<br/>over 30 live: listing_rate x 0.75<br/>kept in 1.0 to 10.0"]:::client
-        S["saga_rate_step<br/>median over 12 s: rate / 2<br/>median under 9 s: back to 0.5 r/s<br/>otherwise unchanged"]:::client
+        S["saga_rate_step<br/>median over 12 s: half, min 0.05<br/>median under 9 s: back to 0.5 r/s<br/>otherwise or no data: unchanged"]:::client
         K["Knobs.from_generosity<br/>buy_cap = 0.95 - 0.45 g<br/>sell_bonus = 1.0 + 0.6 g<br/>yield_base = 0.3 + 0.5 g<br/>listing_rate passes through"]:::client
     end
 

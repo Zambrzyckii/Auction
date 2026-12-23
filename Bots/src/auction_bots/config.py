@@ -14,6 +14,7 @@ class FleetSettings(BaseModel):
 
 class GatewaySettings(BaseModel):
     url: str
+    stall_timeout_s: float
 
 
 class BudgetSettings(BaseModel):
@@ -21,6 +22,7 @@ class BudgetSettings(BaseModel):
     burst: int
     login_interval_s: float
     saga_rate_per_s: float
+    saga_rate_min_per_s: float
     saga_burst: int
 
 

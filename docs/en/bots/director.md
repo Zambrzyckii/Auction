@@ -20,10 +20,10 @@ The diagram shows what `Director.step()` reads, the three steps it runs, the kno
   <img alt="Director control loop diagram" src="../../diagrams/bots-director-01-control-loop.svg">
 </picture>
 
-1. Three inputs feed the step. The ledger gives the last 50 human outcomes with their margins, the market state gives the live auctions, and a fleet-wide deque gives the last 200 saga latencies.
+1. Three inputs feed the step. The ledger gives the last 50 human outcomes with their margins, the market state gives the live auctions, and a fleet-wide deque gives the saga latencies collected since the last step.
 2. `control_step` needs at least 5 outcomes. It takes the error as the target margin 0.15 minus the median margin, leaves the generosity alone when the error is within the dead zone of 0.03, and otherwise adds half of the error and keeps the result between 0 and 1.
 3. `liveness_step` multiplies the listing rate by 1.25 when fewer than 20 auctions are live and by 0.75 when more than 30 are, and keeps the rate between 1.0 and 10.0.
-4. `saga_rate_step` halves the rate of the saga bucket when the median latency is over 12 seconds, restores 0.5 requests per second when it is under 9 seconds and changes nothing in between.
+4. `saga_rate_step` halves the rate of the saga bucket when the median latency is over 12 seconds, but never below 0.05 requests per second, restores 0.5 when it is under 9 seconds and changes nothing in between or without new latencies.
 5. `Knobs.from_generosity` turns the generosity into `buy_cap`, `sell_bonus` and `yield_base` and passes the listing rate through. The agents get all four values, and the watcher gets `buy_cap` and `yield_base`. The new rate goes to the saga bucket through `set_rate`.
 6. The dashed edges close the loop through the backend and the event feed. The bids and listings of the agents change the prices, which become new outcomes, each confirmed bid yields a saga latency, and the watcher adds `human_won_war` outcomes to the ledger.
 
@@ -48,7 +48,7 @@ A higher generosity is better for humans in all three formulas. A lower `buy_cap
 
 `liveness_step` aims to keep the number of live auctions between `active_listings_min` (20) and `active_listings_max` (30). The count is `len(state.active())`, which is every view in the market state, so it includes the auctions of human players and any views not yet pruned. The listing rate is a number of listings per minute for the whole fleet, starting at `listing_rate_start` 6.0 and bounded by `listing_rate_min` and `listing_rate_max`. The factors 1.25 and 0.75 are constants in the function.
 
-`saga_rate_step` protects the host's delivery pipeline. The saga bucket starts at `saga_rate_per_s` (0.5) with a burst of 5. A median latency above `saga_slow_p50_s` (12 seconds) halves the current rate, and one below `saga_fast_p50_s` (9 seconds) puts back the configured rate. The function has no lower bound. The median changes only when a bid is confirmed. A spell of slow confirmations halves the rate every minute, which slows the bids and with them the new latencies that could raise the rate again. That chain is a reading of the code and not an observed failure.
+`saga_rate_step` protects the host's delivery pipeline. The saga bucket starts at `saga_rate_per_s` (0.5) with a burst of 5. A median latency above `saga_slow_p50_s` (12 seconds) halves the current rate down to `saga_rate_min_per_s` (0.05), and one below `saga_fast_p50_s` (9 seconds) puts back the configured rate. The step clears the latencies it has read, so an old slow spell counts once, and a minute without a confirmed bid leaves the rate alone. Near the floor a step may see only one or two latencies, so a single slow bid can halve the rate and a single fast one restores it. Both rules follow from 2026-12-19, when a stalled fleet halved the rate every minute on a frozen median until it reached 0.
 
 ## Two saga medians
 
@@ -56,7 +56,7 @@ The fleet reports a saga median in two places, and they are not the same number.
 
 | Where | Window | Used for |
 |---|---|---|
-| `Director._latencies` | one deque of the last 200 latencies of the whole fleet | `saga_rate_step` |
+| `Director._latencies` | the latencies of the whole fleet since the last step, at most 200 | `saga_rate_step` |
 | `saga_p50_s` in the `fleet summary` line | the last 20 latencies of each agent, pooled | the log line only |
 
 Each agent reports the latency of a confirmed bid to the director through `on_saga_latency`, and also keeps its own list. The latency is the time from just before the bid request, after the saga bucket, to the moment the state saw the confirming `BidPlaced` event. A reader who compares the summary with the director's decisions should keep the two windows in mind.
