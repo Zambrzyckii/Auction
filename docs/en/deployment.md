@@ -20,7 +20,7 @@ The diagram shows how a push to `main` becomes the running production stack and 
 CI pushes the three images to GHCR (`auction`, `auction-gateway` and `auction-bots`) and sends the commit sha over SSH to the forced command, the deploy script on the production host, which pulls the images at that sha and starts the stack. Players arrive over HTTPS at the edge Caddy, which runs on the host outside the repository, terminates TLS and proxies to the nginx gateway on `127.0.0.1:8080`. Inside the stack the gateway sits on the `edge` network, the api and the bots on both networks, and PostgreSQL behind PgBouncer, `pgbackup` and `restic` on the `data` network. `pgbackup` dumps the database daily straight to postgres, bypassing PgBouncer, and `restic` copies the dumps and the avatars to Backblaze B2 every 24 hours. The telemetry services, drawn dashed, stay off unless the `observability` profile starts them. The numbered steps below follow one push through CI and the host.
 
 1. Every job of [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on the push to `main`.
-2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest` and with the commit sha. The job is a three-leg matrix: a leg whose sources (its build context plus the workflow file) the push left untouched retags the previous commit's image under the new sha instead of rebuilding.
+2. `image` pushes `ghcr.io/zambrzyckii/auction`, `ghcr.io/zambrzyckii/auction-gateway`, the nginx gateway with the Angular bundle built from `Frontend/`, and `ghcr.io/zambrzyckii/auction-bots`, the market bot fleet built from `Bots/`, each tagged `latest`, with the commit sha and with `tree-<hash>`, where the hash is git's id of the build context (`git rev-parse HEAD:Bots`). The job is a three-leg matrix. A leg that finds its `tree-<hash>` image published tags it with the new sha instead of rebuilding.
 3. `deploy` waits for every test job and for `image`, then runs in the GitHub environment `production`, which accepts deployments from `main` only. One deployment runs at a time (concurrency group `deploy-production`) and the job gives up after 15 minutes.
 4. The job loads the deploy key into `ssh-agent`, so the key never lands on the runner's disk, writes the host keys from a secret into `known_hosts` and sends `auctions <sha>` over SSH.
 5. The host checks out the commit, pulls the images with the same sha and starts the stack. If anything fails, it starts the previous commit again.
@@ -36,8 +36,8 @@ The command is `<app> <sha>`. The app name may hold only lowercase letters, digi
 |---|---|
 | lock | `flock` on `/srv/<app>/.lock`, so two deployments of one app never overlap |
 | checkout | `git fetch --prune origin` and `git checkout --detach <sha>` in `/srv/<app>/repo` |
-| start | `docker compose -p <app> -f compose.yaml -f compose.production.yaml` with `IMAGE_TAG=<sha>`, first `pull`, then `up -d --wait --wait-timeout 300 --remove-orphans` |
-| rollback | on any failure, checkout of the previous commit and the same `up` with its sha |
+| start | `docker compose -p <app> -f compose.yaml -f compose.production.yaml` with `IMAGE_TAG=<sha>` and `BOTS_IMAGE_TAG=tree-<hash of Bots/>`, first `pull`, then `up -d --wait --wait-timeout 300 --remove-orphans` |
+| rollback | on any failure, checkout of the previous commit and the same `up` with its sha and its bots tag |
 
 Both Compose files come from the repository root, or from `deploy/` when the root has no `compose.yaml`. The script looks again after every checkout, so a rollback uses the layout of the commit it returns to.
 
@@ -47,6 +47,8 @@ Both Compose files come from the repository root, or from `deploy/` when the roo
 | 1 | the deployment failed and the previous commit was started again |
 | 2 | the command was rejected |
 | 3 | another deployment of the same app is running |
+
+[`Infrastructure/deploy/test.sh`](../../Infrastructure/deploy/test.sh) runs the script in CI against two stand-in containers and checks that a commit without bot changes keeps the bots container, that a commit with them replaces it and that a rollback restores the previous image.
 
 When the rollback fails as well, the script stops at that command and exits with its code, and the job log shows which step it was.
 
@@ -61,7 +63,7 @@ When the rollback fails as well, the script stops at that command and exits with
 - `otel-collector`, `prometheus`, `tempo` and `grafana` move behind the `observability` profile and start only with `--profile observability`.
 - `pgbackup` probes its health every 15 s instead of the image's 5 minutes, so `up --wait` does not stall on its first probe.
 - `restic` joins as a production-only service: once at start and then every 24 hours it copies the `pgbackups` and `seaweeddata` volumes to an off-host restic repository on Backblaze B2, encrypted client side, keeping 7 daily, 4 weekly and 6 monthly snapshots ([operations.md](operations.md#off-host-copies)).
-- `bots` leaves the `bots` profile (`profiles: !reset []`) and runs its GHCR image, so the production market always has the fleet. The size is pinned to 100 in the override instead of the `BOTS_FLEET_SIZE` interpolation, so a stray `.env` on the host cannot resize it.
+- `bots` leaves the `bots` profile (`profiles: !reset []`) and runs its GHCR image, so the production market always has the fleet. Its tag is `BOTS_IMAGE_TAG`, which stays the same until something in `Bots/` changes, so other deployments leave the container and its 100 sessions alone. Without that variable the tag falls back to `IMAGE_TAG`. The size is pinned to 100 in the override instead of the `BOTS_FLEET_SIZE` interpolation, so a stray `.env` on the host cannot resize it.
 
 ## Secrets
 
@@ -98,7 +100,8 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 ## Known limitations
 
 - The edge Caddy is shared host infrastructure outside this repository, so the game's TLS, its certificate and the `www` redirect are configured on the host, not here. A rebuilt host needs the Caddyfile block restored by hand.
-- The rollback starts the previous commit with the images tagged by its sha, so it relies on every deployed commit coming from `main`, where CI pushes those images.
+- The rollback starts the previous commit with the images tagged by its sha and by its `Bots/` content, so it relies on every deployed commit coming from `main`, where CI pushes those images.
+- The deploy script on the host is a copy installed by hand, so a change of [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) takes effect only after step 3 of [Preparing a host](#preparing-a-host) is repeated.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
 
 ## Related documents

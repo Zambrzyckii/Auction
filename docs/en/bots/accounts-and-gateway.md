@@ -49,12 +49,12 @@ A skipped bot is marked in the registry through `skip`, so `FleetRegistry.comple
 
 ## GatewayClient
 
-`GatewayClient` implements the `MarketApi` protocol and funnels every call through `_send`. The client has a 10 second timeout, and `ClientStats` counts `requests`, `rate_limited`, `conflicts` and `unavailable`. Each pass of the loop in `_send` takes these steps.
+`GatewayClient` implements the `MarketApi` protocol and funnels every call through `_send`. The client has a 10 second timeout, and `ClientStats` counts `requests`, `rate_limited`, `conflicts` and `unavailable` and keeps the time of the last response. Each pass of the loop in `_send` takes these steps.
 
 1. When the call is marked `through_login_gate`, which only `provision_bot` and `login` are, it waits for the `LoginGate`.
-2. It acquires one token from the request bucket.
-3. It sends the request with the bearer token or the extra headers.
-4. A transport error or a status of 500 and above counts as unavailable and retries after 1, 2 and 4 seconds, and the fourth failure raises `ApiUnavailable`.
+2. It waits for one of the 20 places in flight and then acquires one token from the request bucket.
+3. It sends the request with the bearer token or the extra headers. Any response, also a 502, moves `last_response_at`. The place is free again before a retry waits.
+4. A transport error or a status of 500 and above counts as unavailable and retries after 1, 2 and 4 seconds, and the fourth failure raises `ApiUnavailable`. When the fourth failure is a transport error, the client logs `gateway unreachable` with the class of the error.
 5. A 429 counts as rate limited and retries up to 3 times after the `Retry-After` header, or after 1 second when it is missing or not a number, and then raises `RateLimited`.
 6. Any other status of 400 and above raises a typed error, and a 409 is counted in `conflicts` first.
 
@@ -75,15 +75,18 @@ The 409 subtypes depend on the English wording of the host's messages, for examp
 
 ## The two buckets and the login gate
 
-[`TokenBucket`](../../../Bots/src/auction_bots/api/budget.py) holds up to `burst` tokens and refills at `rate` per second. `acquire` takes one token or sleeps for the time one needs, in slices of at most 5 seconds. `set_rate` first refills at the old rate and then switches, which is the lever the director pulls on the saga bucket. `LoginGate` allows one passage per `interval_s` and makes every other caller sleep until the next slot.
+[`TokenBucket`](../../../Bots/src/auction_bots/api/budget.py) holds up to `burst` tokens and refills at `rate` per second. `acquire` takes one token or sleeps for the time one needs, in slices of at most 5 seconds. `set_rate` first refills at the old rate and then switches, which is the lever the director pulls on the saga bucket. At a rate of 0 `acquire` waits in 5 second slices until the rate changes. `LoginGate` allows one passage per `interval_s` and makes every other caller sleep until the next slot.
 
 | Gate | Configuration | Value | Who passes it |
 |---|---|---|---|
 | request bucket | `[budget] rate_per_s`, `burst` | 45 per second, burst 60 | every request of the `GatewayClient` |
+| places in flight | `max_in_flight` of `GatewayClient` | 20 | every request of the `GatewayClient` |
 | login gate | `[budget] login_interval_s` | 1.2 seconds | `provision_bot` and `login` |
 | saga bucket | `[budget] saga_rate_per_s`, `saga_burst` | 0.5 per second, burst 5 | bids, listings and sales to the shop of the agents |
 
 The request bucket belongs to the client and the saga bucket is a separate object created in `run`, which only agents acquire and only the director steers. Minting an item and the watcher's joins and raises do not pass the saga bucket. A join does start the entry-lock saga on the host ([`JoinWarehouseWarCommandHandler`](../../../Backend/src/AuctionServer.Modules.Warehouses/Application/Command/JoinWarehouseWar/JoinWarehouseWarCommandHandler.cs)), so the saga bucket is not the whole bound of the load that reaches the delivery pipeline.
+
+The request bucket bounds how many requests start per second, and the places in flight bound how many wait for an answer. The second bound must stay below the 100 connections of the httpx pool. httpcore 1.0.9 loses a pool slot for good when a request that queues for a connection times out just as it is given one, and a pool without slots answers every call with `PoolTimeout` until the process restarts. With at most 20 requests in flight no request ever queues in the pool. The agents help by sharing one wallet request per bot, because after a start no bot knows its wallet and the first resync wakes all of them for every live auction.
 
 ## The gateway zones
 

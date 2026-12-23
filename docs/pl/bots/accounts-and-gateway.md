@@ -49,12 +49,12 @@ Pominięty bot jest zaznaczany w rejestrze przez `skip`, więc `FleetRegistry.co
 
 ## GatewayClient
 
-`GatewayClient` implementuje protokół `MarketApi` i przepuszcza każde wywołanie przez `_send`. Klient ma timeout 10 sekund, a `ClientStats` liczy `requests`, `rate_limited`, `conflicts` i `unavailable`. Każdy obrót pętli w `_send` wykonuje te kroki.
+`GatewayClient` implementuje protokół `MarketApi` i przepuszcza każde wywołanie przez `_send`. Klient ma timeout 10 sekund, a `ClientStats` liczy `requests`, `rate_limited`, `conflicts` i `unavailable` oraz pamięta czas ostatniej odpowiedzi. Każdy obrót pętli w `_send` wykonuje te kroki.
 
 1. Gdy wywołanie jest oznaczone `through_login_gate`, co dotyczy tylko `provision_bot` i `login`, czeka na `LoginGate`.
-2. Pobiera jeden token z kubełka żądań.
-3. Wysyła żądanie z tokenem bearer albo dodatkowymi nagłówkami.
-4. Błąd transportu albo status 500 i wyżej liczy się jako niedostępność i ponawia po 1, 2 i 4 sekundach, a czwarta porażka rzuca `ApiUnavailable`.
+2. Czeka na jedno z 20 miejsc dla żądań w toku, a potem pobiera jeden token z kubełka żądań.
+3. Wysyła żądanie z tokenem bearer albo dodatkowymi nagłówkami. Każda odpowiedź, także 502, przesuwa `last_response_at`. Miejsce jest znów wolne, zanim zacznie się czekanie na ponowienie.
+4. Błąd transportu albo status 500 i wyżej liczy się jako niedostępność i ponawia po 1, 2 i 4 sekundach, a czwarta porażka rzuca `ApiUnavailable`. Gdy czwartą porażką jest błąd transportu, klient loguje `gateway unreachable` z klasą błędu.
 5. 429 liczy się jako ograniczenie tempa i ponawia do 3 razy po czasie z nagłówka `Retry-After`, albo po 1 sekundzie, gdy go brak lub nie jest liczbą, a potem rzuca `RateLimited`.
 6. Każdy inny status 400 i wyżej rzuca typowany błąd, a 409 jest najpierw liczone w `conflicts`.
 
@@ -75,15 +75,18 @@ Podtypy 409 zależą od angielskiego brzmienia komunikatów hosta, na przykład 
 
 ## Dwa kubełki i bramka logowania
 
-[`TokenBucket`](../../../Bots/src/auction_bots/api/budget.py) trzyma do `burst` tokenów i uzupełnia je z tempem `rate` na sekundę. `acquire` bierze jeden token albo śpi tyle, ile jeden potrzebuje, w kawałkach najwyżej 5 sekund. `set_rate` najpierw uzupełnia tokeny po starym tempie, a potem je przełącza, i to jest dźwignia, za którą ciągnie dyrektor w kubełku sag. `LoginGate` pozwala na jedno przejście na `interval_s` i każdego innego wołającego usypia do następnego slotu.
+[`TokenBucket`](../../../Bots/src/auction_bots/api/budget.py) trzyma do `burst` tokenów i uzupełnia je z tempem `rate` na sekundę. `acquire` bierze jeden token albo śpi tyle, ile jeden potrzebuje, w kawałkach najwyżej 5 sekund. `set_rate` najpierw uzupełnia tokeny po starym tempie, a potem je przełącza, i to jest dźwignia, za którą ciągnie dyrektor w kubełku sag. Przy tempie 0 `acquire` czeka w kawałkach po 5 sekund, aż tempo się zmieni. `LoginGate` pozwala na jedno przejście na `interval_s` i każdego innego wołającego usypia do następnego slotu.
 
 | Bramka | Konfiguracja | Wartość | Kto przez nią przechodzi |
 |---|---|---|---|
 | kubełek żądań | `[budget] rate_per_s`, `burst` | 45 na sekundę, zapas 60 | każde żądanie `GatewayClient` |
+| miejsca w toku | `max_in_flight` w `GatewayClient` | 20 | każde żądanie `GatewayClient` |
 | bramka logowania | `[budget] login_interval_s` | 1,2 sekundy | `provision_bot` i `login` |
 | kubełek sag | `[budget] saga_rate_per_s`, `saga_burst` | 0,5 na sekundę, zapas 5 | oferty, wystawienia i sprzedaże do sklepu agentów |
 
 Kubełek żądań należy do klienta, a kubełek sag to osobny obiekt tworzony w `run`, który tylko agenci pobierają i tylko dyrektor steruje. Mintowanie przedmiotu oraz dołączenia i podbicia watchera nie przechodzą przez kubełek sag. Dołączenie startuje na hoście sagę blokady wpisowego ([`JoinWarehouseWarCommandHandler`](../../../Backend/src/AuctionServer.Modules.Warehouses/Application/Command/JoinWarehouseWar/JoinWarehouseWarCommandHandler.cs)), więc kubełek sag nie jest całą granicą obciążenia, które trafia do potoku doręczania.
+
+Kubełek żądań ogranicza, ile żądań startuje na sekundę, a miejsca w toku ograniczają, ile czeka na odpowiedź. Ta druga granica musi być niższa niż 100 połączeń puli httpx. httpcore 1.0.9 bezpowrotnie traci miejsce w puli, gdy żądaniu czekającemu na połączenie skończy się czas dokładnie w chwili, w której je dostaje, a pula bez miejsc odpowiada na każde wywołanie `PoolTimeout` aż do restartu procesu. Przy najwyżej 20 żądaniach w toku żadne nie czeka w kolejce puli. Pomagają też agenci, bo jeden bot ma jedno wspólne zapytanie o portfel. Po starcie żaden bot nie zna swojego portfela, a pierwsza resynchronizacja budzi wszystkie dla każdej żywej aukcji.
 
 ## Strefy gatewaya
 
