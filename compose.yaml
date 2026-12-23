@@ -157,6 +157,7 @@ services:
       - redis_password
       - jwt_key
       - bots_api_key
+      - keycloak_api_client
     networks:
       - data
     depends_on:
@@ -180,6 +181,7 @@ services:
       - redis_password
       - jwt_key
       - bots_api_key
+      - keycloak_api_client
     networks:
       - data
     depends_on:
@@ -291,6 +293,10 @@ services:
       RateLimiting__Uploads__TokenLimit: "3"
       RateLimiting__Uploads__TokensPerPeriod: "1"
       RateLimiting__Uploads__PeriodSeconds: "10"
+      Oidc__Enabled: "true"
+      Oidc__Authority: "http://localhost:8080/auth/realms/auctionserver"
+      Oidc__MetadataAddress: "http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration"
+      Oidc__AdminClientId: "api-service"
       Vault__Enabled: "true"
       Vault__Address: "http://vault:8200"
       Vault__RoleIdFile: "/vault/credentials/role-id"

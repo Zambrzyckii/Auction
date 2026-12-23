@@ -15,6 +15,7 @@ services:
     image: ghcr.io/zambrzyckii/auction:${IMAGE_TAG:?IMAGE_TAG is required}
     environment:
       Observability__Enabled: "false"
+      Oidc__Authority: "https://auction-game.com/auth/realms/auctionserver"
 
   keycloak:
     environment:
