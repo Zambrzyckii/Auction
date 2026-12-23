@@ -7,7 +7,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Web;
+using AuctionServer.Api.Tests.IntegrationTests.Gateway;
 using AuctionServer.TestSupport;
+using Docker.DotNet.Models;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
@@ -39,6 +41,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
     private readonly INetwork _network;
     private readonly PostgreSqlContainer _postgres;
     private readonly IContainer _keycloak;
+    private readonly IContainer _gateway;
 
     public KeycloakFixture()
     {
@@ -49,7 +52,14 @@ public sealed class KeycloakFixture : IAsyncLifetime
         HealthStartPeriod = ComposeStartPeriod(service);
         SpaOrigin = environment["SPA_ORIGIN"];
 
-        _network = new NetworkBuilder().Build();
+        // Keycloak trusts forwarded headers only from the compose edge subnet, so the test
+        // network takes that subnet and the gateway is a trusted proxy here as well.
+        _network = new NetworkBuilder()
+            .WithCreateParameterModifier(network => network.IPAM = new IPAM
+            {
+                Config = [new IPAMConfig { Subnet = environment["KC_PROXY_TRUSTED_ADDRESSES"] }]
+            })
+            .Build();
         _postgres = new PostgreSqlBuilder(TestDatabase.Image)
             .WithNetwork(_network)
             .WithNetworkAliases("postgres")
@@ -63,6 +73,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
         var keycloak = new ContainerBuilder(ComposeImage(compose))
             .WithNetwork(_network)
+            .WithNetworkAliases("keycloak")
             .WithCommand("start", "--import-realm")
             .WithEnvironment(environment)
             .WithEnvironment("KC_DB_PASSWORD", DatabasePassword)
@@ -80,11 +91,14 @@ public sealed class KeycloakFixture : IAsyncLifetime
             keycloak = keycloak.WithResourceMapping(File.ReadAllBytes(jar), $"/opt/keycloak/providers/{Path.GetFileName(jar)}");
 
         _keycloak = keycloak.Build();
+        _gateway = GatewayFixture.CreateGateway(_network);
     }
 
     public string PublicIssuer { get; }
 
     public Uri BaseAddress => new($"http://{_keycloak.Hostname}:{_keycloak.GetMappedPublicPort(HttpPort)}/auth/");
+
+    public Uri GatewayAddress => new($"http://{_gateway.Hostname}:{_gateway.GetMappedPublicPort(80)}/auth/");
 
     public TimeSpan StartupTime { get; private set; }
 
@@ -117,14 +131,15 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["password"] = password
     });
 
-    public async Task<JsonElement> RequestPlayerTokenAsync(string email, string password)
+    public async Task<JsonElement> RequestPlayerTokenAsync(string email, string password, Uri? entry = null)
     {
+        entry ??= BaseAddress;
         var redirectUri = $"{SpaOrigin}/";
         var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         {
-            BaseAddress = BaseAddress
+            BaseAddress = entry
         };
 
         var page = await browser.GetAsync(
@@ -138,7 +153,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
         // The form posts to the public address, while the test reaches Keycloak on a mapped port.
         // Keycloak marks its cookies Secure on localhost, which CookieContainer would not send over http.
         var login = new HttpRequestMessage(
-            HttpMethod.Post, new Uri(BaseAddress, new Uri(WebUtility.HtmlDecode(form.Groups[1].Value)).PathAndQuery))
+            HttpMethod.Post, new Uri(entry, new Uri(WebUtility.HtmlDecode(form.Groups[1].Value)).PathAndQuery))
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["username"] = email, ["password"] = password })
         };
@@ -148,14 +163,17 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
         var code = HttpUtility.ParseQueryString(redirect.Headers.Location!.Query)["code"]
             ?? throw new InvalidOperationException($"Login did not return a code: {redirect.Headers.Location}");
-        return await RequestTokenAsync(new()
-        {
-            ["grant_type"] = "authorization_code",
-            ["client_id"] = "game-spa",
-            ["code"] = code,
-            ["redirect_uri"] = redirectUri,
-            ["code_verifier"] = verifier
-        });
+        var exchange = await browser.PostAsync($"realms/{Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code",
+                ["client_id"] = "game-spa",
+                ["code"] = code,
+                ["redirect_uri"] = redirectUri,
+                ["code_verifier"] = verifier
+            }));
+        await EnsureAsync(exchange, HttpStatusCode.OK, "Code exchange");
+        return await exchange.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     public async Task CreateUserAsync(Guid publicUserId, string email, string role, object credential)
@@ -202,10 +220,12 @@ public sealed class KeycloakFixture : IAsyncLifetime
         }
 
         StartupTime = DateTime.UtcNow - _keycloak.StartedTime;
+        await _gateway.StartAsync();
     }
 
     public async Task DisposeAsync()
     {
+        await _gateway.DisposeAsync();
         await _keycloak.DisposeAsync();
         await _postgres.DisposeAsync();
         await _network.DisposeAsync();

@@ -32,8 +32,13 @@ public class GatewayFixture : IAsyncLifetime
                 .Build();
         }
 
-        _gateway = new ContainerBuilder(GatewayImage())
-            .WithNetwork(_network)
+        _gateway = CreateGateway(_network);
+    }
+
+    internal static IContainer CreateGateway(INetwork network)
+    {
+        return new ContainerBuilder(GatewayImage())
+            .WithNetwork(network)
             .WithNetworkAliases(GatewayAlias)
             .WithEnvironment("NGINX_ENTRYPOINT_QUIET_LOGS", "1")
             .WithResourceMapping(
