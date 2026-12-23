@@ -161,6 +161,38 @@ async def test_the_client_recovers_after_a_slow_gateway() -> None:
     server.close()
 
 
+async def test_only_a_response_moves_the_last_response_time() -> None:
+    now = 100.0
+    answers: list[httpx.Response | None] = [None, httpx.Response(502), httpx.Response(200, json=[])]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal now
+        now += 10.0
+        answer = answers.pop(0)
+        if answer is None:
+            raise httpx.ConnectError("")
+        return answer
+
+    seen: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        seen.append(client.stats.last_response_at)
+
+    client = GatewayClient(
+        "http://gateway",
+        TokenBucket(rate=10_000, burst=10_000),
+        FakeGate(),
+        transport=httpx.MockTransport(handler),
+        sleep=sleep,
+        clock=lambda: now,
+    )
+
+    await client.get_inventory("token")
+
+    assert seen == [100.0, 120.0]
+    assert client.stats.last_response_at == 130.0
+
+
 async def test_a_transport_error_logs_its_class(caplog: pytest.LogCaptureFixture) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.PoolTimeout("")

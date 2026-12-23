@@ -1,6 +1,8 @@
 import asyncio
+import logging
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
@@ -22,6 +24,8 @@ from auction_bots.api.models import (
     WarehouseDetailsDto,
     WarehouseSummaryDto,
 )
+
+log = logging.getLogger("auction_bots.client")
 
 
 class ApiError(Exception):
@@ -104,6 +108,7 @@ class ClientStats:
     rate_limited: int = 0
     conflicts: int = 0
     unavailable: int = 0
+    last_response_at: float = field(default_factory=time.monotonic)
 
 
 class MarketApi(Protocol):
@@ -166,6 +171,7 @@ class GatewayClient(MarketApi):
         max_429_retries: int = 3,
         backoff_s: Sequence[float] = (1.0, 2.0, 4.0),
         max_in_flight: int = 20,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._bucket = bucket
         self._login_gate = login_gate
@@ -173,10 +179,11 @@ class GatewayClient(MarketApi):
         self._max_429_retries = max_429_retries
         self._backoff_s = tuple(backoff_s)
         self._in_flight = asyncio.Semaphore(max_in_flight)
+        self._clock = clock
         self._http = httpx.AsyncClient(
             base_url=base_url, transport=transport, timeout=httpx.Timeout(10.0)
         )
-        self.stats = ClientStats()
+        self.stats = ClientStats(last_response_at=clock())
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -211,7 +218,9 @@ class GatewayClient(MarketApi):
         async with self._in_flight:
             await self._bucket.acquire()
             self.stats.requests += 1
-            return await self._http.request(method, path, json=json_body, headers=headers)
+            response = await self._http.request(method, path, json=json_body, headers=headers)
+            self.stats.last_response_at = self._clock()
+            return response
 
     async def _send(
         self,
@@ -236,6 +245,7 @@ class GatewayClient(MarketApi):
             except httpx.TransportError as error:
                 self.stats.unavailable += 1
                 if server_failures >= len(self._backoff_s):
+                    log.warning("gateway unreachable", extra={"error": type(error).__name__})
                     raise ApiUnavailable(0, str(error)) from error
                 await self._sleep(self._backoff_s[server_failures])
                 server_failures += 1

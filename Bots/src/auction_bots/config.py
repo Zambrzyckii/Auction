@@ -14,6 +14,7 @@ class FleetSettings(BaseModel):
 
 class GatewaySettings(BaseModel):
     url: str
+    stall_timeout_s: float
 
 
 class BudgetSettings(BaseModel):

@@ -4,6 +4,8 @@ import os
 import random
 import signal
 import statistics
+import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -39,6 +41,7 @@ from auction_bots.secrets import read_secret
 from auction_bots.warehouses.watcher import WarehouseWatcher
 
 SUMMARY_INTERVAL_S = 60.0
+STALL_CHECK_INTERVAL_S = 30.0
 
 log = logging.getLogger("auction_bots.app")
 
@@ -77,6 +80,25 @@ def summary_line(
     }
 
 
+async def watch_for_stall(
+    stats: ClientStats,
+    stall_timeout_s: float,
+    stop: asyncio.Event,
+    *,
+    check_interval_s: float = STALL_CHECK_INTERVAL_S,
+    clock: Callable[[], float] = time.monotonic,
+    exit_process: Callable[[int], None] = os._exit,
+) -> None:
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=check_interval_s)
+        except TimeoutError:
+            silence_s = clock() - stats.last_response_at
+            if silence_s >= stall_timeout_s:
+                log.error("the gateway went silent, exiting", extra={"silence_s": round(silence_s)})
+                exit_process(1)
+
+
 async def run(
     settings: Settings,
     api_key: str,
@@ -101,6 +123,8 @@ async def run(
         bucket = TokenBucket(settings.budget.rate_per_s, settings.budget.burst)
         login_gate = LoginGate(settings.budget.login_interval_s)
         api = GatewayClient(settings.gateway.url, bucket, login_gate)
+    stats = getattr(api, "stats", ClientStats())
+    watchdog = asyncio.ensure_future(watch_for_stall(stats, settings.gateway.stall_timeout_s, stop))
     if consumer is None:
         amqp = settings.amqp
         url = f"amqp://{amqp.user}:{amqp_password}@{amqp.host}:{amqp.port}/{amqp.vhost.lstrip('/')}"
@@ -194,7 +218,6 @@ async def run(
         random.Random(f"{settings.fleet.seed}:watcher"),
         clock,
     )
-    stats = getattr(api, "stats", ClientStats())
 
     async def summary_loop() -> None:
         previous_bids = 0
@@ -230,6 +253,7 @@ async def run(
                     log.warning("resync failed", extra={"status": error.status})
 
     tasks = [
+        watchdog,
         asyncio.ensure_future(consumer.run(stop)),
         asyncio.ensure_future(director.run(stop)),
         asyncio.ensure_future(watcher.run(stop)),
