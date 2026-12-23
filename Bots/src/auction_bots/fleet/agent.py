@@ -103,6 +103,7 @@ class BotAgent:
         self.topups_total = 0
         self._valuations: dict[UUID, Decimal] = {}
         self._wallet: Decimal | None = None
+        self._wallet_lock = asyncio.Lock()
         self._last_topup: datetime | None = None
         self._tracked: dict[UUID, tuple[UUID, int]] = {}
         self._failed: dict[UUID, int] = {}
@@ -364,10 +365,11 @@ class BotAgent:
         return allowance
 
     async def _available(self) -> Decimal:
-        if self._wallet is None:
-            await self._refresh_wallet()
-        assert self._wallet is not None
-        return self._wallet
+        async with self._wallet_lock:
+            if self._wallet is None:
+                await self._refresh_wallet()
+            assert self._wallet is not None
+            return self._wallet
 
     async def _refresh_wallet(self) -> None:
         wallet = await self._authorized(
