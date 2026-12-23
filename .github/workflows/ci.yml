@@ -71,6 +71,7 @@ jobs:
       - run: docker compose config -q
       - run: IMAGE_TAG=ci docker compose -f compose.yaml -f compose.production.yaml config -q
       - run: IMAGE_TAG=ci docker compose -f compose.yaml -f compose.perf.yaml config -q
+      - run: ./Infrastructure/deploy/test.sh
 
   integration-tests:
     runs-on: ubuntu-latest
