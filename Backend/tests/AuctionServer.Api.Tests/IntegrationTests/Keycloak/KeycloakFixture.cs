@@ -133,6 +133,15 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["password"] = password
     });
 
+    public Task<HttpResponseMessage> RequestPublicPasswordGrantAsync(string clientId, string email, string password) =>
+        PostTokenAsync(new()
+        {
+            ["grant_type"] = "password",
+            ["client_id"] = clientId,
+            ["username"] = email,
+            ["password"] = password
+        });
+
     public Task<HttpResponseMessage> OpenLoginPageAsync(HttpClient browser, string challenge) => browser.GetAsync(
         $"realms/{Realm}/protocol/openid-connect/auth?client_id=game-spa&response_type=code&scope=openid" +
         $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}&code_challenge={challenge}&code_challenge_method=S256");

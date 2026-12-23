@@ -64,6 +64,24 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
         Assert.Equal(publicUserId.ToString(), Claim(AccessToken(second), "nameid"));
     }
 
+    [Theory]
+    [InlineData("admin-cli")]
+    [InlineData("account")]
+    [InlineData("account-console")]
+    [InlineData("security-admin-console")]
+    [InlineData("game-spa")]
+    public async Task PasswordGrant_WhenClientHasNoSecret_ShouldBeRejected(string clientId)
+    {
+        var publicUserId = Guid.NewGuid();
+        var email = $"player-{publicUserId:N}@players.test";
+        await fixture.CreateUserAsync(publicUserId, email, "User", new { type = "password", value = Password, temporary = false });
+
+        var response = await fixture.RequestPublicPasswordGrantAsync(clientId, email, Password);
+
+        Assert.Contains(response.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized });
+        Assert.False((await response.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("access_token", out _));
+    }
+
     [Fact]
     public async Task AuthorizationCode_WhenUserIsAPlayer_ShouldIssueTheGameClaims()
     {

@@ -7,6 +7,7 @@ using AuctionServer.Api.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -22,7 +23,8 @@ public class SchemeSelectionTests
     private const string InternalIssuer = "http://127.0.0.1:1/auth/realms/auctionserver";
     private const string MetadataAddress = InternalIssuer + "/.well-known/openid-configuration";
 
-    private static WebApplicationFactory<Program> CreateFactory(bool oidcEnabled) =>
+    private static WebApplicationFactory<Program> CreateFactory(
+        bool oidcEnabled, Action<IServiceCollection>? configureServices = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseEnvironment("Production");
@@ -34,6 +36,7 @@ public class SchemeSelectionTests
             host.UseSetting("Oidc:MetadataAddress", MetadataAddress);
             host.UseSetting("Oidc:AdminClientId", "api-service");
             host.UseSetting("Oidc:AdminClientSecret", "admin-client-secret");
+            if (configureServices is not null) host.ConfigureTestServices(configureServices);
         });
 
     private static string CreateToken(string issuer)
@@ -77,6 +80,7 @@ public class SchemeSelectionTests
     [InlineData("a.b.c")]
     [InlineData("eyJhbGciOiJIUzI1NiJ9.bm90LWpzb24.c2ln")]
     [InlineData("eyJhbGciOiJIUzI1NiJ9.e30.c2ln")]
+    [InlineData("eyJhbGciOiJkaXIifQ.a.YQ.YQ.YQ")]
     public async Task Bearer_WhenTokenIsMalformed_ShouldAnswer401(string token)
     {
         await using var factory = CreateFactory(oidcEnabled: true);
@@ -114,12 +118,15 @@ public class SchemeSelectionTests
     [Fact]
     public async Task KeycloakToken_WhenKeycloakIsUnreachable_ShouldAnswer401()
     {
-        await using var factory = CreateFactory(oidcEnabled: true);
+        var keycloak = new UnreachableKeycloak();
+        await using var factory = CreateFactory(oidcEnabled: true, services => services.Configure<JwtBearerOptions>(
+            AuthenticationExtensions.OidcScheme, options => options.BackchannelHttpHandler = keycloak));
         using var client = factory.CreateClient();
 
         using var response = await OpenStreamAsync(client, CreateToken(Authority));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.True(keycloak.Requests > 0);
     }
 
     [Fact]
@@ -135,5 +142,19 @@ public class SchemeSelectionTests
         var claimMap = options.TokenHandlers.OfType<JsonWebTokenHandler>().Single().InboundClaimTypeMap;
         Assert.False(claimMap.ContainsKey("sub"));
         Assert.Equal(ClaimTypes.NameIdentifier, claimMap["nameid"]);
+    }
+
+    private sealed class UnreachableKeycloak : HttpMessageHandler
+    {
+        private int _requests;
+
+        public int Requests => _requests;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _requests);
+            throw new HttpRequestException("Keycloak is unreachable");
+        }
     }
 }

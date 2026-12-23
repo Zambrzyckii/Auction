@@ -18,6 +18,7 @@ namespace AuctionServer.Api.Tests.Authentication;
 public class OidcSchemeTests
 {
     private const string Authority = "https://game.example/auth/realms/auctionserver";
+    private const string Audience = "AuctionServer.Client";
     private static readonly RsaSecurityKey SigningKey = new(RSA.Create(2048)) { KeyId = "oidc-scheme-tests" };
 
     private static WebApplicationFactory<Program> CreateFactory() =>
@@ -43,15 +44,19 @@ public class OidcSchemeTests
         return new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
     }
 
-    private static string CreateToken(params Claim[] claims)
+    private static string CreateToken(params Claim[] claims) =>
+        CreateToken(Audience, DateTime.UtcNow.AddMinutes(5), claims);
+
+    private static string CreateToken(string audience, DateTime expires, params Claim[] claims)
     {
         var handler = new JwtSecurityTokenHandler();
         var descriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(claims),
             Issuer = Authority,
-            Audience = "AuctionServer.Client",
-            Expires = DateTime.UtcNow.AddMinutes(5),
+            Audience = audience,
+            NotBefore = expires.AddMinutes(-15),
+            Expires = expires,
             SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.RsaSha256)
         };
         return handler.WriteToken(handler.CreateToken(descriptor));
@@ -83,6 +88,32 @@ public class OidcSchemeTests
         await using var factory = CreateFactory();
         using var client = factory.CreateClient();
         var token = CreateToken(new Claim("sub", Guid.NewGuid().ToString()));
+
+        using var response = await OpenStreamAsync(client, token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task KeycloakToken_WhenAudienceIsForeign_ShouldAnswer401()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var token = CreateToken(
+            "other-client", DateTime.UtcNow.AddMinutes(5), new Claim("nameid", Guid.NewGuid().ToString()));
+
+        using var response = await OpenStreamAsync(client, token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task KeycloakToken_WhenItHasExpired_ShouldAnswer401()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var token = CreateToken(
+            Audience, DateTime.UtcNow.AddMinutes(-10), new Claim("nameid", Guid.NewGuid().ToString()));
 
         using var response = await OpenStreamAsync(client, token);
 
