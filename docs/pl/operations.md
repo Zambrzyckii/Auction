@@ -2,27 +2,37 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../en/operations.md](../en/operations.md)
 
-Praktyczne procedury uruchamiania stacku compose. Pliki sekretów, cykl życia dev-vaulta bez reseedera, ćwiczenie unseal, backupy bazy i ćwiczenie odtwarzania zostały przećwiczone na żywym stacku 2026-11-04. Przywracanie martwych wierszy outboxa przyszło z hardeningiem z 2026-11-07, flota botów 2026-11-19, a reseeder vaulta i kopie poza hostem 2026-12-04, więc przebieg z 2026-11-04 ich nie obejmował.
+Praktyczne procedury uruchamiania stacku compose. Pliki sekretów, cykl życia dev-vaulta bez reseedera, ćwiczenie unseal, backupy bazy i ćwiczenie odtwarzania zostały przećwiczone na żywym stacku 2026-11-04. Przywracanie martwych wierszy outboxa przyszło z hardeningiem z 2026-11-07, flota botów 2026-11-19, a reseeder vaulta i kopie poza hostem 2026-12-04, więc przebieg z 2026-11-04 ich nie obejmował. Procedury Keycloaka doszły 2026-12-23. CI przy każdym pushu wykonuje wywołanie `kcadm`, utworzenie użytkownika i drugi start na istniejącej bazie, a nic poza tym nie było w nich uruchamiane ręcznie.
 
 ## Pliki sekretów
 
-`Infrastructure/secrets/gen-secrets.sh` tworzy wszystko, czego stack potrzebuje. Uruchom go raz przed pierwszym `docker compose up`. Siedem losowych wartości trafia do plików `*.secret`, obok nich leżą trzy placeholdery wartości Backblaze, które host produkcyjny nadpisuje, a dwa pliki pochodne są przebudowywane przy każdym uruchomieniu, userlista PgBouncera i konfiguracja domyślnych poświadczeń RabbitMQ. Istniejące pliki `.secret` nigdy nie są nadpisywane, więc ponowne uruchomienie jest bezpieczne.
+`Infrastructure/secrets/gen-secrets.sh` tworzy wszystko, czego stack potrzebuje. Uruchom go raz przed pierwszym `docker compose up`. Jedenaście losowych wartości trafia do plików `*.secret`, obok nich leżą trzy placeholdery wartości Backblaze, które host produkcyjny nadpisuje, a dwa pliki pochodne są przebudowywane przy każdym uruchomieniu, userlista PgBouncera i konfiguracja domyślnych poświadczeń RabbitMQ. Istniejące pliki `.secret` nigdy nie są nadpisywane, więc ponowne uruchomienie jest bezpieczne.
 
 Git ignoruje cały katalog poza generatorem i szablonami `*.example`.
 
 Stack konsumuje te pliki na trzy sposoby.
 
-- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token.
+- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token. Keycloak czyta cztery, hasło swojej bazy, hasło administratora bootstrap i dwa sekrety klientów, a `keycloak-db-init` czyta hasło PostgreSQL i hasło bazy Keycloaka.
 - Zwykłe montowania read-only dla dwóch plików pochodnych. PgBouncer dostaje `pgbouncer-userlist.txt` jako swój `auth_file`, RabbitMQ dostaje `rabbitmq-defaults.conf` jako wpis `conf.d` (obraz twardo odrzuca zmienną `RABBITMQ_DEFAULT_PASS_FILE`, więc plik konfiguracyjny to wspierana droga).
 - `vault-init` czyta te same pliki i seeduje sekrety aplikacji do OpenBao pod `secret/auction/api`.
 
 Aby zrotować hasło infrastruktury, zmień jego plik `.secret`, uruchom ponownie `gen-secrets.sh` dla odświeżenia plików pochodnych, odtwórz dotkniętą usługę i zrestartuj api (trzyma w pamięci wartości odczytane z vaulta). Wyjątkiem jest PostgreSQL, jego katalog danych pamięta hasło z pierwszej inicjalizacji, więc zmiana wymaga `docker volume rm proj_pgdata` (dane dev przepadają) albo ręcznego `ALTER ROLE`.
 
+Cztery pliki Keycloaka zachowują się inaczej, bo trzy z tych wartości Keycloak kopiuje przy pierwszym starcie do własnej bazy.
+
+| Plik | Kiedy jest czytany | Jak go później zmienić |
+|---|---|---|
+| `keycloak-db-password.secret` | przy każdym starcie, `keycloak-db-init` ustawia z niego hasło roli | edytuj plik, potem `docker compose up -d --force-recreate keycloak-db-init keycloak` |
+| `keycloak-admin-password.secret` | przez Keycloaka tylko przy pierwszym starcie na pustej bazie, gdy tworzy administratora bootstrap, oraz przez każde wywołanie `kcadm` | zmień hasło w Keycloaku, potem wpisz tę samą wartość do pliku |
+| `keycloak-api-client.secret`, `keycloak-bots-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie, a pierwszy także przez `vault-init` jako `Oidc:AdminClientSecret` | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem zaseeduj vault ponownie i zrestartuj api jak przy każdym sekrecie aplikacji |
+
+Sama edycja pliku zostawia Keycloaka na starej wartości. Żadna z tych rotacji nie była jeszcze ćwiczona. Pliku `keycloak-bots-client.secret` nie czyta na razie żadna usługa poza Keycloakiem.
+
 ## Cykl życia deweloperskiego vaulta
 
 Usługa `vault` uruchamia OpenBao w trybie dev, w pamięci, od razu odpieczętowany, root token pochodzi z `vault-root-token.secret`. Każdy restart czyści go do zera.
 
-`vault-init` seeduje go przy każdym `docker compose up -d`, a serwis `vault-reseeder` wykonuje ten sam skrypt w pętli i w ciągu 15 sekund seeduje ponownie, gdy vault wróci pusty, na przykład po restarcie hosta. Skrypt włącza AppRole i silnik KV v2, zapisuje politykę `auction-api` (odczyt wyłącznie `secret/data/auction/api`), tworzy AppRole, wkłada pięć sekretów aplikacji i zostawia świeże pliki `role-id` oraz `secret-id` w wolumenie `vaultcreds`.
+`vault-init` seeduje go przy każdym `docker compose up -d`, a serwis `vault-reseeder` wykonuje ten sam skrypt w pętli i w ciągu 15 sekund seeduje ponownie, gdy vault wróci pusty, na przykład po restarcie hosta. Skrypt włącza AppRole i silnik KV v2, zapisuje politykę `auction-api` (odczyt wyłącznie `secret/data/auction/api`), tworzy AppRole, wkłada sześć sekretów aplikacji i zostawia świeże pliki `role-id` oraz `secret-id` w wolumenie `vaultcreds`.
 
 Api czyta vault raz przy starcie, więc po każdym seedowaniu vaulta zrestartuj api przez `docker compose restart api`. Gdy vaulta nie ma, api kończy się czytelnym `Vault at 'http://vault:8200' is unreachable or timed out`, a polityka restartów ponawia próby, aż vault wróci. Po restarcie vaulta reseeder uzupełnia go sam; działające api trzyma wartości odczytane na starcie, więc restartuj api tylko wtedy, gdy zmieniły się same wartości sekretów.
 
@@ -41,9 +51,39 @@ Api czyta vault raz przy starcie, więc po każdym seedowaniu vaulta zrestartuj 
 
 Powrót do trybu dev to trzy kroki. Przegeneruj plik root tokena przez `rm Infrastructure/secrets/vault-root-token.secret && ./Infrastructure/secrets/gen-secrets.sh`, bo tryb dev odmawia root tokena w formacie tokenów serwisowych `s.` (złapane na żywo podczas ćwiczenia). Następnie `docker compose up -d --force-recreate vault vault-init` oraz `docker compose restart api`. Na końcu `docker volume rm proj_vaultdata` usuwa dane rafta.
 
+## Administracja Keycloakiem
+
+Gateway odpowiada 404 na konsolę administracyjną Keycloaka i na realm `master`, więc administracja idzie przez `kcadm.sh` wewnątrz kontenera. Administratorem jest konto bootstrap o nazwie z `KC_BOOTSTRAP_ADMIN_USERNAME` (`admin`), które Keycloak oznacza jako tymczasowe.
+
+Każde wywołanie ma ten sam kształt, a zmienia się tylko część między `kcadm.sh` a `--no-config`.
+
+```
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh get realms/auctionserver --fields realm --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+```
+
+- `KC_CLI_PASSWORD` przekazuje hasło do `kcadm` bez umieszczania go w linii poleceń.
+- `--no-config` loguje na to jedno wywołanie i nie zapisuje pliku sesji.
+- `--server` to własny adres Keycloaka wewnątrz kontenera, a `--realm master` to realm, do którego loguje się administrator. Realm, na którym wywołanie pracuje, siedzi w ścieżce, `realms/auctionserver`.
+
+Żeby utworzyć użytkownika, wyślij JSON na standardowe wejście przez `-f -`.
+
+```
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh create realms/auctionserver/users -f - --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' <<EOF
+{"username": "<e-mail>", "email": "<e-mail>", "enabled": true,
+ "attributes": {"publicUserId": ["<GUID małymi literami>"]}, "groups": ["/Bot"],
+ "credentials": [{"type": "password", "value": "<hasło>", "temporary": false}]}
+EOF
+```
+
+Realm odrzuca użytkownika bez `publicUserId`. Grupa nadaje rolę, `/User`, `/Bot` albo `/Admin`. Dopóki Identity samo nie zakłada kont, tak utworzony użytkownik istnieje tylko w Keycloaku. Api przyjmuje jego token, a żaden moduł nie zna tego `publicUserId`.
+
+Keycloak importuje `Infrastructure/keycloak/realm.json` tylko wtedy, gdy realm nie istnieje. Późniejsza edycja pliku trafia do nowego, pustego stacku i nigdzie więcej. Na działającym realmie wprowadź tę samą zmianę przez `kcadm.sh update realms/auctionserver -s <klucz>=<wartość>` i utrzymuj plik w zgodzie z realmem.
+
+CI wykonuje wywołanie `get` i tworzenie użytkownika przy każdym pushu, w jobie `compose-keycloak`. Żadne z nich nie było jeszcze uruchomione na hoście produkcyjnym, gdzie adres publiczny nie jest `localhost`. Gdy hasło administratora przepadnie, `kc.sh bootstrap-admin user` tworzy nowego tymczasowego administratora, co również nie było ćwiczone.
+
 ## Backupy bazy danych
 
-Serwis `pgbackup` (`prodrigestivill/postgres-backup-local:16-alpine`) uruchamia `pg_dump` prosto na PostgreSQL, z pominięciem PgBouncera, bo pooling transakcyjny psuje pojedynczą długą sesję, której potrzebuje zrzut. Harmonogram to `@daily` (północ), a każdy przebieg rotuje trzy koszyki w wolumenie `pgbackups`. `daily/` trzyma 7 kopii, `weekly/` 4, a `monthly/` 6, każdy koszyk czyszczony niezależnie, przy czym najnowszy zrzut jest zawsze podlinkowany jako `last/auctionserver-latest.sql.gz`.
+Serwis `pgbackup` (`prodrigestivill/postgres-backup-local:16-alpine`) uruchamia `pg_dump` prosto na PostgreSQL, z pominięciem PgBouncera, bo pooling transakcyjny psuje pojedynczą długą sesję, której potrzebuje zrzut. Harmonogram to `@daily` (północ), a każdy przebieg rotuje trzy koszyki w wolumenie `pgbackups`. `daily/` trzyma 7 kopii, `weekly/` 4, a `monthly/` 6, każdy koszyk czyszczony niezależnie, przy czym najnowszy zrzut jest zawsze podlinkowany jako `last/auctionserver-latest.sql.gz`. Baza `keycloak` jest zrzucana w tym samym przebiegu do tych samych koszyków, podlinkowana jako `last/keycloak-latest.sql.gz`. Ta nazwa wynika ze skryptu obrazu, a pierwszy taki zrzut nie był jeszcze oglądany.
 
 Backup na żądanie, na przykład przed ryzykowną migracją:
 
@@ -53,7 +93,7 @@ docker compose exec pgbackup /backup.sh
 
 ## Kopie poza hostem
 
-Nakładka produkcyjna uruchamia `restic` (`restic/restic:0.20.0`), który raz na starcie kontenera, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do bucketu Backblaze B2, szyfrując po stronie klienta hasłem z `restic-password.secret` i przycinając do 7 kopii dziennych, 4 tygodniowych i 6 miesięcznych. Pliki sekretów celowo nie są backupowane: każdą wartość da się wygenerować od nowa, za cenę wylogowania graczy przez nowy klucz JWT. Wolumen awatarów jest kopiowany, gdy SeaweedFS działa, co dla awatarów jest akceptowalne. Kopię `restic-password.secret` trzymaj poza hostem, bo bez niej repozytorium jest nieczytelne.
+Nakładka produkcyjna uruchamia `restic` (`restic/restic:0.20.0`), który raz na starcie kontenera, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do bucketu Backblaze B2, szyfrując po stronie klienta hasłem z `restic-password.secret` i przycinając do 7 kopii dziennych, 4 tygodniowych i 6 miesięcznych. Pliki sekretów celowo nie są backupowane: każdą wartość da się wygenerować od nowa, za cenę wylogowania graczy przez nowy klucz JWT. Wyjątkiem są wartości Keycloaka. Hasło administratora i dwa sekrety klientów żyją także w bazie Keycloaka, więc odtworzona baza obok świeżo wygenerowanych plików zostawia je w niezgodzie i każda z nich wymaga wtedy rotacji z sekcji [Pliki sekretów](#pliki-sekretów). Wolumen awatarów jest kopiowany, gdy SeaweedFS działa, co dla awatarów jest akceptowalne. Kopię `restic-password.secret` trzymaj poza hostem, bo bez niej repozytorium jest nieczytelne.
 
 Usługa eksportuje poświadczenia S3 tylko we własnej powłoce, więc komenda ad hoc eksportuje je ponownie:
 
@@ -76,6 +116,8 @@ Zweryfikowane od początku do końca 2026-11-04 (4 użytkowników i 40 tabel zgo
    `docker compose exec postgres psql -U auction -d postgres -c 'DROP DATABASE auctionserver_drill'`
 
 Aby zamiast tego podmienić prawdziwą bazę, najpierw zatrzymaj api (`docker compose stop api`), skasuj i utwórz `auctionserver` tak samo, odtwórz do niej zrzut i wystartuj api ponownie. Zrzut zawiera czysty SQL, więc restore potrzebuje pustej bazy, nie bazy po migracjach.
+
+Zrzut Keycloaka odtwarza się tak samo z `last/keycloak-latest.sql.gz`. Żeby podmienić prawdziwą bazę, zatrzymaj Keycloaka, usuń `keycloak` i utwórz ją ponownie z `OWNER keycloak`, odtwórz do niej zrzut i wystartuj Keycloaka. Ta ścieżka nie była ćwiczona.
 
 ## Ożywianie martwych wierszy outboxa
 
@@ -105,3 +147,6 @@ Flota botów rynkowych to usługa Compose `bots` za profilem `bots`, więc zwyk�
 | `vault-init` kończy się kodem 2 i 403 na `sys/internal/ui/mounts` | brak silnika KV na świeżym trwałym vaulcie | obsłużone w skrypcie (`bao secrets enable`), uruchom ponownie |
 | UI RabbitMQ odrzuca logowanie | hasło jest teraz generowane | użytkownik `auction`, hasło w `rabbitmq-password.secret` |
 | api restartuje się w pętli z `Vault AppRole login failed with status 403` po restarcie hosta | deweloperski vault wrócił pusty, a api trzyma poświadczenia sprzed restartu | poczekaj: reseeder uzupełnia vault w ciągu 15 s i kolejny restart api się udaje; jeśli pętla trwa, sprawdź `docker compose logs vault-reseeder` |
+| token Keycloaka dostaje 401 zaraz po restarcie | api nie mogło jeszcze pobrać kluczy realmu z Keycloaka | poczekaj, aż `docker compose ps keycloak` pokaże `healthy`, api pobierze klucze ponownie przy późniejszym żądaniu |
+| `/auth/admin/` odpowiada 404 w przeglądarce | gateway nie wystawia konsoli administracyjnej | użyj `kcadm`, zob. [Administracja Keycloakiem](#administracja-keycloakiem) |
+| `kcadm` odrzuca logowanie administratora | plik nie zawiera już hasła, które Keycloak zapisał przy pierwszym starcie | przywróć starą wartość w `keycloak-admin-password.secret` albo utwórz nowego administratora przez `kc.sh bootstrap-admin user` |
