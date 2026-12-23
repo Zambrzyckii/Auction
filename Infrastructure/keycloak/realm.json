@@ -143,6 +143,17 @@
       "serviceAccountsEnabled": true,
       "fullScopeAllowed": true,
       "defaultClientScopes": ["basic", "kc-admin-api"]
+    },
+    {
+      "clientId": "admin-cli",
+      "protocol": "openid-connect",
+      "enabled": false,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false
     }
   ],
   "users": [
