@@ -1,9 +1,12 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Web;
 using AuctionServer.TestSupport;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
@@ -44,6 +47,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
         var environment = ComposeEnvironment(service);
         PublicIssuer = $"{environment["KC_HOSTNAME"]}/realms/{Realm}";
         HealthStartPeriod = ComposeStartPeriod(service);
+        SpaOrigin = environment["SPA_ORIGIN"];
 
         _network = new NetworkBuilder().Build();
         _postgres = new PostgreSqlBuilder(TestDatabase.Image)
@@ -86,6 +90,8 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
     public TimeSpan HealthStartPeriod { get; }
 
+    public string SpaOrigin { get; }
+
     public HttpClient CreateClient() => new() { BaseAddress = BaseAddress };
 
     public async Task<JsonElement> RequestTokenAsync(Dictionary<string, string> form)
@@ -104,6 +110,47 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["username"] = email,
         ["password"] = password
     });
+
+    public async Task<JsonElement> RequestPlayerTokenAsync(string email, string password)
+    {
+        var redirectUri = $"{SpaOrigin}/";
+        var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+        var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        {
+            BaseAddress = BaseAddress
+        };
+
+        var page = await browser.GetAsync(
+            $"realms/{Realm}/protocol/openid-connect/auth?client_id=game-spa&response_type=code&scope=openid" +
+            $"&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={challenge}&code_challenge_method=S256");
+        await EnsureAsync(page, HttpStatusCode.OK, "Login page");
+        var form = Regex.Match(await page.Content.ReadAsStringAsync(), @"<form id=""kc-form-login""[^>]* action=""([^""]+)""");
+        if (!form.Success)
+            throw new InvalidOperationException("No login form found on the Keycloak login page.");
+
+        // The form posts to the public address, while the test reaches Keycloak on a mapped port.
+        // Keycloak marks its cookies Secure on localhost, which CookieContainer would not send over http.
+        var login = new HttpRequestMessage(
+            HttpMethod.Post, new Uri(BaseAddress, new Uri(WebUtility.HtmlDecode(form.Groups[1].Value)).PathAndQuery))
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["username"] = email, ["password"] = password })
+        };
+        login.Headers.Add("Cookie", string.Join("; ", page.Headers.GetValues("Set-Cookie").Select(cookie => cookie.Split(';')[0])));
+        var redirect = await browser.SendAsync(login);
+        await EnsureAsync(redirect, HttpStatusCode.Found, "Login");
+
+        var code = HttpUtility.ParseQueryString(redirect.Headers.Location!.Query)["code"]
+            ?? throw new InvalidOperationException($"Login did not return a code: {redirect.Headers.Location}");
+        return await RequestTokenAsync(new()
+        {
+            ["grant_type"] = "authorization_code",
+            ["client_id"] = "game-spa",
+            ["code"] = code,
+            ["redirect_uri"] = redirectUri,
+            ["code_verifier"] = verifier
+        });
+    }
 
     public async Task CreateUserAsync(Guid publicUserId, string email, string role, object credential)
     {
