@@ -106,6 +106,8 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
     public string SpaOrigin { get; }
 
+    private string RedirectUri => $"{SpaOrigin}/";
+
     public HttpClient CreateClient() => new() { BaseAddress = BaseAddress };
 
     public async Task<JsonElement> RequestTokenAsync(Dictionary<string, string> form)
@@ -131,10 +133,13 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["password"] = password
     });
 
+    public Task<HttpResponseMessage> OpenLoginPageAsync(HttpClient browser, string challenge) => browser.GetAsync(
+        $"realms/{Realm}/protocol/openid-connect/auth?client_id=game-spa&response_type=code&scope=openid" +
+        $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}&code_challenge={challenge}&code_challenge_method=S256");
+
     public async Task<JsonElement> RequestPlayerTokenAsync(string email, string password, Uri? entry = null)
     {
         entry ??= BaseAddress;
-        var redirectUri = $"{SpaOrigin}/";
         var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
@@ -142,9 +147,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
             BaseAddress = entry
         };
 
-        var page = await browser.GetAsync(
-            $"realms/{Realm}/protocol/openid-connect/auth?client_id=game-spa&response_type=code&scope=openid" +
-            $"&redirect_uri={Uri.EscapeDataString(redirectUri)}&code_challenge={challenge}&code_challenge_method=S256");
+        var page = await OpenLoginPageAsync(browser, challenge);
         await EnsureAsync(page, HttpStatusCode.OK, "Login page");
         var form = Regex.Match(await page.Content.ReadAsStringAsync(), @"<form id=""kc-form-login""[^>]* action=""([^""]+)""");
         if (!form.Success)
@@ -169,7 +172,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
                 ["grant_type"] = "authorization_code",
                 ["client_id"] = "game-spa",
                 ["code"] = code,
-                ["redirect_uri"] = redirectUri,
+                ["redirect_uri"] = RedirectUri,
                 ["code_verifier"] = verifier
             }));
         await EnsureAsync(exchange, HttpStatusCode.OK, "Code exchange");

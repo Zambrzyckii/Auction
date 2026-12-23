@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -31,5 +32,33 @@ public sealed class KeycloakGatewayTests(KeycloakFixture fixture)
 
         Assert.Equal(fixture.PublicIssuer, document.GetProperty("issuer").GetString());
         Assert.StartsWith(fixture.GatewayAddress.ToString(), document.GetProperty("token_endpoint").GetString());
+    }
+
+    [Fact]
+    public async Task DiscoveryDocument_WhenTheEdgeForwardsHttps_ShouldUseTheHttpsAddress()
+    {
+        using var client = new HttpClient { BaseAddress = fixture.GatewayAddress };
+        var request = new HttpRequestMessage(
+            HttpMethod.Get, $"realms/{KeycloakFixture.Realm}/.well-known/openid-configuration");
+        request.Headers.Host = "game.example";
+        request.Headers.Add("X-Forwarded-Proto", "https");
+
+        var response = await client.SendAsync(request);
+
+        var document = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(
+            $"https://game.example/auth/realms/{KeycloakFixture.Realm}/protocol/openid-connect/token",
+            document.GetProperty("token_endpoint").GetString());
+    }
+
+    [Fact]
+    public async Task LoginPage_WhenServedThroughTheGateway_ShouldCarryOnlyKeycloakContentPolicy()
+    {
+        using var client = new HttpClient { BaseAddress = fixture.GatewayAddress };
+
+        var page = await fixture.OpenLoginPageAsync(client, new string('a', 43));
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.DoesNotContain("script-src", Assert.Single(page.Headers.GetValues("Content-Security-Policy")));
     }
 }
