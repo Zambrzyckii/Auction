@@ -8,7 +8,7 @@ flowchart LR
         Integ["integration-tests<br/>Auctions.Tests ~IntegrationTests,<br/>then the other ten test projects, Api.Tests without the smoke suite"]:::host
         Smoke["smoke-tests<br/>Api.Tests --filter FullyQualifiedName~IntegrationTests.Smoke"]:::host
         Gateway["gateway-config<br/>nginx -t on the dev and edge gateway configurations"]:::host
-        Compose["compose-config<br/>gen-secrets.sh, docker compose config -q,<br/>also with compose.production.yaml<br/>and compose.perf.yaml, deploy/test.sh"]:::host
+        Compose["compose-config<br/>gen-secrets.sh, docker compose config -q,<br/>also with compose.production.yaml<br/>and compose.perf.yaml"]:::host
         Frontend["frontend<br/>npm ci, ng build, ng test"]:::host
         Bots["bots<br/>pip install, ruff check, ruff format --check, pytest"]:::host
         Image["image, matrix of three images<br/>buildx with cache type=gha, push only on a push event.<br/>Context unchanged, image with its tree tag published:<br/>tag it with the new sha instead of building"]:::host

@@ -48,8 +48,6 @@ Both Compose files come from the repository root, or from `deploy/` when the roo
 | 2 | the command was rejected |
 | 3 | another deployment of the same app is running |
 
-[`Infrastructure/deploy/test.sh`](../../Infrastructure/deploy/test.sh) runs the script in CI against two stand-in containers and checks that a commit without bot changes keeps the bots container, that a commit with them replaces it and that a rollback restores the previous image.
-
 When the rollback fails as well, the script stops at that command and exits with its code, and the job log shows which step it was.
 
 ## Production override

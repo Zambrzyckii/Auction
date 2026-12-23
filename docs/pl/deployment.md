@@ -48,8 +48,6 @@ Oba pliki Compose pochodzą z katalogu głównego repozytorium albo z `deploy/`,
 | 2 | komenda została odrzucona |
 | 3 | trwa inne wdrożenie tej samej aplikacji |
 
-[`Infrastructure/deploy/test.sh`](../../Infrastructure/deploy/test.sh) uruchamia skrypt w CI na dwóch zastępczych kontenerach i sprawdza, że commit bez zmian w botach zostawia kontener botów, że commit z nimi go podmienia i że rollback przywraca poprzedni obraz.
-
 Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończy z jej kodem, a log joba pokazuje, który to był krok.
 
 ## Nakładka produkcyjna
