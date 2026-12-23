@@ -39,6 +39,9 @@ class TokenBucket:
             if self._tokens >= 1:
                 self._tokens -= 1
                 return
+            if self._rate <= 0:
+                await self._sleep(MAX_SLEEP_SLICE_S)
+                continue
             await self._sleep(min(max((1 - self._tokens) / self._rate, 1e-6), MAX_SLEEP_SLICE_S))
 
 

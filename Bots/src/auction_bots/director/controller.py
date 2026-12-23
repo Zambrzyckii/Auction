@@ -48,7 +48,7 @@ def saga_rate_step(
     if latency_p50_s is None:
         return rate
     if latency_p50_s > slow_p50_s:
-        return rate / 2
+        return max(settings.saga_rate_min_per_s, rate / 2)
     if latency_p50_s < fast_p50_s:
         return settings.saga_rate_per_s
     return rate
@@ -101,6 +101,7 @@ class Director:
             self._listing_rate, self.live_listings(), self._settings.listing
         )
         p50 = statistics.median(self._latencies) if self._latencies else None
+        self._latencies.clear()
         saga_rate = saga_rate_step(
             self._saga_bucket.rate,
             p50,
