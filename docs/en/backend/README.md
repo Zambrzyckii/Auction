@@ -171,7 +171,7 @@ The host-level tests of Identity and Wallets (`WalletApiSmokeTests`, `HostSmokeT
 | `AuctionServer.Modules.Auctions.Tests` | 142 | 102 | 40 |
 | `AuctionServer.Modules.Banking.Tests` | 98 | 80 | 18 |
 | `AuctionServer.Modules.Casino.Tests` | 237 | 204 | 33 |
-| `AuctionServer.Modules.Identity.Tests` | 171 | 128 | 43 |
+| `AuctionServer.Modules.Identity.Tests` | 175 | 132 | 43 |
 | `AuctionServer.Modules.Inventory.Tests` | 127 | 80 | 47 |
 | `AuctionServer.Modules.Pawnshop.Tests` | 141 | 114 | 27 |
 | `AuctionServer.Modules.Profiles.Tests` | 180 | 96 | 84 |

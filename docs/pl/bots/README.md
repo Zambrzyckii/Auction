@@ -86,11 +86,11 @@ Obie sumy czytają `ledger.recent(500)`, ale ledger trzyma co najwyżej 100 wyni
 
 ## Testy
 
-Zestaw ma 172 testy, policzonych przez `pytest --collect-only -q`. Uruchamiaj z `Bots/` po utworzeniu środowiska wirtualnego opisanego w [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
+Zestaw ma 174 testy, policzonych przez `pytest --collect-only -q`. Uruchamiaj z `Bots/` po utworzeniu środowiska wirtualnego opisanego w [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
 
 | Grupa | Testy | Co obejmuje |
 |---|---|---|
-| `tests/unit/` | 161 | polityki, dyrektora, stan i ledger, klienta i budżet, tożsamość, konsumenta, watchera i agenta, w 24 plikach |
+| `tests/unit/` | 163 | polityki, dyrektora, stan i ledger, klienta i budżet, tożsamość, konsumenta, watchera i agenta, w 24 plikach |
 | `tests/sim/` | 10 | symulator w czasie wirtualnym, 5 testów fałszywego rynku i 5 scenariuszy gwarancji |
 | `tests/broker/` | 1 | konsument wobec prawdziwego kontenera RabbitMQ, oznaczony `broker` |
 

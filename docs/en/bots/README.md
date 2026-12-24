@@ -86,11 +86,11 @@ The two sums read `ledger.recent(500)`, but the ledger keeps at most 100 outcome
 
 ## Testing
 
-The suite has 172 tests, counted with `pytest --collect-only -q`. Run from `Bots/` after creating the virtual environment described in [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
+The suite has 174 tests, counted with `pytest --collect-only -q`. Run from `Bots/` after creating the virtual environment described in [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
 
 | Group | Tests | What it covers |
 |---|---|---|
-| `tests/unit/` | 161 | the policies, the director, the state and ledger, the client and budget, identity, the consumer, the watcher and the agent, in 24 files |
+| `tests/unit/` | 163 | the policies, the director, the state and ledger, the client and budget, identity, the consumer, the watcher and the agent, in 24 files |
 | `tests/sim/` | 10 | the virtual-time simulator, 5 tests of the fake market and 5 guarantee scenarios |
 | `tests/broker/` | 1 | the consumer against a real RabbitMQ container, marked `broker` |
 

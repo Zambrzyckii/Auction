@@ -44,6 +44,8 @@ The OIDC provider, added on 2026-12-23. `realm.json` describes the realm `auctio
 three clients, and Keycloak imports it on the first start only. `db-init.sh` runs as the one-shot
 `keycloak-db-init` service and creates the `keycloak` role and database in the shared postgres.
 `providers/` holds the BCrypt password provider JAR with its license, mounted into the container.
+`checks/` holds the scripts the CI job `compose-keycloak` runs against the started stack, with
+their shared helpers in `lib.sh`.
 The realm, the addresses and the limits are in `docs/en/infrastructure.md`, the `kcadm` runbook in
 `docs/en/operations.md`.
 
