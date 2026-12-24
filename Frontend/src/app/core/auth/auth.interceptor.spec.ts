@@ -208,6 +208,22 @@ describe('authInterceptor', () => {
     req.flush({});
   });
 
+  it('keeps the session when the api rejects a token that could not be renewed', async () => {
+    await signIn(expiring);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/inventory');
+
+    const seen = request('/api/wallets/x');
+    oidc.cutRenewal();
+    const req = await vi.waitFor(() => http().expectOne('/api/wallets/x'));
+    req.flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(seen.status).toBe(401);
+    expect(new TokenStorage().get()).toBe(expiring);
+    expect(oidc.loggedOff).toEqual([]);
+    expect(router.url).toBe('/inventory');
+  });
+
   it('unsubscribing a waiting request does not cancel the shared renewal', async () => {
     await signIn(expiring);
     const client = TestBed.inject(HttpClient);

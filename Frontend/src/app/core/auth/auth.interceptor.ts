@@ -21,7 +21,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       token === null ? req : req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
     return next(request).pipe(
       catchError((err: unknown) => {
-        if (err instanceof HttpErrorResponse && err.status === 401) {
+        const rejected = err instanceof HttpErrorResponse && err.status === 401;
+        if (rejected && (token === null || !needsRenewal(token, Date.now()))) {
           handleUnauthorized(router, oidc, directory);
         }
         return throwError(() => err);
