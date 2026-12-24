@@ -190,4 +190,32 @@ public class RegisterBotCommandHandlerTests
         var created = Assert.Single(directory.Created);
         Assert.Equal(created.User.PublicUserId, Assert.Single(directory.Deleted));
     }
+
+    [Fact]
+    public async Task Handle_WhenDirectoryIsUnavailableForANewBot_ShouldStoreNothingAndRemoveTheAccountItMayHaveLeft()
+    {
+        var repository = new InMemoryAuthRepository();
+        var directory = new RecordingUserDirectory { CreateFailure = new IdentityException.UserDirectoryUnavailableException() };
+        var handler = new RegisterBotCommandHandler(repository, directory);
+
+        await Assert.ThrowsAsync<IdentityException.UserDirectoryUnavailableException>(
+            () => handler.Handle(CreateCommand(), CancellationToken.None));
+
+        Assert.Empty(repository.Users);
+        Assert.Empty(repository.Outbox);
+        Assert.Single(directory.Deleted);
+    }
+
+    [Fact]
+    public async Task Handle_WhenRemovingTheDirectoryUserFails_ShouldRethrowTheSaveFailure()
+    {
+        var repository = new InMemoryAuthRepository { SaveFailure = new IdentityException.UsernameAlreadyTakenException() };
+        var directory = new RecordingUserDirectory { DeleteFailure = new IdentityException.UserDirectoryUnavailableException() };
+        var handler = new RegisterBotCommandHandler(repository, directory);
+
+        await Assert.ThrowsAsync<IdentityException.UsernameAlreadyTakenException>(
+            () => handler.Handle(CreateCommand(), CancellationToken.None));
+
+        Assert.Single(directory.Deleted);
+    }
 }

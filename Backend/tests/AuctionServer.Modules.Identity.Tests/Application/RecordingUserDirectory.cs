@@ -11,6 +11,7 @@ public sealed class RecordingUserDirectory : IUserDirectory
     public HashSet<Guid> Existing { get; } = [];
     public Dictionary<Guid, Exception> ImportFailures { get; } = [];
     public Exception? CreateFailure { get; init; }
+    public Exception? DeleteFailure { get; init; }
 
     public Task CreateUserAsync(User user, string password, CancellationToken token)
     {
@@ -34,6 +35,8 @@ public sealed class RecordingUserDirectory : IUserDirectory
     public Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
     {
         Deleted.Add(publicUserId);
+        if (DeleteFailure is not null) return Task.FromException(DeleteFailure);
+
         return Task.CompletedTask;
     }
 }

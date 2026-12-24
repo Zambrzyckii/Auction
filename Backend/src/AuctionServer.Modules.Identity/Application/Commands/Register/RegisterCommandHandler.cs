@@ -26,15 +26,27 @@ public class RegisterCommandHandler(IAuthRepository repository, IUserDirectory d
         var registeredEvent = new UserRegisteredEvent(eventId, newUser.PublicUserId, newUser.Email, newUser.Username);
         var outboxMessage = OutboxMessage.From(registeredEvent);
 
-        await directory.CreateUserAsync(newUser, request.Password, cancellationToken);
         try
         {
+            await directory.CreateUserAsync(newUser, request.Password, cancellationToken);
             await repository.AddUserWithOutboxAsync(newUser, outboxMessage, cancellationToken);
         }
         catch
         {
-            await directory.DeleteUserAsync(newUser.PublicUserId, CancellationToken.None);
+            await RemoveFromDirectoryAsync(newUser.PublicUserId);
             throw;
+        }
+    }
+
+    private async Task RemoveFromDirectoryAsync(Guid publicUserId)
+    {
+        try
+        {
+            await directory.DeleteUserAsync(publicUserId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+
         }
     }
 }

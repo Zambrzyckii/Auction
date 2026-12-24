@@ -57,12 +57,20 @@ public sealed class KeycloakUserDirectory(
 
     public async Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
     {
-        var keycloakUsers = await FindUsersAsync(publicUserId, token);
-        foreach (var keycloakUser in keycloakUsers)
+        try
         {
-            using var removal = new HttpRequestMessage(HttpMethod.Delete, $"{_usersAddress}/{keycloakUser.Id}");
-            using var removed = await SendAuthorizedAsync(removal, token);
-            removed.EnsureSuccessStatusCode();
+            var keycloakUsers = await FindUsersAsync(publicUserId, token);
+            foreach (var keycloakUser in keycloakUsers)
+            {
+                using var removal = new HttpRequestMessage(HttpMethod.Delete, $"{_usersAddress}/{keycloakUser.Id}");
+                using var removed = await SendAuthorizedAsync(removal, token);
+                removed.EnsureSuccessStatusCode();
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogError(exception, "Keycloak refused to delete the account of {PublicUserId}", publicUserId);
+            throw;
         }
     }
 
