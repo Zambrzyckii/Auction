@@ -9,7 +9,7 @@ sequenceDiagram
     C->>O: start() at the start of the app<br/>fresh() before an /api call
     O->>S: is a renewal due?<br/>at start: no valid access token, a refresh token stored<br/>in fresh(): the token is within 60 s of exp
     alt no renewal due
-        O-->>C: the stored access token, no request
+        O-->>C: fresh() gives the stored access token, no request<br/>start() keeps a valid token, and clears Session<br/>when no refresh token is stored
     else a renewal is due
         O->>L: checkAuthIncludingServer() at start<br/>forceRefreshSession() in fresh(),<br/>one shared in-flight promise per tab
         Note over L,T: useRefreshTokenLock lets one tab renew at a time
@@ -17,17 +17,17 @@ sequenceDiagram
         alt 200
             K-->>L: new access token and refresh token
             L-->>O: isAuthenticated$ emits true
-            O->>S: Session.applyToken()
+            O->>S: Session.applyToken()<br/>only while Session still holds a token
             S-->>T: storage event<br/>the other tab runs syncFromStorage()
-            O-->>C: the new access token
+            O-->>C: fresh() gives the new access token
         else any HTTP error: 400, 429, 5xx
             K-->>L: the error
             L-->>O: the library drops its session<br/>isAuthenticated$ emits false
             O->>S: end()<br/>Session.clear(), ProfileDirectory.clear()
-            O-->>C: no token, and a redirect to /login<br/>only when on a guarded route
+            O-->>C: fresh() gives no token, and a redirect to /login<br/>only when on a guarded route
         else network failure or timeout
             L-->>O: the library keeps its session
-            O-->>C: the old token<br/>the next call tries again
+            O-->>C: fresh() gives the old token<br/>the next call tries again
         end
     end
     Note over C,K: the library also renews by its own periodic check, with the same outcomes<br/>a 401 on an /api call is a separate path, handleUnauthorized()<br/>forgets the session and redirects to /login, it does not renew
