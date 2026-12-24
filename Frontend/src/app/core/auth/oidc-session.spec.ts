@@ -8,7 +8,8 @@ import { OidcStub, oidcStub } from '../../../testing/oidc-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { REAL_TOKEN, REAL_TOKEN_USER_ID, tokenWithClaims } from '../../../testing/token-fixture';
 import { authGuard } from './auth.guard';
-import { OidcSession } from './oidc-session';
+import { OIDC_RENEW_LEAD_S } from './oidc-config';
+import { OidcSession, needsRenewal } from './oidc-session';
 import { Session } from './session';
 import { TokenStorage } from './token-storage';
 
@@ -18,6 +19,13 @@ describe('OidcSession', () => {
     unique_name: 'probe1@test.local',
     role: 'User',
     exp: Math.floor(Date.now() / 1000) + 900,
+  });
+
+  const expiring = tokenWithClaims({
+    nameid: REAL_TOKEN_USER_ID,
+    unique_name: 'probe1@test.local',
+    role: 'User',
+    exp: Math.floor(Date.now() / 1000) + 30,
   });
 
   let oidc: OidcStub;
@@ -182,5 +190,118 @@ describe('OidcSession', () => {
     await vi.waitFor(() => expect(router.url).toBe('/welcome'));
     expect(TestBed.inject(Session).token()).toBeNull();
     expect(oidc.loggedOff).toEqual(['local']);
+  });
+
+  it('needs a renewal within the lead, for an expired token and for a garbage token', () => {
+    const now = 1_800_000_000_000;
+    const expiringIn = (seconds: number): string => tokenWithClaims({ exp: now / 1000 + seconds });
+
+    expect(needsRenewal(expiringIn(OIDC_RENEW_LEAD_S), now)).toBe(true);
+    expect(needsRenewal(expiringIn(OIDC_RENEW_LEAD_S + 1), now)).toBe(false);
+    expect(needsRenewal(expiringIn(-1), now)).toBe(true);
+    expect(needsRenewal('x.y', now)).toBe(true);
+  });
+
+  it('keeps an expired token at start and renews it in the background', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+    oidc.expire();
+
+    await start();
+
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+    expect(oidc.renewals).toEqual(['start']);
+
+    oidc.answerRenewal(renewed);
+
+    expect(TestBed.inject(Session).token()).toBe(renewed);
+    expect(new TokenStorage().get()).toBe(renewed);
+  });
+
+  it('ends the session when the renewal at start is refused', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+    oidc.expire();
+    await start();
+
+    oidc.refuseRenewal();
+
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
+  });
+
+  it('keeps the token when the renewal at start cannot reach Keycloak', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+    oidc.expire();
+    await start();
+
+    oidc.cutRenewal();
+
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+  });
+
+  it('gives the token without asking Keycloak while it outlives the lead', async () => {
+    oidc.restore(renewed);
+    await start();
+
+    expect(await TestBed.inject(OidcSession).fresh()).toBe(renewed);
+    expect(oidc.renewals).toEqual([]);
+  });
+
+  it('gives nothing to a visitor without asking Keycloak', async () => {
+    await start();
+
+    expect(await TestBed.inject(OidcSession).fresh()).toBeNull();
+    expect(oidc.renewals).toEqual([]);
+  });
+
+  it('renews an expiring token once for concurrent callers', async () => {
+    oidc.restore(expiring);
+    await start();
+    const session = TestBed.inject(OidcSession);
+
+    const first = session.fresh();
+    const second = session.fresh();
+    oidc.answerRenewal(renewed);
+
+    expect(await first).toBe(renewed);
+    expect(await second).toBe(renewed);
+    expect(oidc.renewals).toEqual(['forced']);
+    expect(new TokenStorage().get()).toBe(renewed);
+  });
+
+  it('renews again once the previous renewal has finished', async () => {
+    oidc.restore(expiring);
+    await start();
+    const session = TestBed.inject(OidcSession);
+    const first = session.fresh();
+    oidc.cutRenewal();
+    await first;
+
+    const second = session.fresh();
+    oidc.answerRenewal(renewed);
+
+    expect(await second).toBe(renewed);
+    expect(oidc.renewals).toEqual(['forced', 'forced']);
+  });
+
+  it('gives nothing after a refused renewal', async () => {
+    oidc.restore(expiring);
+    await start();
+
+    const pending = TestBed.inject(OidcSession).fresh();
+    oidc.refuseRenewal();
+
+    expect(await pending).toBeNull();
+    expect(TestBed.inject(Session).token()).toBeNull();
+  });
+
+  it('gives the old token when the renewal cannot reach Keycloak', async () => {
+    oidc.restore(expiring);
+    await start();
+
+    const pending = TestBed.inject(OidcSession).fresh();
+    oidc.cutRenewal();
+
+    expect(await pending).toBe(expiring);
+    expect(TestBed.inject(Session).token()).toBe(expiring);
   });
 });

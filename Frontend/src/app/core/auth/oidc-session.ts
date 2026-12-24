@@ -2,13 +2,19 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { LoginResponse, OidcSecurityService } from 'angular-auth-oidc-client';
-import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, firstValueFrom, map, of, skip, switchMap } from 'rxjs';
 import { ProfileDirectory } from '../profiles/profile-directory';
-import { OIDC_LOGGED_OUT_PATH } from './oidc-config';
+import { decodeJwtClaims } from './jwt';
+import { OIDC_LOGGED_OUT_PATH, OIDC_RENEW_LEAD_S } from './oidc-config';
 import { Session } from './session';
 import { isOnGuardedRoute } from './unauthorized';
 
 const RETURN_URL_KEY = 'auction.returnUrl';
+
+export function needsRenewal(token: string, now: number): boolean {
+  const claims = decodeJwtClaims(token);
+  return claims === null || claims.exp * 1000 - now <= OIDC_RENEW_LEAD_S * 1000;
+}
 
 @Injectable({ providedIn: 'root' })
 export class OidcSession {
@@ -18,12 +24,24 @@ export class OidcSession {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  private renewal: Promise<string | null> | null = null;
+
   start(): Observable<void> {
     return this.oidc.checkAuth().pipe(
-      tap((response) => this.adopt(response)),
-      map(() => undefined),
+      switchMap((response) =>
+        this.oidc
+          .getRefreshToken()
+          .pipe(map((refreshToken) => this.adopt(response, refreshToken !== ''))),
+      ),
       catchError(() => of(undefined)),
     );
+  }
+
+  fresh(): Promise<string | null> {
+    const token = this.session.token();
+    if (token === null || !needsRenewal(token, Date.now())) return Promise.resolve(token);
+    this.renewal ??= this.renew().finally(() => (this.renewal = null));
+    return this.renewal;
   }
 
   login(returnUrl: string, email?: string): void {
@@ -50,22 +68,38 @@ export class OidcSession {
     });
   }
 
-  private adopt(response: LoginResponse): void {
+  private adopt(response: LoginResponse, resumable: boolean): void {
+    this.followKeycloak();
     if (response.isAuthenticated) {
       this.session.applyTokens(response.accessToken, null);
+    } else if (resumable) {
+      this.oidc.checkAuthIncludingServer().subscribe({ error: () => undefined });
     } else {
       this.session.clear();
     }
-    this.followKeycloak();
   }
 
   private followKeycloak(): void {
     this.oidc.isAuthenticated$
       .pipe(
+        skip(1),
         switchMap((state) => (state.isAuthenticated ? this.oidc.getAccessToken() : of(''))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((token) => (token === '' ? this.end() : this.session.applyTokens(token, null)));
+  }
+
+  private renew(): Promise<string | null> {
+    const renewed = this.oidc
+      .forceRefreshSession()
+      .pipe(switchMap(() => this.oidc.getAccessToken()));
+    return firstValueFrom(renewed).then(
+      (token) => {
+        if (token !== '') this.session.applyTokens(token, null);
+        return this.session.token();
+      },
+      () => this.session.token(),
+    );
   }
 
   private end(): void {
