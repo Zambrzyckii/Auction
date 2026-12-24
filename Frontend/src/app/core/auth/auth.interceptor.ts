@@ -3,22 +3,15 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, from, switchMap, throwError } from 'rxjs';
 import { ProfileDirectory } from '../profiles/profile-directory';
+import { OidcSession, needsRenewal } from './oidc-session';
 import { Session } from './session';
-import { SessionRefresher } from './session-refresher';
-import { TokenStorage } from './token-storage';
 import { handleUnauthorized } from './unauthorized';
 
-export const AUTH_ROUTES = new Set([
-  '/api/users/login',
-  '/api/users/register',
-  '/api/users/refresh',
-  '/api/users/logout',
-]);
+export const AUTH_ROUTES = new Set(['/api/users/register']);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith('/api/') || AUTH_ROUTES.has(req.url)) return next(req);
-  const storage = inject(TokenStorage);
-  const refresher = inject(SessionRefresher);
+  const oidc = inject(OidcSession);
   const session = inject(Session);
   const router = inject(Router);
   const directory = inject(ProfileDirectory);
@@ -29,14 +22,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(request).pipe(
       catchError((err: unknown) => {
         if (err instanceof HttpErrorResponse && err.status === 401) {
-          handleUnauthorized(router, session, directory);
+          handleUnauthorized(router, oidc, directory);
         }
         return throwError(() => err);
       }),
     );
   };
 
-  return refresher.shouldRefresh()
-    ? from(refresher.ensureFresh()).pipe(switchMap(send))
-    : send(storage.get());
+  const token = session.token();
+  return token !== null && needsRenewal(token, Date.now())
+    ? from(oidc.fresh()).pipe(switchMap(send))
+    : send(token);
 };

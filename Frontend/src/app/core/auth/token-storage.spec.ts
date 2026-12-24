@@ -28,32 +28,12 @@ describe('TokenStorage', () => {
     expect(new TokenStorage().get()).toBe('abc');
   });
 
-  it('keeps the refresh token under its own key', () => {
+  it('clear also removes the refresh token left by the old login', () => {
     const storage = new TokenStorage();
     storage.set('abc');
-    storage.setRefresh('r1');
-    expect(storage.getRefresh()).toBe('r1');
-    expect(storage.get()).toBe('abc');
-    expect(window.localStorage.getItem('auction.refresh')).toBe('r1');
-  });
-
-  it('setRefresh with null or undefined removes the key and never stores "undefined"', () => {
-    const storage = new TokenStorage();
-    storage.setRefresh('r1');
-    storage.setRefresh(undefined);
-    expect(storage.getRefresh()).toBeNull();
-    storage.setRefresh('r2');
-    storage.setRefresh(null);
-    expect(storage.getRefresh()).toBeNull();
-    expect(window.localStorage.getItem('auction.refresh')).toBeNull();
-  });
-
-  it('clear removes both keys', () => {
-    const storage = new TokenStorage();
-    storage.set('abc');
-    storage.setRefresh('r1');
+    window.localStorage.setItem('auction.refresh', 'r1');
     storage.clear();
     expect(storage.get()).toBeNull();
-    expect(storage.getRefresh()).toBeNull();
+    expect(window.localStorage.getItem('auction.refresh')).toBeNull();
   });
 });

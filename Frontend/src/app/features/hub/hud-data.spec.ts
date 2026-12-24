@@ -47,9 +47,8 @@ describe('HudData', () => {
   }
 
   async function logIn(): Promise<void> {
-    session.applyTokens(
+    session.applyToken(
       tokenWithClaims({ nameid: USER_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
-      null,
     );
     await settle();
   }

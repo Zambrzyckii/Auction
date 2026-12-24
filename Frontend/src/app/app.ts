@@ -2,7 +2,6 @@ import { Component, effect, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { OidcSession } from './core/auth/oidc-session';
 import { Session } from './core/auth/session';
-import { SessionRefresher } from './core/auth/session-refresher';
 import { PushClient } from './core/push/push-client';
 import { HubStrip } from './features/hub/hub-strip';
 
@@ -18,7 +17,6 @@ export class App {
   private readonly push = inject(PushClient);
 
   constructor() {
-    inject(SessionRefresher);
     effect(() => {
       const token = this.session.token();
       if (token === null) {

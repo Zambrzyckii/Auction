@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { firstValueFrom } from 'rxjs';
 import { OidcStub, oidcStub } from '../testing/oidc-stub';
 import { installStorageStub } from '../testing/storage-stub';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../testing/token-fixture';
 import { App } from './app';
 import { routes } from './app.routes';
+import { OidcSession } from './core/auth/oidc-session';
 import { Session } from './core/auth/session';
 import { TokenStorage } from './core/auth/token-storage';
 import { PushClient } from './core/push/push-client';
@@ -131,35 +133,30 @@ describe('App', () => {
       nameid: REAL_TOKEN_USER_ID,
       exp: Math.floor(Date.now() / 1000) + 1200,
     });
-    TestBed.inject(Session).applyTokens(rotated, 'r2');
+    TestBed.inject(Session).applyToken(rotated);
     await fixture.whenStable();
 
     expect(pushRequests.length).toBe(1);
     expect(pushRequests[0].signal?.aborted).toBe(false);
   });
 
-  it('refreshes an expired session at startup and opens the stream with the new token', async () => {
-    const storage = new TokenStorage();
-    storage.set(REAL_TOKEN);
-    storage.setRefresh('r1');
+  it('opens the stream with the renewed token after a start with an expired one', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+    oidc.expire();
     const fresh = tokenWithClaims({
       nameid: REAL_TOKEN_USER_ID,
       unique_name: REAL_TOKEN_EMAIL,
       exp: Math.floor(Date.now() / 1000) + 600,
     });
     const fixture = TestBed.createComponent(App);
+    await firstValueFrom(TestBed.inject(OidcSession).start());
     await fixture.whenStable();
     expect(pushRequests).toEqual([]);
 
-    const refresh = await vi.waitFor(() =>
-      TestBed.inject(HttpTestingController).expectOne('/api/users/refresh'),
-    );
-    refresh.flush({ token: fresh, refreshToken: 'r2' });
-    await vi.waitFor(() => expect(TestBed.inject(Session).token()).toBe(fresh));
+    oidc.answerRenewal(fresh);
     await fixture.whenStable();
 
     expect(pushRequests.length).toBe(1);
     expect(new Headers(pushRequests[0].headers).get('Authorization')).toBe(`Bearer ${fresh}`);
-    expect(storage.getRefresh()).toBe('r2');
   });
 });

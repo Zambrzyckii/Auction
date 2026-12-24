@@ -1,17 +1,17 @@
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { ProfileDirectory } from '../profiles/profile-directory';
 import { authGuard } from './auth.guard';
-import { Session } from './session';
+import { OidcSession } from './oidc-session';
 
 export function handleUnauthorized(
   router: Router,
-  session: Session,
+  oidc: OidcSession,
   directory: ProfileDirectory,
 ): void {
   if (router.url.startsWith('/login')) {
     return;
   }
-  session.clear();
+  oidc.forget();
   directory.clear();
   router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
 }

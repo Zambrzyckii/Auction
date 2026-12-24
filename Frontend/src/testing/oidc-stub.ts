@@ -47,12 +47,14 @@ export function oidcStub(): OidcStub {
       defer(() => {
         loggedOff.push('keycloak');
         stored = '';
+        refreshToken = '';
         state.next(result(false));
         return of(null);
       }),
     logoffLocal: () => {
       loggedOff.push('local');
       stored = '';
+      refreshToken = '';
       state.next(result(false));
     },
     forgetEndSession: () => {
@@ -103,6 +105,7 @@ export function oidcStub(): OidcStub {
   function renewal(caller: string): Observable<LoginResponse> {
     return defer(() => {
       renewals.push(caller);
+      if (refreshToken === '') return throwError(() => new Error('no refresh token'));
       return renewalOutcome.pipe(
         take(1),
         switchMap((outcome) => {

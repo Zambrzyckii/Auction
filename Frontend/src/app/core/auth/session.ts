@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { decodeJwtClaims } from './jwt';
-import { REFRESH_KEY, TOKEN_KEY, TokenStorage } from './token-storage';
+import { TOKEN_KEY, TokenStorage } from './token-storage';
 
 export interface RegisterData {
   readonly email: string;
@@ -31,7 +31,7 @@ export class Session {
 
   constructor() {
     const onStorage = (event: StorageEvent): void => {
-      if (event.key !== null && event.key !== TOKEN_KEY && event.key !== REFRESH_KEY) return;
+      if (event.key !== null && event.key !== TOKEN_KEY) return;
       this.syncFromStorage();
     };
     window.addEventListener('storage', onStorage);
@@ -42,9 +42,8 @@ export class Session {
     return this.http.post('/api/users/register', data).pipe(map(() => undefined));
   }
 
-  applyTokens(token: string, refreshToken: string | null | undefined): void {
+  applyToken(token: string): void {
     this.storage.set(token);
-    this.storage.setRefresh(refreshToken);
     this.tokenSignal.set(token);
   }
 

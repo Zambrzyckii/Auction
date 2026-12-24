@@ -60,7 +60,7 @@ export class OidcSession {
     this.session.clear();
     this.oidc.getEndSessionUrl().subscribe((endSessionUrl) => {
       if (endSessionUrl === null) {
-        this.oidc.logoffLocal();
+        this.forget();
         void this.router.navigateByUrl(OIDC_LOGGED_OUT_PATH);
         return;
       }
@@ -68,10 +68,15 @@ export class OidcSession {
     });
   }
 
+  forget(): void {
+    this.session.clear();
+    this.oidc.logoffLocal();
+  }
+
   private adopt(response: LoginResponse, resumable: boolean): void {
     this.followKeycloak();
     if (response.isAuthenticated) {
-      this.session.applyTokens(response.accessToken, null);
+      this.session.applyToken(response.accessToken);
     } else if (resumable) {
       this.oidc.checkAuthIncludingServer().subscribe({ error: () => undefined });
     } else {
@@ -86,7 +91,7 @@ export class OidcSession {
         switchMap((state) => (state.isAuthenticated ? this.oidc.getAccessToken() : of(''))),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((token) => (token === '' ? this.end() : this.session.applyTokens(token, null)));
+      .subscribe((token) => (token === '' ? this.end() : this.session.applyToken(token)));
   }
 
   private renew(): Promise<string | null> {
@@ -95,7 +100,7 @@ export class OidcSession {
       .pipe(switchMap(() => this.oidc.getAccessToken()));
     return firstValueFrom(renewed).then(
       (token) => {
-        if (token !== '') this.session.applyTokens(token, null);
+        if (token !== '') this.session.applyToken(token);
         return this.session.token();
       },
       () => this.session.token(),

@@ -81,15 +81,6 @@ describe('OidcSession', () => {
     expect(new TokenStorage().get()).toBe(renewed);
   });
 
-  it('drops a refresh token of the old login when a Keycloak token arrives', async () => {
-    new TokenStorage().setRefresh('legacy');
-    oidc.restore(REAL_TOKEN);
-
-    await start();
-
-    expect(new TokenStorage().getRefresh()).toBeNull();
-  });
-
   it('ends the session when Keycloak ends its own', async () => {
     oidc.restore(REAL_TOKEN);
     await start();
@@ -303,5 +294,16 @@ describe('OidcSession', () => {
 
     expect(await pending).toBe(expiring);
     expect(TestBed.inject(Session).token()).toBe(expiring);
+  });
+
+  it('forgets the session here and in the Keycloak client', async () => {
+    oidc.restore(renewed);
+    await start();
+
+    TestBed.inject(OidcSession).forget();
+
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
+    expect(oidc.loggedOff).toEqual(['local']);
   });
 });

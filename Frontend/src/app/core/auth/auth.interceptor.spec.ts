@@ -2,17 +2,37 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { firstValueFrom } from 'rxjs';
+import { OidcStub, oidcStub } from '../../../testing/oidc-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
-import { REAL_TOKEN, tokenWithClaims } from '../../../testing/token-fixture';
+import { tokenWithClaims } from '../../../testing/token-fixture';
 import { ProfileDirectory } from '../profiles/profile-directory';
 import { authGuard } from './auth.guard';
 import { authInterceptor } from './auth.interceptor';
+import { OidcSession } from './oidc-session';
 import { Session } from './session';
 import { TokenStorage } from './token-storage';
 
 describe('authInterceptor', () => {
+  const fresh = tokenWithClaims({
+    nameid: 'fresh-user',
+    unique_name: 'fresh@test.local',
+    role: 'User',
+    exp: Math.floor(Date.now() / 1000) + 600,
+  });
+  const expiring = tokenWithClaims({
+    nameid: 'fresh-user',
+    unique_name: 'fresh@test.local',
+    role: 'User',
+    exp: Math.floor(Date.now() / 1000) + 30,
+  });
+
+  let oidc: OidcStub;
+
   beforeEach(() => {
     installStorageStub();
+    oidc = oidcStub();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -22,6 +42,7 @@ describe('authInterceptor', () => {
         ]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: OidcSecurityService, useValue: oidc },
       ],
     });
   });
@@ -36,11 +57,20 @@ describe('authInterceptor', () => {
     return seen;
   }
 
+  function http(): HttpTestingController {
+    return TestBed.inject(HttpTestingController);
+  }
+
+  async function signIn(token: string): Promise<void> {
+    oidc.restore(token);
+    await firstValueFrom(TestBed.inject(OidcSession).start());
+  }
+
   it('adds the bearer header to /api/ requests when a token exists', () => {
-    new TokenStorage().set('tok');
+    new TokenStorage().set(fresh);
     request('/api/wallets/x');
     const req = TestBed.inject(HttpTestingController).expectOne('/api/wallets/x');
-    expect(req.request.headers.get('Authorization')).toBe('Bearer tok');
+    expect(req.request.headers.get('Authorization')).toBe(`Bearer ${fresh}`);
     req.flush({});
   });
 
@@ -62,7 +92,7 @@ describe('authInterceptor', () => {
   it('clears the token and redirects to login with a returnUrl on a 401', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/wallet');
-    new TokenStorage().set('tok');
+    new TokenStorage().set(fresh);
 
     request('/api/wallets/x');
     TestBed.inject(HttpTestingController)
@@ -72,11 +102,12 @@ describe('authInterceptor', () => {
     await vi.waitFor(() => expect(router.url).toContain('/login'));
     expect(router.url).toContain('returnUrl=%2Fwallet');
     expect(new TokenStorage().get()).toBeNull();
+    expect(oidc.loggedOff).toEqual(['local']);
   });
 
   it('clears the profile directory on a 401', async () => {
     const userId = 'aaaaaaaa-1111-2222-3333-444444444444';
-    new TokenStorage().set('tok');
+    new TokenStorage().set(fresh);
     const directory = TestBed.inject(ProfileDirectory);
     directory.remember(userId, 'alice');
     const router = TestBed.inject(Router);
@@ -112,65 +143,36 @@ describe('authInterceptor', () => {
     expect(seen.status).toBe(404);
   });
 
-  const fresh = tokenWithClaims({
-    nameid: 'fresh-user',
-    unique_name: 'fresh@test.local',
-    role: 'User',
-    exp: Math.floor(Date.now() / 1000) + 600,
-  });
-
-  function http(): HttpTestingController {
-    return TestBed.inject(HttpTestingController);
-  }
-
-  function storeExpiredPair(): void {
-    const storage = new TokenStorage();
-    storage.set(REAL_TOKEN);
-    storage.setRefresh('r1');
-  }
-
-  it('refreshes an expiring token before sending and attaches the new one', async () => {
-    storeExpiredPair();
+  it('renews an expiring token before sending and attaches the new one', async () => {
+    await signIn(expiring);
 
     request('/api/wallets/x');
+    http().expectNone('/api/wallets/x');
+    oidc.answerRenewal(fresh);
 
-    const refresh = await vi.waitFor(() => http().expectOne('/api/users/refresh'));
-    expect(refresh.request.body).toEqual({ refreshToken: 'r1' });
-    expect(refresh.request.headers.has('Authorization')).toBe(false);
-    refresh.flush({ token: fresh, refreshToken: 'r2' });
     const req = await vi.waitFor(() => http().expectOne('/api/wallets/x'));
     expect(req.request.headers.get('Authorization')).toBe(`Bearer ${fresh}`);
     req.flush({});
-    expect(new TokenStorage().getRefresh()).toBe('r2');
+    expect(new TokenStorage().get()).toBe(fresh);
   });
 
-  it('sends the auth routes without a bearer and without refreshing', () => {
-    storeExpiredPair();
-    const routes = [
-      '/api/users/login',
-      '/api/users/register',
-      '/api/users/refresh',
-      '/api/users/logout',
-    ];
+  it('sends the registration without a bearer and without renewing', async () => {
+    await signIn(expiring);
 
-    for (const url of routes) {
-      TestBed.inject(HttpClient)
-        .post(url, {})
-        .subscribe({ error: () => undefined });
-    }
+    TestBed.inject(HttpClient)
+      .post('/api/users/register', {})
+      .subscribe({ error: () => undefined });
 
-    for (const url of routes) {
-      const req = http().expectOne(url);
-      expect(req.request.headers.has('Authorization')).toBe(false);
-      req.flush({});
-    }
-    http().expectNone('/api/users/refresh');
+    const req = http().expectOne('/api/users/register');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush({});
+    expect(oidc.renewals).toEqual([]);
   });
 
   it('resets the session signal on a 401', async () => {
-    new TokenStorage().set(REAL_TOKEN);
+    new TokenStorage().set(fresh);
     const session = TestBed.inject(Session);
-    expect(session.token()).toBe(REAL_TOKEN);
+    expect(session.token()).toBe(fresh);
     await TestBed.inject(Router).navigateByUrl('/wallet');
 
     request('/api/wallets/x');
@@ -180,14 +182,13 @@ describe('authInterceptor', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('/login'));
   });
 
-  it('sends the request anonymously after a rejected refresh', async () => {
-    storeExpiredPair();
+  it('sends the request anonymously after a refused renewal', async () => {
+    await signIn(expiring);
     await TestBed.inject(Router).navigateByUrl('/wallet');
 
     request('/api/auctions?limit=5');
+    oidc.refuseRenewal();
 
-    const refresh = await vi.waitFor(() => http().expectOne('/api/users/refresh'));
-    refresh.flush({ error: 'Invalid refresh token' }, { status: 400, statusText: 'Bad Request' });
     const req = await vi.waitFor(() => http().expectOne('/api/auctions?limit=5'));
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
@@ -196,34 +197,41 @@ describe('authInterceptor', () => {
     expect(TestBed.inject(Router).url).toBe('/wallet');
   });
 
-  it('unsubscribing a waiting request does not cancel the shared refresh', async () => {
-    storeExpiredPair();
+  it('sends the old token when the renewal cannot reach Keycloak', async () => {
+    await signIn(expiring);
+
+    request('/api/wallets/x');
+    oidc.cutRenewal();
+
+    const req = await vi.waitFor(() => http().expectOne('/api/wallets/x'));
+    expect(req.request.headers.get('Authorization')).toBe(`Bearer ${expiring}`);
+    req.flush({});
+  });
+
+  it('unsubscribing a waiting request does not cancel the shared renewal', async () => {
+    await signIn(expiring);
     const client = TestBed.inject(HttpClient);
 
     client.get('/api/a').subscribe().unsubscribe();
     client.get('/api/b').subscribe();
+    oidc.answerRenewal(fresh);
 
-    const refresh = await vi.waitFor(() => http().expectOne('/api/users/refresh'));
-    expect(refresh.cancelled).toBe(false);
-    refresh.flush({ token: fresh, refreshToken: 'r2' });
     const b = await vi.waitFor(() => http().expectOne('/api/b'));
     expect(b.request.headers.get('Authorization')).toBe(`Bearer ${fresh}`);
     b.flush({});
     http().expectNone('/api/a');
-    expect(new TokenStorage().getRefresh()).toBe('r2');
+    expect(oidc.renewals).toEqual(['forced']);
   });
 
-  it('a dead refresh token on a guarded route lands on login once with both keys cleared', async () => {
-    new TokenStorage().set(fresh);
+  it('a refused renewal on a guarded route lands on login once with the session cleared', async () => {
+    await signIn(expiring);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/inventory');
-    storeExpiredPair();
 
     request('/api/wallets/x');
     request('/api/wallets/y');
+    oidc.refuseRenewal();
 
-    const refresh = await vi.waitFor(() => http().expectOne('/api/users/refresh'));
-    refresh.flush({ error: 'Invalid refresh token' }, { status: 400, statusText: 'Bad Request' });
     for (const url of ['/api/wallets/x', '/api/wallets/y']) {
       const req = await vi.waitFor(() => http().expectOne(url));
       expect(req.request.headers.has('Authorization')).toBe(false);
@@ -234,6 +242,6 @@ describe('authInterceptor', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(router.url).toBe('/login?returnUrl=%2Finventory');
     expect(new TokenStorage().get()).toBeNull();
-    expect(new TokenStorage().getRefresh()).toBeNull();
+    expect(TestBed.inject(Session).isLoggedIn()).toBe(false);
   });
 });

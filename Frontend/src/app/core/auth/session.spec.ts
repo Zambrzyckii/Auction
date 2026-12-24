@@ -34,10 +34,9 @@ describe('Session', () => {
     expect(session.userId()).toBe(REAL_TOKEN_USER_ID);
   });
 
-  it('applyTokens replaces both keys and the signal', () => {
+  it('applyToken replaces the stored token and the signal', () => {
     const storage = new TokenStorage();
     storage.set(REAL_TOKEN);
-    storage.setRefresh('r1');
     const session = TestBed.inject(Session);
     const other = tokenWithClaims({
       nameid: 'other-user',
@@ -46,24 +45,21 @@ describe('Session', () => {
       exp: REAL_TOKEN_EXP,
     });
 
-    session.applyTokens(other, 'r2');
+    session.applyToken(other);
 
     expect(session.userId()).toBe('other-user');
     expect(storage.get()).toBe(other);
-    expect(storage.getRefresh()).toBe('r2');
   });
 
-  it('clear drops both keys and the signal', () => {
+  it('clear drops the stored token and the signal', () => {
     const storage = new TokenStorage();
     storage.set(REAL_TOKEN);
-    storage.setRefresh('r1');
     const session = TestBed.inject(Session);
 
     session.clear();
 
     expect(session.isLoggedIn()).toBe(false);
     expect(storage.get()).toBeNull();
-    expect(storage.getRefresh()).toBeNull();
   });
 
   it('register posts the payload unchanged', () => {

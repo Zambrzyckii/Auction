@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { pushStub, PushStub } from '../../../testing/push-stub';
+import { tokenWithClaims } from '../../../testing/token-fixture';
 import { routes } from '../../app.routes';
 import { Wallet } from '../../core/api/models';
 import { OidcSession } from '../../core/auth/oidc-session';
@@ -45,7 +46,7 @@ function routingProviders(loggedIn: boolean) {
     { provide: OidcSession, useValue: { logout: vi.fn() } },
     {
       provide: TokenStorage,
-      useValue: { get: () => null, getRefresh: () => (loggedIn ? 'refresh' : null) },
+      useValue: { get: () => (loggedIn ? tokenWithClaims({ nameid: 'x', exp: 0 }) : null) },
     },
   ];
 }
