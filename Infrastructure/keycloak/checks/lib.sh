@@ -14,7 +14,7 @@ account_body() {
 post_json() {
   local path="$1"
   shift
-  curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$@" "$GATEWAY$path"
+  curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$@" "$GATEWAY$path"
 }
 
 register_player() {
@@ -32,7 +32,7 @@ legacy_login() {
 password_grant() {
   local email="$1" password="$2"
   shift 2
-  curl -s "$@" "$TOKEN_ADDRESS" -d grant_type=password -d client_id=bots \
+  curl -sS "$@" "$TOKEN_ADDRESS" -d grant_type=password -d client_id=bots \
     --data-urlencode "username=$email" --data-urlencode "password=$password" \
     --data-urlencode "client_secret=$(cat "$SECRETS/keycloak-bots-client.secret")"
 }
@@ -66,7 +66,7 @@ expect() {
   local expected="$1"
   shift
   local actual
-  actual="$("$@")"
+  actual="$("$@")" || true
   echo "$1 answered $actual, expected $expected"
   test "$actual" = "$expected"
 }

@@ -95,9 +95,7 @@ jobs:
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
-        run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail 300
+        run: ./Infrastructure/keycloak/checks/compose-state.sh
 
   integration-tests:
     runs-on: ubuntu-latest
