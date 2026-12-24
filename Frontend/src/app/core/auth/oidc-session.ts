@@ -2,9 +2,11 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { LoginResponse, OidcSecurityService } from 'angular-auth-oidc-client';
-import { Observable, catchError, filter, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
+import { ProfileDirectory } from '../profiles/profile-directory';
 import { OIDC_LOGGED_OUT_PATH } from './oidc-config';
 import { Session } from './session';
+import { isOnGuardedRoute } from './unauthorized';
 
 const RETURN_URL_KEY = 'auction.returnUrl';
 
@@ -12,6 +14,7 @@ const RETURN_URL_KEY = 'auction.returnUrl';
 export class OidcSession {
   private readonly oidc = inject(OidcSecurityService);
   private readonly session = inject(Session);
+  private readonly directory = inject(ProfileDirectory);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -50,18 +53,27 @@ export class OidcSession {
   private adopt(response: LoginResponse): void {
     if (response.isAuthenticated) {
       this.session.applyTokens(response.accessToken, null);
+    } else {
+      this.session.clear();
     }
-    this.followRenewals();
+    this.followKeycloak();
   }
 
-  private followRenewals(): void {
+  private followKeycloak(): void {
     this.oidc.isAuthenticated$
       .pipe(
-        filter((state) => state.isAuthenticated),
-        switchMap(() => this.oidc.getAccessToken()),
-        filter((token) => token !== ''),
+        switchMap((state) => (state.isAuthenticated ? this.oidc.getAccessToken() : of(''))),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((token) => this.session.applyTokens(token, null));
+      .subscribe((token) => (token === '' ? this.end() : this.session.applyTokens(token, null)));
+  }
+
+  private end(): void {
+    if (!this.session.isLoggedIn()) return;
+    const guarded = isOnGuardedRoute(this.router);
+    const returnUrl = this.router.url;
+    this.session.clear();
+    this.directory.clear();
+    if (guarded) void this.router.navigate(['/login'], { queryParams: { returnUrl } });
   }
 }

@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { OidcStub, oidcStub } from '../testing/oidc-stub';
 import { installStorageStub } from '../testing/storage-stub';
 import {
   REAL_TOKEN,
@@ -17,9 +19,11 @@ import { PushClient } from './core/push/push-client';
 
 describe('App', () => {
   let pushRequests: RequestInit[];
+  let oidc: OidcStub;
 
   beforeEach(async () => {
     installStorageStub();
+    oidc = oidcStub();
     pushRequests = [];
     vi.stubGlobal(
       'fetch',
@@ -30,7 +34,12 @@ describe('App', () => {
     );
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: OidcSecurityService, useValue: oidc },
+      ],
     }).compileComponents();
   });
 
@@ -65,19 +74,19 @@ describe('App', () => {
     expect(el.querySelector('.session button')?.textContent).toContain('Log out');
   });
 
-  it('logs out to the welcome page', async () => {
+  it('logs out through Keycloak', async () => {
     new TokenStorage().set(
       tokenWithClaims({ nameid: REAL_TOKEN_USER_ID, exp: Math.floor(Date.now() / 1000) + 600 }),
     );
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
     (
       (fixture.nativeElement as HTMLElement).querySelector('.session button') as HTMLElement
     ).click();
 
-    expect(navigate).toHaveBeenCalledWith('/welcome');
+    expect(oidc.loggedOff).toEqual(['keycloak']);
+    expect(TestBed.inject(Session).isLoggedIn()).toBe(false);
   });
 
   it('opens no push stream for an anonymous user', async () => {

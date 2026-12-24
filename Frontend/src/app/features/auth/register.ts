@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import {
   FormField,
   email,
@@ -14,6 +14,7 @@ import {
 } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
+import { OidcSession } from '../../core/auth/oidc-session';
 import { RegisterData, Session } from '../../core/auth/session';
 import { DoorPage } from '../../pixel/auth/door-page';
 import { RevealPassword } from './reveal-password';
@@ -42,7 +43,7 @@ export function isBirthdayBeforeToday(birthday: string): boolean {
 })
 export class Register {
   private readonly session = inject(Session);
-  private readonly router = inject(Router);
+  private readonly oidc = inject(OidcSession);
 
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
@@ -85,8 +86,7 @@ export class Register {
       this.pending.set(true);
       try {
         await firstValueFrom(this.session.register(this.model()));
-        await firstValueFrom(this.session.login(this.model().email, this.model().password));
-        await this.router.navigateByUrl('/hub');
+        this.oidc.login('/hub', this.model().email);
       } catch (err) {
         const apiError = toApiError(err);
         this.error.set(apiError.status === 409 ? 'This email is already taken.' : apiError.message);

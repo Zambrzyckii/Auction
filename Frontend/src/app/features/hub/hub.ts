@@ -1,5 +1,6 @@
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { OidcSession } from '../../core/auth/oidc-session';
 import { Session } from '../../core/auth/session';
 import { PushClient } from '../../core/push/push-client';
 import { HubPage } from '../../pixel/hub/hub-page';
@@ -29,6 +30,7 @@ function sameHud(a: HudState | null, b: HudState | null): boolean {
 export class Hub {
   private readonly router = inject(Router);
   private readonly session = inject(Session);
+  private readonly oidc = inject(OidcSession);
   private readonly data = inject(HudData);
   private readonly push = inject(PushClient);
 
@@ -87,7 +89,6 @@ export class Hub {
   }
 
   logout(): void {
-    this.session.logout();
-    void this.router.navigateByUrl('/welcome');
+    this.oidc.logout();
   }
 }

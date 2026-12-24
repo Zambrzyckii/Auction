@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
-import { LoginResponse } from '../api/models';
+import { Observable, map } from 'rxjs';
 import { decodeJwtClaims } from './jwt';
 import { REFRESH_KEY, TOKEN_KEY, TokenStorage } from './token-storage';
 
@@ -39,17 +38,6 @@ export class Session {
     inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', onStorage));
   }
 
-  login(email: string, password: string): Observable<void> {
-    return this.http.post<LoginResponse>('/api/users/login', { email, password }).pipe(
-      tap((response) => {
-        const previous = this.storage.getRefresh();
-        this.applyTokens(response.token, response.refreshToken);
-        if (previous) this.revoke(previous);
-      }),
-      map(() => undefined),
-    );
-  }
-
   register(data: RegisterData): Observable<void> {
     return this.http.post('/api/users/register', data).pipe(map(() => undefined));
   }
@@ -60,12 +48,6 @@ export class Session {
     this.tokenSignal.set(token);
   }
 
-  logout(): void {
-    const refreshToken = this.storage.getRefresh();
-    this.clear();
-    if (refreshToken) this.revoke(refreshToken);
-  }
-
   clear(): void {
     this.storage.clear();
     this.tokenSignal.set(null);
@@ -73,9 +55,5 @@ export class Session {
 
   syncFromStorage(): void {
     this.tokenSignal.set(this.storage.get());
-  }
-
-  private revoke(refreshToken: string): void {
-    this.http.post('/api/users/logout', { refreshToken }).subscribe({ error: () => undefined });
   }
 }

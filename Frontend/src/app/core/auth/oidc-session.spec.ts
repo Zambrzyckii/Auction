@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { OidcStub, oidcStub } from '../../../testing/oidc-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { REAL_TOKEN, REAL_TOKEN_USER_ID, tokenWithClaims } from '../../../testing/token-fixture';
+import { authGuard } from './auth.guard';
 import { OidcSession } from './oidc-session';
 import { Session } from './session';
 import { TokenStorage } from './token-storage';
@@ -27,8 +28,10 @@ describe('OidcSession', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'wallet', children: [] },
+          { path: 'wallet', canActivate: [authGuard], children: [] },
+          { path: 'auctions', children: [] },
           { path: 'welcome', children: [] },
+          { path: 'login', children: [] },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -51,13 +54,13 @@ describe('OidcSession', () => {
     expect(new TokenStorage().get()).toBe(REAL_TOKEN);
   });
 
-  it('keeps a stored token when Keycloak reports no session', async () => {
+  it('clears a stored token when Keycloak reports no session', async () => {
     new TokenStorage().set(REAL_TOKEN);
 
     await start();
 
-    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
-    expect(new TokenStorage().get()).toBe(REAL_TOKEN);
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
   });
 
   it('hands over every token renewed after the start', async () => {
@@ -79,13 +82,27 @@ describe('OidcSession', () => {
     expect(new TokenStorage().getRefresh()).toBeNull();
   });
 
-  it('leaves the session alone when Keycloak ends its own', async () => {
+  it('ends the session when Keycloak ends its own', async () => {
     oidc.restore(REAL_TOKEN);
     await start();
+    await TestBed.inject(Router).navigateByUrl('/auctions');
 
     oidc.reset();
 
-    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/auctions');
+  });
+
+  it('sends the player from a guarded page to the login door when Keycloak ends the session', async () => {
+    oidc.restore(renewed);
+    await start();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/wallet');
+
+    oidc.reset();
+
+    await vi.waitFor(() => expect(router.url).toBe('/login?returnUrl=%2Fwallet'));
   });
 
   it('does not follow Keycloak before the start', () => {
@@ -139,20 +156,22 @@ describe('OidcSession', () => {
   });
 
   it('logs out through Keycloak and clears the session', async () => {
-    oidc.restore(REAL_TOKEN);
+    oidc.restore(renewed);
     await start();
-    await TestBed.inject(Router).navigateByUrl('/wallet');
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/wallet');
+    const navigate = vi.spyOn(router, 'navigate');
 
     TestBed.inject(OidcSession).logout();
 
     expect(TestBed.inject(Session).token()).toBeNull();
     expect(new TokenStorage().get()).toBeNull();
     expect(oidc.loggedOff).toEqual(['keycloak']);
-    expect(TestBed.inject(Router).url).toBe('/wallet');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('logs out locally and lands on the welcome page without a logout address', async () => {
-    oidc.restore(REAL_TOKEN);
+    oidc.restore(renewed);
     await start();
     oidc.forgetEndSession();
     const router = TestBed.inject(Router);
