@@ -4,8 +4,8 @@ flowchart LR
     Root["Empty path, pathMatch full<br/>redirectTo a function"]:::client
     Wild["Wildcard path ** (any other URL)<br/>redirectTo auctions"]:::client
     Check{"Session.isLoggedIn()"}:::shared
-    Guard{"authGuard<br/>live JWT or<br/>stored refresh token?"}:::shared
-    Login["/login?returnUrl=the requested URL<br/>after login: returnUrl if sanitizeReturnUrl<br/>accepts it, otherwise /hub"]:::client
+    Guard{"authGuard<br/>decodable token<br/>stored?"}:::shared
+    Login["/login?returnUrl=the requested URL<br/>the door sends the player to Keycloak<br/>/login/callback goes to returnUrl if<br/>sanitizeReturnUrl accepted it, otherwise /hub"]:::client
     Shell["App shell: top bar, HubStrip, router-outlet<br/>HubStrip shows only when the first URL<br/>segment maps to a building"]:::client
 
     subgraph Public ["Public routes, lazy loadComponent, no guard"]
