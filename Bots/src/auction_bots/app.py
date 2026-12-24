@@ -19,6 +19,7 @@ from auction_bots.api.client import (
     ClientStats,
     GatewayClient,
     MarketApi,
+    TokenEndpoint,
 )
 from auction_bots.config import Settings, load_settings
 from auction_bots.director.controller import Director
@@ -27,6 +28,7 @@ from auction_bots.feed.consumer import FeedConsumer
 from auction_bots.feed.dedupe import RecentIds
 from auction_bots.fleet.agent import AuctionGate, BotAgent
 from auction_bots.fleet.identity import (
+    BotIdentity,
     BotSession,
     derive_identity,
     fingerprint,
@@ -42,6 +44,7 @@ from auction_bots.warehouses.watcher import WarehouseWatcher
 
 SUMMARY_INTERVAL_S = 60.0
 STALL_CHECK_INTERVAL_S = 30.0
+STARTUP_RETRY_PAUSE_S = 5.0
 
 log = logging.getLogger("auction_bots.app")
 
@@ -99,10 +102,36 @@ async def watch_for_stall(
                 exit_process(1)
 
 
+async def provision_with_patience(
+    api: MarketApi,
+    api_key: str,
+    identity: BotIdentity,
+    rng: random.Random,
+    clock: Callable[[], datetime],
+    stop: asyncio.Event,
+    patience_ends_at: float,
+) -> BotSession | None:
+    while True:
+        try:
+            return await provision_or_login(api, api_key, identity, rng, clock())
+        except ApiUnavailable as error:
+            if time.monotonic() >= patience_ends_at:
+                raise
+            log.warning(
+                "bot %03d waits for the gateway", identity.index, extra={"status": error.status}
+            )
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=STARTUP_RETRY_PAUSE_S)
+            except TimeoutError:
+                continue
+            raise
+
+
 async def run(
     settings: Settings,
     api_key: str,
     amqp_password: str,
+    oidc_client_secret: str,
     *,
     api: MarketApi | None = None,
     consumer: FeedConsumer | None = None,
@@ -122,7 +151,10 @@ async def run(
     if api is None:
         bucket = TokenBucket(settings.budget.rate_per_s, settings.budget.burst)
         login_gate = LoginGate(settings.budget.login_interval_s)
-        api = GatewayClient(settings.gateway.url, bucket, login_gate)
+        token_endpoint = TokenEndpoint(
+            settings.oidc.token_path, settings.oidc.client_id, oidc_client_secret
+        )
+        api = GatewayClient(settings.gateway.url, bucket, login_gate, token_endpoint)
     stats = getattr(api, "stats", ClientStats())
     watchdog = asyncio.ensure_future(watch_for_stall(stats, settings.gateway.stall_timeout_s, stop))
     if consumer is None:
@@ -133,6 +165,7 @@ async def run(
 
     sessions: dict[int, BotSession] = {}
     personas = {}
+    patience_ends_at = time.monotonic() + settings.gateway.startup_patience_s
     for index in range(settings.fleet.size):
         if stop.is_set():
             return
@@ -140,7 +173,9 @@ async def run(
         persona = sample_persona(index, persona_rng, settings)
         identity = derive_identity(index, api_key, persona, birthday=settings.persona.birthday)
         try:
-            session = await provision_or_login(api, api_key, identity, persona_rng, clock())
+            session = await provision_with_patience(
+                api, api_key, identity, persona_rng, clock, stop, patience_ends_at
+            )
         except ApiError as error:
             log.warning("bot %03d provisioning failed", index, extra={"status": error.status})
             registry.skip(index)
@@ -287,13 +322,14 @@ def main() -> None:
     settings = load_settings(_config_path(), os.environ)
     api_key = read_secret(settings.secrets.api_key_file)
     amqp_password = read_secret(settings.secrets.amqp_password_file)
-    configure_logging("INFO", [api_key, amqp_password])
+    oidc_client_secret = read_secret(settings.secrets.oidc_client_secret_file)
+    configure_logging("INFO", [api_key, amqp_password, oidc_client_secret])
 
     async def runner() -> None:
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
         for signum in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(signum, stop.set)
-        await run(settings, api_key, amqp_password, stop=stop)
+        await run(settings, api_key, amqp_password, oidc_client_secret, stop=stop)
 
     asyncio.run(runner())

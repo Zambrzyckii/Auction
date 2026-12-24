@@ -20,7 +20,7 @@ Pakiet [`auction_bots`](../../../Bots/src/auction_bots) ma jeden folder na każd
 | polityki aukcyjne | [`fleet/policies/bidding.py`](../../../Bots/src/auction_bots/fleet/policies/bidding.py), [`valuation.py`](../../../Bots/src/auction_bots/fleet/policies/valuation.py), [`listing.py`](../../../Bots/src/auction_bots/fleet/policies/listing.py), [`stock.py`](../../../Bots/src/auction_bots/fleet/policies/stock.py) | [trading.md](trading.md) |
 | wojny magazynowe | [`warehouses/watcher.py`](../../../Bots/src/auction_bots/warehouses/watcher.py), [`fleet/policies/warehouse.py`](../../../Bots/src/auction_bots/fleet/policies/warehouse.py) | [warehouse-wars.md](warehouse-wars.md) |
 | sterowanie | [`director/controller.py`](../../../Bots/src/auction_bots/director/controller.py), [`director/knobs.py`](../../../Bots/src/auction_bots/director/knobs.py) | [director.md](director.md) |
-| poza pakietem | [`bots.toml`](../../../Bots/bots.toml), [`Dockerfile`](../../../Bots/Dockerfile), [`pyproject.toml`](../../../Bots/pyproject.toml), [`scripts/live_probe.py`](../../../Bots/scripts/live_probe.py), [`tests/`](../../../Bots/tests) | [operations.md](operations.md) |
+| poza pakietem | [`bots.toml`](../../../Bots/bots.toml), [`Dockerfile`](../../../Bots/Dockerfile), [`pyproject.toml`](../../../Bots/pyproject.toml), [`scripts/live_probe.py`](../../../Bots/scripts/live_probe.py), [`scripts/keycloak_token_check.py`](../../../Bots/scripts/keycloak_token_check.py), [`tests/`](../../../Bots/tests) | [operations.md](operations.md) |
 
 ## Jak działa flota
 
@@ -36,17 +36,17 @@ Diagram pokazuje przepływ danych i sterowania między częściami procesu a hos
 3. Każda zmiana trafia do agentów, więc każdy `BotAgent` może na nią zareagować po opóźnieniu swojej persony. Gdy aukcja się kończy, stan zapisuje też wynik w `OutcomeLedger`, ale tylko wtedy, gdy dokładnie jedna strona była człowiekiem.
 4. `Director` czyta ludzkie wyniki z ledgera, liczbę żywych aukcji ze stanu i opóźnienia sag od agentów, a co minutę publikuje nowe gałki dla agentów i dla `WarehouseWatcher`. Ustawia też tempo kubełka sag.
 5. Agent bierze token z kubełka sag przed ofertą, wystawieniem albo sprzedażą do sklepu, bo każde z nich startuje sagę na hoście. Watcher podbija i dołącza bez tego kubełka i zapisuje wyniki `human_won_war` w ledgerze.
-6. Każde żądanie agentów i watchera idzie przez jeden `GatewayClient`, którego kubełek tokenów trzyma się poniżej limitu gatewaya dla wywołań uwierzytelnionych, a stamtąd przez nginx do API.
+6. Każde żądanie agentów i watchera idzie przez jeden `GatewayClient`, którego kubełek tokenów trzyma się poniżej limitu gatewaya dla wywołań uwierzytelnionych, a stamtąd przez nginx do API. Logowania floty idą przez tego samego klienta i przez nginx trafiają do token endpointu Keycloaka.
 
 ## Start i zatrzymanie
 
-[`app.main`](../../../Bots/src/auction_bots/app.py) ustala plik konfiguracji, czyta dwa pliki sekretów, konfiguruje logowanie z tymi dwiema wartościami jako sekretami do zaczernienia i instaluje handlery, które przy SIGTERM i SIGINT ustawiają zdarzenie stopu. Potem uruchamia `run`, które robi po kolei to, co poniżej.
+[`app.main`](../../../Bots/src/auction_bots/app.py) ustala plik konfiguracji, czyta trzy pliki sekretów, konfiguruje logowanie z tymi trzema wartościami jako sekretami do zaczernienia i instaluje handlery, które przy SIGTERM i SIGINT ustawiają zdarzenie stopu. Potem uruchamia `run`, które robi po kolei to, co poniżej.
 
 | Krok | Co się dzieje |
 |---|---|
-| obiekty | buduje `FleetRegistry`, `OutcomeLedger` (pojemność `max(window * 2, 100)`, czyli 100 przy domyślnym oknie 50), `MarketState`, `RecentIds`, `GatewayClient` i `FeedConsumer` |
+| obiekty | buduje `FleetRegistry`, `OutcomeLedger` (pojemność `max(window * 2, 100)`, czyli 100 przy domyślnym oknie 50), `MarketState`, `RecentIds`, `TokenEndpoint`, `GatewayClient` i `FeedConsumer` |
 | strażnik | startuje `watch_for_stall`, który sprawdza co 30 sekund i kończy proces kodem 1, gdy przez `stall_timeout_s` (600 sekund) nie przyszła żadna odpowiedź |
-| konta | dla każdego indeksu od 0 do `fleet.size - 1` losuje personę z `random.Random(seed + index)`, wyprowadza tożsamość i woła `provision_or_login`, nieudany bot jest pomijany i odnotowany w rejestrze |
+| konta | dla każdego indeksu od 0 do `fleet.size - 1` losuje personę z `random.Random(seed + index)`, wyprowadza tożsamość i woła `provision_or_login` przez `provision_with_patience`, które czeka, gdy gateway jest niedostępny, nieudany bot jest pomijany i odnotowany w rejestrze |
 | straż | gdy żaden bot nie zdołał się zalogować, loguje błąd i czeka bezczynnie na zdarzenie stopu albo strażnika |
 | pierwsza resynchronizacja | jedno `GET /api/auctions`, porażka jest tylko logowana, a ledger zaczyna zapisywać przez `enable_outcomes()` dopiero po tym wywołaniu |
 | sterowanie | tworzy kubełek sag, `Director` i `AuctionGate` |
@@ -81,16 +81,16 @@ Obie sumy czytają `ledger.recent(500)`, ale ledger trzyma co najwyżej 100 wyni
 - Funkcje polityk w [`fleet/policies/`](../../../Bots/src/auction_bots/fleet/policies) decydują wyłącznie ze swoich argumentów. Nie importują IO ani zegara, i to samo dotyczy `control_step` dyrektora.
 - Każde żądanie HTTP idzie przez jeden `GatewayClient`, a jego 20 miejsc dla żądań w toku, kubełek i bramka logowania to jedyne bramki przed siecią. Kubełek sag to drugi `TokenBucket`, ale dotykają go tylko agenci i dyrektor.
 - Konto jest człowiekiem, gdy jego id nie ma w rejestrze. [`FleetRegistry.is_human`](../../../Bots/src/auction_bots/fleet/registry.py) jest prawdziwe dla każdego id, które nie jest `None` i nie jest zarejestrowane, więc backend nie potrzebuje na to flagi.
-- Sekrety nie trafiają do logów ani do `repr`. Filtr logowania zastępuje klucz API i hasło AMQP, a wyprowadzone hasła botów są trzymane z dala przez `repr=False` na polu i przez to, że nigdy się ich nie loguje.
-- Flota niczego nie zmienia w `Backend/` ani `Frontend/`. Używa publicznego API, endpointów tylko dla botów i feedu rynkowego.
+- Sekrety nie trafiają do logów ani do `repr`. Filtr logowania zastępuje klucz API, hasło AMQP i sekret klienta Keycloaka, `TokenEndpoint` pomija ten sekret w swoim `repr`, a wyprowadzone hasła botów są trzymane z dala przez `repr=False` na polu i przez to, że nigdy się ich nie loguje.
+- Flota niczego nie zmienia w `Backend/` ani `Frontend/`. Używa publicznego API, endpointów tylko dla botów, token endpointu Keycloaka i feedu rynkowego.
 
 ## Testy
 
-Zestaw ma 168 testów, policzonych przez `pytest --collect-only -q`. Uruchamiaj z `Bots/` po utworzeniu środowiska wirtualnego opisanego w [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
+Zestaw ma 174 testy, policzonych przez `pytest --collect-only -q`. Uruchamiaj z `Bots/` po utworzeniu środowiska wirtualnego opisanego w [`Bots/CLAUDE.md`](../../../Bots/CLAUDE.md).
 
 | Grupa | Testy | Co obejmuje |
 |---|---|---|
-| `tests/unit/` | 157 | polityki, dyrektora, stan i ledger, klienta i budżet, tożsamość, konsumenta, watchera i agenta, w 24 plikach |
+| `tests/unit/` | 163 | polityki, dyrektora, stan i ledger, klienta i budżet, tożsamość, konsumenta, watchera i agenta, w 24 plikach |
 | `tests/sim/` | 10 | symulator w czasie wirtualnym, 5 testów fałszywego rynku i 5 scenariuszy gwarancji |
 | `tests/broker/` | 1 | konsument wobec prawdziwego kontenera RabbitMQ, oznaczony `broker` |
 
@@ -102,7 +102,7 @@ Marker `broker` jest zadeklarowany w [`pyproject.toml`](../../../Bots/pyproject.
 
 To fakty o obecnym kodzie, a nie plany.
 
-- Gdy żaden bot nie może się zalogować, na przykład przez zły klucz API, `run` loguje błąd i czeka bezczynnie. Strażnik kończy proces po 10 minutach ciszy, a `restart: unless-stopped` startuje go znowu, więc flota powtarza logowania w pętli, aż przyczyna zniknie.
+- Gdy żaden bot nie może się zalogować, na przykład przez zły klucz API albo niedziałający Keycloak, `run` loguje błąd i czeka bezczynnie. Strażnik kończy proces po 10 minutach ciszy, a `restart: unless-stopped` startuje go znowu, więc flota powtarza logowania w pętli, aż przyczyna zniknie.
 - Bot odświeża token dopiero po 401. `BotSession.relogin_at` jest liczone i nigdy nie czytane, a cała flota loguje się w ciągu kilku minut. Tokeny wygasają więc w tych samych kilku minutach około 24 godziny później, a ponowne logowania ustawiają się w kolejce za bramką logowania 1,2 sekundy, która obsługuje dwa wywołania na bota.
 - Watcher nie ma ścieżki ponownego logowania. Błąd `ApiError` obsługuje jako linię logu i polega na ticku agenta, który podmienia współdzielony obiekt sesji zwracany przez `agent.session`. To, że watcher potem widzi nowy token, wynika z lektury kodu, a nie z obserwacji.
 - Awaria gatewaya dłuższa niż 10 minut restartuje flotę, gdy gateway wciąż nie działa. Bot, któremu nie uda się logowanie, jest pomijany do następnego restartu, a flota traktuje wtedy jego stare aukcje jak ludzkie.

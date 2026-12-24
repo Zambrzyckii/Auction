@@ -34,6 +34,8 @@ public class SchemeSelectionTests
             host.UseSetting("Oidc:Enabled", oidcEnabled.ToString());
             host.UseSetting("Oidc:Authority", Authority);
             host.UseSetting("Oidc:MetadataAddress", MetadataAddress);
+            host.UseSetting("Oidc:AdminAddress", "http://127.0.0.1:1/admin/realms/auctionserver");
+            host.UseSetting("Oidc:TokenAddress", "http://127.0.0.1:1/realms/auctionserver/protocol/openid-connect/token");
             host.UseSetting("Oidc:AdminClientId", "api-service");
             host.UseSetting("Oidc:AdminClientSecret", "admin-client-secret");
             if (configureServices is not null) host.ConfigureTestServices(configureServices);

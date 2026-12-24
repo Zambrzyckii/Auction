@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../pl/operations.md](../pl/operations.md)
 
-Hands-on procedures for running the compose stack. The secret files, the dev vault lifecycle without the reseeder, the unseal drill, the database backups and the restore drill were exercised against the live stack on 2026-11-04. The outbox revival came with the hardening of 2026-11-07, the bot fleet on 2026-11-19, and the vault reseeder and the off-host copies on 2026-12-04, so the 2026-11-04 run did not cover them. The Keycloak procedures joined on 2026-12-23. CI runs the `kcadm` call, the user creation and a second start on an existing database on every push, and nothing else in them was run by hand.
+Hands-on procedures for running the compose stack. The secret files, the dev vault lifecycle without the reseeder, the unseal drill, the database backups and the restore drill were exercised against the live stack on 2026-11-04. The outbox revival came with the hardening of 2026-11-07, the bot fleet on 2026-11-19, and the vault reseeder and the off-host copies on 2026-12-04, so the 2026-11-04 run did not cover them. The Keycloak procedures joined on 2026-12-23 and the startup user import on 2026-12-24. CI runs the `kcadm` call, the user creation, a second start on an existing database and the startup import on every push, and nothing else in them was run by hand.
 
 ## Secret files
 
@@ -12,7 +12,7 @@ Git ignores the whole directory except the generator and the `*.example` templat
 
 The stack consumes the files in three ways.
 
-- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and all three vault containers read the dev root token. Keycloak reads four, its database password, the bootstrap admin password and the two client secrets, and `keycloak-db-init` reads the PostgreSQL password and the Keycloak database password.
+- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and all three vault containers read the dev root token. Keycloak reads four, its database password, the bootstrap admin password and the two client secrets, and `keycloak-db-init` reads the PostgreSQL password and the Keycloak database password. The bot fleet reads three, the bot API key, the RabbitMQ password and the secret of the `bots` client.
 - Plain read-only mounts for the two derived files. PgBouncer gets `pgbouncer-userlist.txt` as its `auth_file`, RabbitMQ gets `rabbitmq-defaults.conf` as a `conf.d` entry (the image hard-rejects the `RABBITMQ_DEFAULT_PASS_FILE` variable, so a config file is the supported route).
 - `vault-init` reads the same files and seeds the application secrets into OpenBao under `secret/auction/api`.
 
@@ -24,9 +24,10 @@ The four Keycloak files behave differently, because Keycloak copies three of the
 |---|---|---|
 | `keycloak-db-password.secret` | on every start, `keycloak-db-init` sets the role password from it | edit the file, then `docker compose up -d --force-recreate keycloak-db-init keycloak` |
 | `keycloak-admin-password.secret` | by Keycloak only on the first start against an empty database, when it creates the bootstrap admin, and by every `kcadm` call | change the password in Keycloak, then write the same value into the file |
-| `keycloak-api-client.secret`, `keycloak-bots-client.secret` | by Keycloak only in the realm import of the first start, and the first one by `vault-init` as `Oidc:AdminClientSecret` | change the client secret in the realm with `kcadm`, write the same value into the file, then reseed the vault and restart the api like for any application secret |
+| `keycloak-api-client.secret` | by Keycloak only in the realm import of the first start, and by `vault-init` as `Oidc:AdminClientSecret` | change the client secret in the realm with `kcadm`, write the same value into the file, then reseed the vault and restart the api like for any application secret |
+| `keycloak-bots-client.secret` | by Keycloak only in the realm import of the first start, and by the bot fleet on every start | change the client secret in the realm with `kcadm`, write the same value into the file, then `docker compose --profile bots up -d --force-recreate bots` |
 
-A file edited alone leaves Keycloak on the old value. None of these rotations has been exercised yet. No service besides Keycloak reads `keycloak-bots-client.secret` so far.
+A file edited alone leaves Keycloak on the old value. None of these rotations has been exercised yet. Whether the non-root `bots` user of the production image can read the copy of `keycloak-bots-client.secret` on the production host has not been checked.
 
 ## The dev vault lifecycle
 
@@ -75,11 +76,34 @@ docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycl
 EOF
 ```
 
-The realm refuses a user without `publicUserId`. The group gives the role, `/User`, `/Bot` or `/Admin`. Until Identity creates the accounts itself, a user made this way exists only in Keycloak. The api accepts its token, and no module knows that `publicUserId`.
+The realm refuses a user without `publicUserId`. The group gives the role, `/User`, `/Bot` or `/Admin`. Since 2026-12-24 Identity creates the Keycloak accounts itself, and a user made by hand with `kcadm` still exists only in Keycloak. The api accepts its token, and no module knows that `publicUserId`.
 
 Keycloak imports `Infrastructure/keycloak/realm.json` only while the realm does not exist. A later edit of the file reaches a new, empty stack and nothing else. On a running realm make the same change with `kcadm.sh update realms/auctionserver -s <key>=<value>` and keep the file in step.
 
 CI runs the `get` call and the user creation on every push, in the `compose-keycloak` job. Neither has run on the production host yet, where the public address is not `localhost`. If the admin password is lost, `kc.sh bootstrap-admin user` creates a new temporary admin, which was not exercised either.
+
+## The startup user import
+
+Since 2026-12-24 the api copies into Keycloak every account of Identity that has none there yet. It does so once at every start while `Oidc__ImportUsersOnStartup` is `true`, which `compose.yaml` sets. Soft-deleted accounts are skipped. The result is in the api log.
+
+```
+docker compose logs api
+```
+
+A finished run logs `User import finished with ... imported, ... already present, ... conflicting and ... rejected`.
+
+| Number | Meaning |
+|---|---|
+| imported | accounts this run created in Keycloak |
+| already present | accounts Keycloak already holds under the same `publicUserId` |
+| conflicting | accounts whose e-mail belongs to another Keycloak account |
+| rejected | accounts whose password hash cannot be read or that Keycloak refused |
+
+When one of the last two is above zero, a warning line lists the `PublicUserId` values. The two lines start with `Users whose email belongs to another directory account` and `Users the directory rejected`. A refused service token rejects every account, so when all of them are rejected compare `keycloak-api-client.secret` with the realm ([Secret files](#secret-files)).
+
+The error line `Importing users into the user directory failed` means the run stopped before the end, most often because Keycloak did not answer, which a `Keycloak did not answer` line next to it confirms. The api keeps running and does not retry. The import runs again at the next start, so wait until `docker compose ps keycloak` shows `healthy` and run `docker compose restart api`. The api does not wait for Keycloak, so a start that brings up both can end in this line.
+
+CI restores one deleted account this way in the `compose-keycloak` job. The import has not run on the production host yet.
 
 ## Database backups
 
@@ -135,7 +159,7 @@ The eight outbox tables are `OutboxMessages` (Auctions), `IdentityOutboxMessages
 
 ## Running the bot fleet
 
-The market bot fleet is the Compose service `bots` behind the `bots` profile, so a plain `docker compose up -d` never starts it. The production override takes the service out of the profile and pins the fleet at 100, so the deployed stack always runs it ([deployment.md](deployment.md#production-override)). `docker compose --profile bots up -d --build bots` builds `Bots/Dockerfile` and starts 100 bots, `BOTS_FLEET_SIZE=10 docker compose --profile bots up -d bots` starts a smaller fleet for a laptop, `docker compose logs -f bots` shows JSON lines with one `fleet summary` a minute, and `docker compose --profile bots stop bots` stops it. The fleet mounts the same `bots-api-key.secret` the api reads as `Bots:ApiKey` and the `rabbitmq-password.secret`. Rerunning `gen-secrets.sh` rotates the key, and the next start provisions a new fleet of accounts because the identities embed the key's fingerprint, while the old accounts stay in the database with their wallets and items. Do not run the `bots` and `loadtest` profiles together: both share the gateway's per-address budget and the k6 thresholds were measured without the fleet. The live probe `Bots/scripts/live_probe.py` checks a running fleet end to end, see [bots/operations.md](bots/operations.md).
+The market bot fleet is the Compose service `bots` behind the `bots` profile, so a plain `docker compose up -d` never starts it. The production override takes the service out of the profile and pins the fleet at 100, so the deployed stack always runs it ([deployment.md](deployment.md#production-override)). `docker compose --profile bots up -d --build bots` builds `Bots/Dockerfile` and starts 100 bots, `BOTS_FLEET_SIZE=10 docker compose --profile bots up -d bots` starts a smaller fleet for a laptop, `docker compose logs -f bots` shows JSON lines with one `fleet summary` a minute, and `docker compose --profile bots stop bots` stops it. The fleet mounts the same `bots-api-key.secret` the api reads as `Bots:ApiKey`, the `rabbitmq-password.secret` and, since 2026-12-24, the `keycloak-bots-client.secret`, with which it logs in at Keycloak. `gen-secrets.sh` keeps a file that already exists, so rotating the key means deleting `bots-api-key.secret` first, running the script, then reseeding the vault and restarting the api like for any application secret ([Secret files](#secret-files)). The next start of the fleet then provisions a new fleet of accounts because the identities embed the key's fingerprint, while the old accounts stay in the database with their wallets and items. Do not run the `bots` and `loadtest` profiles together: both share the gateway's per-address budget and the k6 thresholds were measured without the fleet. The live probe `Bots/scripts/live_probe.py` checks a running fleet end to end, see [bots/operations.md](bots/operations.md).
 
 ## Troubleshooting
 
@@ -150,3 +174,5 @@ The market bot fleet is the Compose service `bots` behind the `bots` profile, so
 | a Keycloak token answers 401 right after a restart | the api could not fetch the realm keys from Keycloak yet | wait until `docker compose ps keycloak` shows `healthy`, the api fetches the keys again on a later request |
 | `/auth/admin/` answers 404 in the browser | the gateway does not route the admin console | use `kcadm`, see [Keycloak administration](#keycloak-administration) |
 | `kcadm` rejects the admin login | the file no longer holds the password Keycloak stored on its first start | restore the old value in `keycloak-admin-password.secret`, or create a new admin with `kc.sh bootstrap-admin user` |
+| registration answers 503 `Registration is temporarily unavailable` | Keycloak does not answer the api, so no account can be created, and bot provisioning answers the same | check `docker compose ps keycloak` and look for `Keycloak did not answer` in `docker compose logs api`, then start Keycloak or wait until it shows `healthy` |
+| bots log `bot NNN provisioning failed` at start | the `status` field points at the cause. 503 is the row above, and the fleet first logs `bot NNN waits for the gateway` for up to 300 seconds. 0 means the bot got no answer within its 10 seconds, which a Keycloak that hangs also causes, 500 can mean `keycloak-api-client.secret` does not match the realm, and a 4xx means the api or Keycloak refused the bot, so check `bots-api-key.secret` against what the api read from the vault and `keycloak-bots-client.secret` against the realm | remove the cause, for a mismatch bring the two values back in step ([Secret files](#secret-files)), then `docker compose --profile bots up -d --force-recreate bots`, because a skipped bot stays out until the fleet restarts |

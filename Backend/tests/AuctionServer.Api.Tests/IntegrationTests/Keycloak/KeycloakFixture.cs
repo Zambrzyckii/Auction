@@ -122,7 +122,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["refresh_token"] = refreshToken
     });
 
-    public Task<JsonElement> RequestBotTokenAsync(string email, string password) => RequestTokenAsync(new()
+    public Task<HttpResponseMessage> PostBotTokenAsync(string email, string password) => PostTokenAsync(new()
     {
         ["grant_type"] = "password",
         ["client_id"] = "bots",
@@ -130,6 +130,13 @@ public sealed class KeycloakFixture : IAsyncLifetime
         ["username"] = email,
         ["password"] = password
     });
+
+    public async Task<JsonElement> RequestBotTokenAsync(string email, string password)
+    {
+        var response = await PostBotTokenAsync(email, password);
+        await EnsureAsync(response, HttpStatusCode.OK, "Token request");
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
 
     public Task<HttpResponseMessage> RequestPublicPasswordGrantAsync(string clientId, string email, string password) =>
         PostTokenAsync(new()

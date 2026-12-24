@@ -9,4 +9,5 @@ public static class IdentityException
     public class UsernameAlreadyTakenException() : AppException("This username is taken", 409);
     public class MissingConfigurationException() : AppException("Server configuration error", 500);
     public class InvalidRefreshTokenException() : AppException("Invalid refresh token", 400);
+    public class UserDirectoryUnavailableException() : AppException("Registration is temporarily unavailable", 503);
 }

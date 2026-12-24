@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using AuctionServer.Api.Infrastructure.Authentication;
 using AuctionServer.Api.Infrastructure.Caching;
 using AuctionServer.Modules.Auctions;
 using AuctionServer.Modules.Auctions.Application.Options;
@@ -14,6 +15,7 @@ using AuctionServer.Modules.Casino.Application.Options;
 using AuctionServer.Modules.Casino.Infrastructure.Persistence;
 using AuctionServer.Modules.Casino.Presentation;
 using AuctionServer.Modules.Identity;
+using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
 using AuctionServer.Modules.Identity.Presentation;
 using AuctionServer.Modules.Inventory;
@@ -68,6 +70,13 @@ public static class ModulesExtensions
         var profilesOptions = builder.Configuration.GetSection("Profiles").Get<ProfilesOptions>() ?? throw new InvalidOperationException("Missing configuration section 'Profiles'");
         var auctionReadCacheOptions = builder.Configuration.GetSection("Auctions:ReadCache").Get<AuctionReadCacheOptions>() ?? new AuctionReadCacheOptions();
         var cacheEnabled = CacheOptions.Load(builder.Configuration).Enabled;
+        var oidcOptions = OidcOptions.Load(builder.Configuration);
+        var userDirectoryOptions = new UserDirectoryOptions(
+            Enabled: oidcOptions.Enabled,
+            AdminAddress: oidcOptions.AdminAddress,
+            TokenAddress: oidcOptions.TokenAddress,
+            ClientId: oidcOptions.AdminClientId,
+            ClientSecret: oidcOptions.AdminClientSecret);
 
         ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("en");
         builder.Services.AddValidatorsFromAssemblies(ModuleAssemblies);
@@ -79,7 +88,7 @@ public static class ModulesExtensions
 
         builder.Services.AddAuctionModule(connectionString, auctionReadCacheOptions, cacheEnabled);
         builder.Services.AddWalletsModule(connectionString, startingFunds);
-        builder.Services.AddIdentityModule(connectionString);
+        builder.Services.AddIdentityModule(connectionString, userDirectoryOptions);
         builder.Services.AddInventoryModule(connectionString, starterItems);
         builder.Services.AddWarehousesModule(connectionString, warehousesOptions);
         builder.Services.AddBankingModule(connectionString, bankingOptions);

@@ -296,7 +296,10 @@ services:
       Oidc__Enabled: "true"
       Oidc__Authority: "http://localhost:8080/auth/realms/auctionserver"
       Oidc__MetadataAddress: "http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration"
+      Oidc__AdminAddress: "http://keycloak:8080/auth/admin/realms/auctionserver"
+      Oidc__TokenAddress: "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token"
       Oidc__AdminClientId: "api-service"
+      Oidc__ImportUsersOnStartup: "true"
       Vault__Enabled: "true"
       Vault__Address: "http://vault:8200"
       Vault__RoleIdFile: "/vault/credentials/role-id"
@@ -433,10 +436,12 @@ services:
       BOTS_AMQP_HOST: "rabbitmq"
       BOTS_API_KEY_FILE: /run/secrets/bots_api_key
       BOTS_AMQP_PASSWORD_FILE: /run/secrets/rabbitmq_password
+      BOTS_OIDC_CLIENT_SECRET_FILE: /run/secrets/keycloak_bots_client
       BOTS_FLEET_SIZE: ${BOTS_FLEET_SIZE:-100}
     secrets:
       - bots_api_key
       - rabbitmq_password
+      - keycloak_bots_client
     networks:
       - edge
       - data
@@ -444,6 +449,8 @@ services:
       gateway:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
 
 networks:

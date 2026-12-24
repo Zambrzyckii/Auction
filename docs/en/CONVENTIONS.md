@@ -25,6 +25,7 @@ These are the rules the repository follows today, taken from the code and the gi
 ## 3. Code conventions
 
 - One module is one `.csproj` with `Presentation/`, `Application/`, `Domain/` and `Infrastructure/`; the host wires it with `Add<Name>Module` and `Map<Name>Endpoints`.
+- In a capability folder under `Infrastructure/`, only the implementations of the port sit at the top. Classes that describe an outside service's JSON go to a `Request` subfolder.
 - Every module references `AuctionServer.Shared.Integration` for contracts and `AuctionServer.Shared.Infrastructure` for the outbox and inbox implementation (Profiles uses it for the inbox only). Modules never reference each other and never query another module's tables.
 - Integration events are `record` types with `Guid EventId` as the first parameter, registered by name in `IntegrationEventTypes`; the outbox row `Id` is the event's `EventId`.
 - Domain exceptions are nested classes in one static container per module (`AuctionExceptions`, `WalletExceptions`, `InventoryException`, `IdentityException`) deriving from `AppException(message, statusCode)`; endpoints contain no try/catch.
@@ -43,7 +44,8 @@ These are the rules the repository follows today, taken from the code and the gi
 - Each module has one xUnit project with offline tests (`Application/`, `Domain/`, `Infrastructure/`) and an `IntegrationTests/` namespace that runs against PostgreSQL started by Testcontainers (`postgres:16-alpine` through the shared `TestDatabase.Image` constant), never against a mocked database.
 - Integration fixtures are collection fixtures named `<Module>PostgresFixture`; API-level tests use `WebApplicationFactory<Program>` (`CustomApi`).
 - Test methods are named `Method_WhenCondition_ShouldResult` and follow arrange, act, assert.
-- CI runs on every push and pull request to `main`. `build` compiles the solution, `unit-tests` runs the offline Auctions tests, `integration-tests` everything else except the smoke suite, `smoke-tests` the smoke suite of `Api.Tests`, `gateway-config` runs `nginx -t` on the dev and the edge gateway configuration, `compose-config` validates `compose.yaml` alone and with the production override, `compose-keycloak` starts the stack from Compose and calls the api with a Keycloak token, `frontend` builds Angular and runs Vitest, `bots` runs ruff and pytest and `image` builds the three images and pushes them only on a push to `main`. `deploy` follows on a push and needs all of them, and every job must pass.
+- CI runs on every push and pull request to `main`. `build` compiles the solution, `unit-tests` runs the offline Auctions tests, `integration-tests` everything else except the smoke suite, `smoke-tests` the smoke suite of `Api.Tests`, `gateway-config` runs `nginx -t` on the dev and the edge gateway configuration, `compose-config` validates `compose.yaml` alone, with the production override and with the perf override, `compose-keycloak` starts the stack from Compose and runs the Keycloak check scripts, `frontend` builds Angular and runs Vitest, `bots` runs ruff and pytest and `image` builds the three images and pushes them only on a push to `main`. `deploy` follows on a push and needs all of them, and every job must pass.
+- A new workflow step calls a script file instead of carrying multi-line shell in the workflow file. Some older steps in `ci.yml` and `perf.yml` still carry their shell inline.
 
 ## 5. Configuration and secrets
 

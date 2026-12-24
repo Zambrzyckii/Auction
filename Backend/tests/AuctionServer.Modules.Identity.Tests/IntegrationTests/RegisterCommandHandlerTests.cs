@@ -3,6 +3,7 @@ using AuctionServer.Modules.Identity.Application.Commands.Register;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
+using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Shared.Integration.Events.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,7 @@ public class RegisterCommandHandlerTests(IdentityPostgresFixture fixture)
     private async Task HandleAsync(RegisterCommand command)
     {
         await using var context = fixture.CreateContext();
-        var handler = new RegisterCommandHandler(new AuthRepository(context));
+        var handler = new RegisterCommandHandler(new AuthRepository(context), new NoOpUserDirectory());
         await handler.Handle(command, CancellationToken.None);
     }
 

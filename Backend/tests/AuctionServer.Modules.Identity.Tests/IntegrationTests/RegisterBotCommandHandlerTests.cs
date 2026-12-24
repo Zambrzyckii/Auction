@@ -3,6 +3,7 @@ using AuctionServer.Modules.Identity.Application.Commands.RegisterBot;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
+using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Shared.Integration.Events.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,7 @@ public class RegisterBotCommandHandlerTests(IdentityPostgresFixture fixture)
     private async Task<Guid> HandleAsync(RegisterBotCommand command)
     {
         await using var context = fixture.CreateContext();
-        var handler = new RegisterBotCommandHandler(new AuthRepository(context));
+        var handler = new RegisterBotCommandHandler(new AuthRepository(context), new NoOpUserDirectory());
         return await handler.Handle(command, CancellationToken.None);
     }
 

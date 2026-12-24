@@ -7,22 +7,46 @@ using MediatR;
 
 namespace AuctionServer.Modules.Identity.Application.Commands.Register;
 
-public class RegisterCommandHandler(IAuthRepository repository) : IRequestHandler<RegisterCommand>
+public class RegisterCommandHandler(IAuthRepository repository, IUserDirectory directory) : IRequestHandler<RegisterCommand>
 {
     public async Task Handle(RegisterCommand request, CancellationToken cancellationToken)
     {
-        var isEmailTaken = await repository.DoesUserWithThisEmailExists(request.Email, cancellationToken);
+        var email = request.Email.ToLowerInvariant();
+
+        var isEmailTaken = await repository.DoesUserWithThisEmailExists(email, cancellationToken);
         if (isEmailTaken) throw new IdentityException.EmailAlreadyTakenException();
 
         var isUsernameTaken = await repository.DoesUserWithThisUsernameExists(request.Username, cancellationToken);
         if (isUsernameTaken) throw new IdentityException.UsernameAlreadyTakenException();
 
         var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Password);
-        var newUser = new User(request.Email, hashedPassword, request.Username, request.Name, request.Surname, request.Birthday);
+        var newUser = new User(email, hashedPassword, request.Username, request.Name, request.Surname, request.Birthday);
 
         var eventId = Guid.NewGuid();
         var registeredEvent = new UserRegisteredEvent(eventId, newUser.PublicUserId, newUser.Email, newUser.Username);
         var outboxMessage = OutboxMessage.From(registeredEvent);
-        await repository.AddUserWithOutboxAsync(newUser, outboxMessage, cancellationToken);
+
+        try
+        {
+            await directory.CreateUserAsync(newUser, request.Password, cancellationToken);
+            await repository.AddUserWithOutboxAsync(newUser, outboxMessage, cancellationToken);
+        }
+        catch
+        {
+            await RemoveFromDirectoryAsync(newUser.PublicUserId);
+            throw;
+        }
+    }
+
+    private async Task RemoveFromDirectoryAsync(Guid publicUserId)
+    {
+        try
+        {
+            await directory.DeleteUserAsync(publicUserId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+
+        }
     }
 }

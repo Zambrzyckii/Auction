@@ -10,6 +10,7 @@ using AuctionServer.Api.Infrastructure.Push;
 using AuctionServer.Api.Infrastructure.RateLimiting;
 using AuctionServer.Api.Infrastructure.Secrets;
 using AuctionServer.Api.Infrastructure.TestAccount;
+using AuctionServer.Api.Infrastructure.UserImport;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddVaultConfiguration();
@@ -25,6 +26,7 @@ builder.AddHttpApi();
 builder.AddObservability();
 builder.AddGateway();
 builder.AddTestAccount();
+builder.AddUserImport();
 builder.AddApiRateLimiting(rateLimitingOptions);
 
 var app = builder.Build();

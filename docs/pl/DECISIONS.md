@@ -169,9 +169,19 @@ Rejestr decyzji tylko do dopisywania, od najstarszych, z datą dnia podjęcia de
 | 2026-12-23 | Gateway nie wystawia ani konsoli administracyjnej Keycloaka, ani realmu `master`. Administracja idzie przez `kcadm.sh` wewnątrz kontenera | właściciel | wiersz poleceń na razie wystarcza, a nic administracyjnego nie jest osiągalne z internetu, zob. [operations.md](operations.md#administracja-keycloakiem) |
 | 2026-12-23 | Tokeny Keycloaka niosą claimy tokenów Identity (`nameid` z `PublicUserId`, `unique_name`, `role`, odbiorca `AuctionServer.Client`). Host nie mapuje dla nich `sub` i odrzuca token bez `nameid` | agent (propozycja, przyjęta) | endpointy i limiter per użytkownik czytają `NameIdentifier` i zostają bez zmian. `sub` Keycloaka to jego własny identyfikator użytkownika, a framework inaczej przyjąłby go w miejscu `PublicUserId` |
 | 2026-12-23 | Provider haseł BCrypt dla Keycloaka to plik JAR w repozytorium pod `Infrastructure/keycloak/providers/`, razem z licencją | właściciel | montowany plik jest dokładnie tym, na którym działają testy kontraktu, a stack startuje bez pobierania |
+| 2026-12-24 | Identity pozostaje właścicielem kont i zapisuje każde z nich w Keycloaku przez `IUserDirectory`, zakładając je najpierw w Keycloaku i usuwając je tam, gdy którykolwiek zapis się nie powiedzie ([ADR-019](adr/019-identity-writes-accounts-to-keycloak.md)) | agent (propozycja, przyjęta) | pozostałe moduły już kopiują `PublicUserId`, a port trzyma Keycloaka poza handlerami i pozwala go wyłączyć przez `Oidc:Enabled` |
+| 2026-12-24 | 409 z Keycloaka przy rejestracji to zawsze `This email is taken`, a konto nigdy nie jest przejmowane | agent | podwójne wysłanie formularza pozwoliłoby drugiemu żądaniu nadpisać konto pierwszego w Keycloaku |
+| 2026-12-24 | Istniejące konta są importowane przy starcie api, za flagą `Oidc:ImportUsersOnStartup`, a nie osobną komendą | właściciel | wdrożenie uruchamia import bez ręcznego kroku na hoście, a raport trafia do logu kontenera |
+| 2026-12-24 | Import woła `UserExistsAsync`, zanim zaimportuje użytkownika | agent | bez tego sprawdzenia 409 znaczyłoby zarówno "już zaimportowany", jak i "e-mail należy do innego konta" |
+| 2026-12-24 | Raport kont Keycloaka, które nie mają użytkownika w Identity, zostaje pominięty | właściciel | właściciel nie podał powodu, więc takie konta pozostają niezgłoszone |
+| 2026-12-24 | Flota botów pobiera tokeny przez gateway | agent (propozycja, przyjęta) | stare logowanie korzystało już z tej samej strefy `login`, a flota rozkłada logowania co 1,2 s |
+| 2026-12-24 | Stack wydajnościowy działa z wyłączonym `Oidc`, a k6 zachowuje stare logowanie do kroku trzeciego | agent (propozycja, przyjęta) | workflow `perf` nie uruchamia Keycloaka |
+| 2026-12-24 | Sprawdzenia joba `compose-keycloak` to pliki skryptów pod `Infrastructure/keycloak/checks/` | właściciel | skrypty wklejone do workflow zasłaniały to, co robi pipeline |
+| 2026-12-24 | W folderze zdolności pod `Infrastructure/` na wierzchu leżą tylko implementacje portu, a klasy opisujące JSON zewnętrznej usługi trafiają do podfolderu `Request` | właściciel | pozostałe foldery zdolności trzymają tylko klasy z zachowaniem, a klasy danych obok adaptera nie miały precedensu w repozytorium |
+| 2026-12-24 | Przy starcie flota botów czeka w miejscu na gateway, który odpowiada 5xx albo wcale, i ponawia tego samego bota, dopóki nie minie `startup_patience_s`, a usługa `bots` zależy od zdrowego `keycloak` | właściciel | alternatywa, czyli zakończenie procesu i restart przez Dockera, powtarza wszystkie logowania już wykonane |
 
 ## Powiązane dokumenty
 
-- [adr/](adr) - osiemnaście rekordów decyzji architektonicznych.
+- [adr/](adr) - dziewiętnaście rekordów decyzji architektonicznych.
 - [CHANGELOG.md](CHANGELOG.md) - kamienie milowe, do których należą te decyzje.
 - [CONVENTIONS.md](CONVENTIONS.md) - reguły, które z nich wynikają.

@@ -22,7 +22,13 @@ import httpx
 from pydantic import TypeAdapter
 
 from auction_bots.api.budget import LoginGate, TokenBucket
-from auction_bots.api.client import ApiError, BidInProgress, GatewayClient, NotFound
+from auction_bots.api.client import (
+    ApiError,
+    BidInProgress,
+    GatewayClient,
+    NotFound,
+    TokenEndpoint,
+)
 from auction_bots.api.models import (
     AuctionDto,
     CamelModel,
@@ -607,8 +613,16 @@ async def main() -> int:
         "BOTS_API_KEY_FILE", str(ROOT / "Infrastructure" / "secrets" / "bots-api-key.secret")
     )
     api_key = read_secret(Path(key_file))
+    client_secret_file = os.environ.get(
+        "BOTS_OIDC_CLIENT_SECRET_FILE",
+        str(ROOT / "Infrastructure" / "secrets" / "keycloak-bots-client.secret"),
+    )
+    token_endpoint = TokenEndpoint(
+        settings.oidc.token_path, settings.oidc.client_id, read_secret(Path(client_secret_file))
+    )
     bucket = TokenBucket(settings.budget.rate_per_s, settings.budget.burst)
-    api = ProbeClient(GATEWAY_URL, bucket, LoginGate(settings.budget.login_interval_s))
+    login_gate = LoginGate(settings.budget.login_interval_s)
+    api = ProbeClient(GATEWAY_URL, bucket, login_gate, token_endpoint)
     probe = Probe()
 
     async def guarded(name: str, phase: Awaitable[None]) -> None:

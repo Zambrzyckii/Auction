@@ -1,15 +1,16 @@
 import asyncio
 import random
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sim.fake_market import FakeMarket
 from sim.scheduler import Scheduler
 
-from auction_bots.api.client import ClientStats
+from auction_bots.api.client import ApiUnavailable, ClientStats
 from auction_bots.app import FleetSummary, run, summary_line, watch_for_stall
 from auction_bots.config import Settings, load_settings
 from auction_bots.director.knobs import Knobs
@@ -63,7 +64,15 @@ async def test_fleet_of_ten_starts_against_the_fake_market() -> None:
     stop = asyncio.Event()
 
     task = asyncio.ensure_future(
-        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=consumer, stop=stop)
+        run(
+            settings_of(),
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=consumer,
+            stop=stop,
+        )
     )
     await asyncio.sleep(0.3)
     stop.set()
@@ -96,7 +105,15 @@ async def test_stop_event_ends_every_loop() -> None:
     stop = asyncio.Event()
 
     task = asyncio.ensure_future(
-        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer(), stop=stop)
+        run(
+            settings_of(),
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+            stop=stop,
+        )
     )
     await asyncio.sleep(0.5)
     stop.set()
@@ -123,13 +140,81 @@ async def test_skipped_bot_does_not_block_the_start() -> None:
     stop = asyncio.Event()
 
     task = asyncio.ensure_future(
-        run(settings, "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer(), stop=stop)
+        run(
+            settings,
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+            stop=stop,
+        )
     )
     await asyncio.sleep(0.3)
     stop.set()
     await asyncio.wait_for(task, timeout=5.0)
 
     assert fake.user_count() == 10
+
+
+def refuse_first(fake: FakeMarket, refusals: int) -> list[str]:
+    provision = fake.provision_bot
+    attempts: list[str] = []
+
+    async def flaky(api_key: str, body: Mapping[str, str]) -> UUID:
+        attempts.append(body["email"])
+        if len(attempts) <= refusals:
+            raise ApiUnavailable(503, "keycloak is starting")
+        return await provision(api_key, body)
+
+    fake.provision_bot = flaky
+    return attempts
+
+
+async def start_and_stop(settings: Settings, fake: FakeMarket) -> None:
+    stop = asyncio.Event()
+    task = asyncio.ensure_future(
+        run(
+            settings,
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+            stop=stop,
+        )
+    )
+    await asyncio.sleep(0.3)
+    stop.set()
+    await asyncio.wait_for(task, timeout=5.0)
+
+
+async def test_the_start_waits_for_an_unavailable_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("auction_bots.app.STARTUP_RETRY_PAUSE_S", 0.01)
+    fake = fake_market()
+    attempts = refuse_first(fake, 3)
+
+    await start_and_stop(settings_of(), fake)
+
+    assert fake.user_count() == 10
+    assert len(attempts) == 13
+    assert attempts[:4] == [attempts[0]] * 4
+
+
+async def test_the_start_skips_bots_once_its_patience_is_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("auction_bots.app.STARTUP_RETRY_PAUSE_S", 0.01)
+    base = settings_of()
+    gateway = base.gateway.model_copy(update={"startup_patience_s": 0.0})
+    fake = fake_market()
+    attempts = refuse_first(fake, 10)
+
+    await start_and_stop(base.model_copy(update={"gateway": gateway}), fake)
+
+    assert fake.user_count() == 0
+    assert len(attempts) == 10
+    assert len(set(attempts)) == 10
 
 
 async def watch(stats: ClientStats, now: float, exits: list[int]) -> None:
@@ -187,7 +272,14 @@ async def test_the_watchdog_covers_the_login_phase(monkeypatch: pytest.MonkeyPat
 
     fake.provision_bot = hang
     task = asyncio.ensure_future(
-        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer())
+        run(
+            settings_of(),
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+        )
     )
     await asyncio.wait_for(logging_in.wait(), timeout=1.0)
 

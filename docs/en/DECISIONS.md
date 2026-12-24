@@ -169,9 +169,19 @@ Append-only log of decisions, oldest first, dated by the day the decision was ta
 | 2026-12-23 | The gateway routes neither the Keycloak admin console nor the `master` realm. Administration runs through `kcadm.sh` inside the container | owner | the command line is enough for now, and nothing administrative is reachable from the internet, see [operations.md](operations.md#keycloak-administration) |
 | 2026-12-23 | Keycloak tokens carry the claims of Identity's tokens (`nameid` with the `PublicUserId`, `unique_name`, `role`, the audience `AuctionServer.Client`). The host does not map `sub` for them and rejects a token without `nameid` | agent (proposal, accepted) | the endpoints and the per-user limiter read `NameIdentifier` and stay unchanged. Keycloak's `sub` is its own user id, and the framework would otherwise accept it in place of the `PublicUserId` |
 | 2026-12-23 | The BCrypt password provider for Keycloak is a JAR committed under `Infrastructure/keycloak/providers/` with its license | owner | the mounted file is exactly the one the contract tests run against, and the stack starts without a download |
+| 2026-12-24 | Identity stays the owner of accounts and writes each one to Keycloak through `IUserDirectory`, creating it in Keycloak first and deleting it there when either write fails ([ADR-019](adr/019-identity-writes-accounts-to-keycloak.md)) | agent (proposal, accepted) | the other modules already copy `PublicUserId`, and a port keeps Keycloak out of the handlers and lets `Oidc:Enabled` switch it off |
+| 2026-12-24 | A 409 from Keycloak during registration is always `This email is taken`, and the account is never taken over | agent | a double submit would let the second request overwrite the Keycloak account of the first |
+| 2026-12-24 | Existing accounts are imported when the api starts, behind `Oidc:ImportUsersOnStartup`, not by a separate command | owner | the deploy runs it with no manual step on the host, and the report lands in the container log |
+| 2026-12-24 | The import calls `UserExistsAsync` before it imports a user | agent | without the check a 409 would mean both "already imported" and "the e-mail belongs to another account" |
+| 2026-12-24 | The report of Keycloak accounts that have no user in Identity is skipped | owner | the owner gave no reason, so such accounts stay unreported |
+| 2026-12-24 | The bot fleet fetches its tokens through the gateway | agent (proposal, accepted) | the legacy login already shared the `login` zone and the fleet spaces logins by 1.2 s |
+| 2026-12-24 | The performance stack runs with `Oidc` off and k6 keeps the legacy login until step three | agent (proposal, accepted) | the `perf` workflow starts no Keycloak |
+| 2026-12-24 | The checks of the `compose-keycloak` job are script files under `Infrastructure/keycloak/checks/` | owner | scripts pasted into the workflow hid what the pipeline does |
+| 2026-12-24 | In an `Infrastructure/` capability folder only the implementations of the port sit at the top, and classes that describe an outside service's JSON go to a `Request` subfolder | owner | the other capability folders hold only behaviour classes, and data classes beside an adapter had no precedent in the repository |
+| 2026-12-24 | At start the bot fleet waits in place for a gateway that answers 5xx or nothing, retrying the same bot until `startup_patience_s` has passed, and the `bots` service depends on a healthy `keycloak` | owner | the alternative, ending the process and letting Docker restart it, repeats every login already made |
 
 ## Related documents
 
-- [adr/](adr) - the eighteen architecture decision records.
+- [adr/](adr) - the nineteen architecture decision records.
 - [CHANGELOG.md](CHANGELOG.md) - the milestones these decisions belong to.
 - [CONVENTIONS.md](CONVENTIONS.md) - the rules that follow from them.

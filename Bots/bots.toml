@@ -6,6 +6,7 @@ startup_ramp_s = 600
 [gateway]
 url = "http://gateway"
 stall_timeout_s = 600
+startup_patience_s = 300
 
 [budget]
 rate_per_s = 45
@@ -26,9 +27,14 @@ message_ttl_ms = 120000
 queue_expires_ms = 900000
 prefetch = 50
 
+[oidc]
+token_path = "/auth/realms/auctionserver/protocol/openid-connect/token"
+client_id = "bots"
+
 [secrets]
 api_key_file = "/run/secrets/bots_api_key"
 amqp_password_file = "/run/secrets/rabbitmq_password"
+oidc_client_secret_file = "/run/secrets/keycloak_bots_client"
 
 [market]
 resync_interval_s = 60
