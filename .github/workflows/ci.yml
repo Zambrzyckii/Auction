@@ -151,6 +151,42 @@ jobs:
           expect login 400
           expect provision 409
           expect login 200
+      - name: Startup import restores a missing Keycloak account
+        run: |
+          sleep 5
+          email="ci-import@players.test"
+          password="Aa1!$(openssl rand -hex 12)"
+          jq -n --arg email "$email" --arg password "$password" \
+            '{email: $email, password: $password, username: "ci-import", name: "Ci", surname: "Import", birthday: "2000-01-01"}' \
+            | curl -sf -o /dev/null -H 'Content-Type: application/json' -d @- http://localhost:8080/api/users/register
+          login() {
+            curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/auth/realms/auctionserver/protocol/openid-connect/token \
+              -d grant_type=password -d client_id=bots -d "username=$email" --data-urlencode "password=$password" \
+              -d "client_secret=$(cat Infrastructure/secrets/keycloak-bots-client.secret)"
+          }
+          kcadm() {
+            docker compose exec -T keycloak sh -c '
+              KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" \
+              /opt/keycloak/bin/kcadm.sh "$@" --no-config \
+                --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' kcadm "$@"
+          }
+          expect() {
+            actual="$($1)"
+            echo "$1 answered $actual, expected $2"
+            test "$actual" = "$2"
+          }
+          expect login 200
+          id="$(kcadm get realms/auctionserver/users -q "username=$email" -q exact=true --fields id 2>/dev/null | jq -er '.[0].id')"
+          kcadm delete "realms/auctionserver/users/$id"
+          expect login 400
+          docker compose restart api
+          docker compose up -d --wait --wait-timeout 120 api
+          for attempt in $(seq 1 20); do
+            if test "$(login)" = 200; then break; fi
+            sleep 3
+          done
+          expect login 200
+          docker compose logs api | grep "User import finished with 1 imported"
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
