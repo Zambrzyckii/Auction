@@ -104,6 +104,19 @@ jobs:
           push() { curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$@" http://localhost:8080/api/push || true; }
           test "$(push)" = 401
           test "$(push -H "Authorization: Bearer $token")" = 200
+      - name: Registration reaches Keycloak
+        run: |
+          email="Ci.Player@players.test"
+          password="Aa1!$(openssl rand -hex 12)"
+          api() { curl -sf -o /dev/null -H 'Content-Type: application/json' -d @- "http://localhost:8080/api/users/$1"; }
+          jq -n --arg email "$email" --arg password "$password" \
+            '{email: $email, password: $password, username: "ci-player", name: "Ci", surname: "Player", birthday: "2000-01-01"}' \
+            | api register
+          token="$(curl -sf http://localhost:8080/auth/realms/auctionserver/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=bots -d "username=${email,,}" --data-urlencode "password=$password" \
+            -d "client_secret=$(cat Infrastructure/secrets/keycloak-bots-client.secret)" | jq -er .access_token)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H "Authorization: Bearer $token" http://localhost:8080/api/push || true)" = 200
+          jq -n --arg email "$email" --arg password "$password" '{email: $email, password: $password}' | api login
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
