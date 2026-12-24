@@ -19,6 +19,7 @@ from auction_bots.api.client import (
     ClientStats,
     GatewayClient,
     MarketApi,
+    TokenEndpoint,
 )
 from auction_bots.config import Settings, load_settings
 from auction_bots.director.controller import Director
@@ -103,6 +104,7 @@ async def run(
     settings: Settings,
     api_key: str,
     amqp_password: str,
+    oidc_client_secret: str,
     *,
     api: MarketApi | None = None,
     consumer: FeedConsumer | None = None,
@@ -122,7 +124,10 @@ async def run(
     if api is None:
         bucket = TokenBucket(settings.budget.rate_per_s, settings.budget.burst)
         login_gate = LoginGate(settings.budget.login_interval_s)
-        api = GatewayClient(settings.gateway.url, bucket, login_gate)
+        token_endpoint = TokenEndpoint(
+            settings.oidc.token_path, settings.oidc.client_id, oidc_client_secret
+        )
+        api = GatewayClient(settings.gateway.url, bucket, login_gate, token_endpoint)
     stats = getattr(api, "stats", ClientStats())
     watchdog = asyncio.ensure_future(watch_for_stall(stats, settings.gateway.stall_timeout_s, stop))
     if consumer is None:
@@ -287,13 +292,14 @@ def main() -> None:
     settings = load_settings(_config_path(), os.environ)
     api_key = read_secret(settings.secrets.api_key_file)
     amqp_password = read_secret(settings.secrets.amqp_password_file)
-    configure_logging("INFO", [api_key, amqp_password])
+    oidc_client_secret = read_secret(settings.secrets.oidc_client_secret_file)
+    configure_logging("INFO", [api_key, amqp_password, oidc_client_secret])
 
     async def runner() -> None:
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
         for signum in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(signum, stop.set)
-        await run(settings, api_key, amqp_password, stop=stop)
+        await run(settings, api_key, amqp_password, oidc_client_secret, stop=stop)
 
     asyncio.run(runner())

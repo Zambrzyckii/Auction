@@ -19,6 +19,7 @@ from auction_bots.api.models import (
     LoginResponse,
     MyAuctionDto,
     Rarity,
+    TokenGrant,
     UserItemDto,
     WalletDto,
     WarehouseDetailsDto,
@@ -102,6 +103,13 @@ def error_for(status: int, message: str) -> ApiError:
     return ApiError(status, message)
 
 
+@dataclass(frozen=True)
+class TokenEndpoint:
+    path: str
+    client_id: str
+    client_secret: str = field(repr=False)
+
+
 @dataclass
 class ClientStats:
     requests: int = 0
@@ -165,6 +173,7 @@ class GatewayClient(MarketApi):
         base_url: str,
         bucket: TokenBucket,
         login_gate: LoginGate,
+        token_endpoint: TokenEndpoint,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -175,6 +184,7 @@ class GatewayClient(MarketApi):
     ) -> None:
         self._bucket = bucket
         self._login_gate = login_gate
+        self._token_endpoint = token_endpoint
         self._sleep = sleep
         self._max_429_retries = max_429_retries
         self._backoff_s = tuple(backoff_s)
@@ -213,12 +223,15 @@ class GatewayClient(MarketApi):
         method: str,
         path: str,
         json_body: Mapping[str, object] | None,
+        form_body: Mapping[str, str] | None,
         headers: Mapping[str, str],
     ) -> httpx.Response:
         async with self._in_flight:
             await self._bucket.acquire()
             self.stats.requests += 1
-            response = await self._http.request(method, path, json=json_body, headers=headers)
+            response = await self._http.request(
+                method, path, json=json_body, data=form_body, headers=headers
+            )
             self.stats.last_response_at = self._clock()
             return response
 
@@ -229,6 +242,7 @@ class GatewayClient(MarketApi):
         *,
         token: str | None = None,
         json_body: Mapping[str, object] | None = None,
+        form_body: Mapping[str, str] | None = None,
         extra_headers: Mapping[str, str] | None = None,
         through_login_gate: bool = False,
     ) -> httpx.Response:
@@ -241,7 +255,7 @@ class GatewayClient(MarketApi):
             if token is not None:
                 headers["Authorization"] = f"Bearer {token}"
             try:
-                response = await self._request(method, path, json_body, headers)
+                response = await self._request(method, path, json_body, form_body, headers)
             except httpx.TransportError as error:
                 self.stats.unavailable += 1
                 if server_failures >= len(self._backoff_s):
@@ -281,13 +295,21 @@ class GatewayClient(MarketApi):
         return CreatedUser.model_validate_json(response.content).public_user_id
 
     async def login(self, email: str, password: str) -> LoginResponse:
+        grant_request = {
+            "grant_type": "password",
+            "client_id": self._token_endpoint.client_id,
+            "client_secret": self._token_endpoint.client_secret,
+            "username": email,
+            "password": password,
+        }
         response = await self._send(
             "POST",
-            "/api/users/login",
-            json_body={"email": email, "password": password},
+            self._token_endpoint.path,
+            form_body=grant_request,
             through_login_gate=True,
         )
-        return LoginResponse.model_validate_json(response.content)
+        grant = TokenGrant.model_validate_json(response.content)
+        return LoginResponse(token=grant.access_token)
 
     async def add_funds(self, token: str, amount: int) -> None:
         await self._send("POST", "/api/wallets/funds", token=token, json_body={"amount": amount})

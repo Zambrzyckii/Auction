@@ -38,9 +38,15 @@ class AmqpSettings(BaseModel):
     prefetch: int
 
 
+class OidcSettings(BaseModel):
+    token_path: str
+    client_id: str
+
+
 class SecretsSettings(BaseModel):
     api_key_file: Path
     amqp_password_file: Path
+    oidc_client_secret_file: Path
 
 
 class MarketSettings(BaseModel):
@@ -115,6 +121,7 @@ class Settings(BaseModel):
     gateway: GatewaySettings
     budget: BudgetSettings
     amqp: AmqpSettings
+    oidc: OidcSettings
     secrets: SecretsSettings
     market: MarketSettings
     money: MoneySettings
@@ -131,6 +138,7 @@ ENV_OVERRIDES: Mapping[str, tuple[str, str]] = {
     "BOTS_AMQP_HOST": ("amqp", "host"),
     "BOTS_API_KEY_FILE": ("secrets", "api_key_file"),
     "BOTS_AMQP_PASSWORD_FILE": ("secrets", "amqp_password_file"),
+    "BOTS_OIDC_CLIENT_SECRET_FILE": ("secrets", "oidc_client_secret_file"),
     "BOTS_SEED": ("fleet", "seed"),
 }
 

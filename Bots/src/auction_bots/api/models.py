@@ -66,6 +66,12 @@ class LoginResponse(CamelModel):
     refresh_token: str | None = None
 
 
+class TokenGrant(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    access_token: str
+
+
 class CreatedAuction(CamelModel):
     public_auction_id: UUID
 

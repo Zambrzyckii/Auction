@@ -1,5 +1,6 @@
 import asyncio
 import json
+from urllib.parse import parse_qsl
 from uuid import UUID
 
 import httpx
@@ -12,12 +13,16 @@ from auction_bots.api.client import (
     EmailTaken,
     GatewayClient,
     RateLimited,
+    TokenEndpoint,
     Unauthorized,
     UsernameTaken,
 )
 
 USER_ID = "9a2b4c6d-8e0f-4a1b-9c3d-5e7f90123b03"
 AUCTION_ID = UUID("3f1c7a6e-91d4-4a3f-8b1a-2e5d9c0f4b02")
+
+TOKEN_PATH = "/auth/realms/auctionserver/protocol/openid-connect/token"
+TOKEN_ENDPOINT = TokenEndpoint(TOKEN_PATH, "bots", "bots-client-secret")
 
 BOT_BODY = {
     "email": "bot-000-abc123@bots.auction.local",
@@ -53,6 +58,7 @@ def make_client(
         "http://gateway",
         TokenBucket(rate=10_000, burst=10_000),
         gate or FakeGate(),
+        TOKEN_ENDPOINT,
         transport=httpx.MockTransport(handler),
         sleep=sleep or RecordedSleep(),
     )
@@ -144,6 +150,7 @@ async def test_the_client_recovers_after_a_slow_gateway() -> None:
         f"http://127.0.0.1:{port}",
         TokenBucket(rate=10_000, burst=10_000),
         FakeGate(),
+        TOKEN_ENDPOINT,
         transport=httpx.AsyncHTTPTransport(limits=httpx.Limits(max_connections=25)),
         sleep=RecordedSleep(),
     )
@@ -182,6 +189,7 @@ async def test_only_a_response_moves_the_last_response_time() -> None:
         "http://gateway",
         TokenBucket(rate=10_000, burst=10_000),
         FakeGate(),
+        TOKEN_ENDPOINT,
         transport=httpx.MockTransport(handler),
         sleep=sleep,
         clock=lambda: now,
@@ -273,3 +281,60 @@ async def test_provisioning_goes_through_the_login_gate() -> None:
     assert gate.waits == 1
     assert seen_keys == ["api-key"]
     assert user_id == UUID(USER_ID)
+
+
+async def test_login_posts_a_password_grant_to_the_token_endpoint() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        grant = {"access_token": "keycloak-jwt", "expires_in": 86400, "token_type": "Bearer"}
+        return httpx.Response(200, json=grant)
+
+    gate = FakeGate()
+    client = make_client(handler, gate=gate)
+
+    response = await client.login("bot-000-abc123@bots.auction.local", "secret-password-Aa1!")
+
+    request = seen[0]
+    form = dict(parse_qsl(request.content.decode()))
+    assert response.token == "keycloak-jwt"
+    assert gate.waits == 1
+    assert request.method == "POST"
+    assert request.url.path == TOKEN_PATH
+    assert request.headers["Content-Type"] == "application/x-www-form-urlencoded"
+    assert form == {
+        "grant_type": "password",
+        "client_id": "bots",
+        "client_secret": "bots-client-secret",
+        "username": "bot-000-abc123@bots.auction.local",
+        "password": "secret-password-Aa1!",
+    }
+
+
+async def test_login_with_a_refused_grant_maps_to_unauthorized() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        refusal = {"error": "invalid_grant", "error_description": "Invalid user credentials"}
+        return httpx.Response(401, json=refusal)
+
+    client = make_client(handler)
+
+    with pytest.raises(Unauthorized, match="invalid_grant"):
+        await client.login("bot-000-abc123@bots.auction.local", "wrong-password")
+
+
+async def test_login_backs_off_while_the_token_endpoint_is_down() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(502)
+
+    sleep = RecordedSleep()
+    client = make_client(handler, sleep=sleep)
+
+    with pytest.raises(ApiUnavailable):
+        await client.login("bot-000-abc123@bots.auction.local", "secret-password-Aa1!")
+
+    assert sleep.calls == [1.0, 2.0, 4.0]
+
+
+def test_the_client_secret_is_absent_from_repr() -> None:
+    assert "bots-client-secret" not in repr(TOKEN_ENDPOINT)

@@ -63,7 +63,15 @@ async def test_fleet_of_ten_starts_against_the_fake_market() -> None:
     stop = asyncio.Event()
 
     task = asyncio.ensure_future(
-        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=consumer, stop=stop)
+        run(
+            settings_of(),
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=consumer,
+            stop=stop,
+        )
     )
     await asyncio.sleep(0.3)
     stop.set()
@@ -96,7 +104,15 @@ async def test_stop_event_ends_every_loop() -> None:
     stop = asyncio.Event()
 
     task = asyncio.ensure_future(
-        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer(), stop=stop)
+        run(
+            settings_of(),
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+            stop=stop,
+        )
     )
     await asyncio.sleep(0.5)
     stop.set()
@@ -123,7 +139,15 @@ async def test_skipped_bot_does_not_block_the_start() -> None:
     stop = asyncio.Event()
 
     task = asyncio.ensure_future(
-        run(settings, "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer(), stop=stop)
+        run(
+            settings,
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+            stop=stop,
+        )
     )
     await asyncio.sleep(0.3)
     stop.set()
@@ -187,7 +211,14 @@ async def test_the_watchdog_covers_the_login_phase(monkeypatch: pytest.MonkeyPat
 
     fake.provision_bot = hang
     task = asyncio.ensure_future(
-        run(settings_of(), "test-api-key", "amqp-pw", api=fake, consumer=FakeConsumer())
+        run(
+            settings_of(),
+            "test-api-key",
+            "amqp-pw",
+            "oidc-secret",
+            api=fake,
+            consumer=FakeConsumer(),
+        )
     )
     await asyncio.wait_for(logging_in.wait(), timeout=1.0)
 

@@ -436,10 +436,12 @@ services:
       BOTS_AMQP_HOST: "rabbitmq"
       BOTS_API_KEY_FILE: /run/secrets/bots_api_key
       BOTS_AMQP_PASSWORD_FILE: /run/secrets/rabbitmq_password
+      BOTS_OIDC_CLIENT_SECRET_FILE: /run/secrets/keycloak_bots_client
       BOTS_FLEET_SIZE: ${BOTS_FLEET_SIZE:-100}
     secrets:
       - bots_api_key
       - rabbitmq_password
+      - keycloak_bots_client
     networks:
       - edge
       - data
