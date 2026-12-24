@@ -117,6 +117,35 @@ jobs:
             -d "client_secret=$(cat Infrastructure/secrets/keycloak-bots-client.secret)" | jq -er .access_token)"
           test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H "Authorization: Bearer $token" http://localhost:8080/api/push || true)" = 200
           jq -n --arg email "$email" --arg password "$password" '{email: $email, password: $password}' | api login
+      - name: Bot provisioning restores the Keycloak account
+        run: |
+          sleep 5
+          email="ci-fleet-bot@bots.test"
+          password="Aa1!$(openssl rand -hex 12)"
+          body="$(jq -n --arg email "$email" --arg password "$password" \
+            '{email: $email, password: $password, username: "ci-fleet-bot", name: "Ci", surname: "Bot", birthday: "2000-01-01"}')"
+          provision() {
+            curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+              -H "X-Api-Key: $(cat Infrastructure/secrets/bots-api-key.secret)" -d "$body" http://localhost:8080/api/users/bots
+          }
+          login() {
+            curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/auth/realms/auctionserver/protocol/openid-connect/token \
+              -d grant_type=password -d client_id=bots -d "username=$email" --data-urlencode "password=$password" \
+              -d "client_secret=$(cat Infrastructure/secrets/keycloak-bots-client.secret)"
+          }
+          kcadm() {
+            docker compose exec -T keycloak sh -c '
+              KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" \
+              /opt/keycloak/bin/kcadm.sh "$@" --no-config \
+                --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' kcadm "$@"
+          }
+          test "$(provision)" = 201
+          test "$(login)" = 200
+          id="$(kcadm get realms/auctionserver/users -q "username=$email" --fields id 2>/dev/null | jq -er '.[0].id')"
+          kcadm delete "realms/auctionserver/users/$id"
+          test "$(login)" = 401
+          test "$(provision)" = 409
+          test "$(login)" = 200
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
