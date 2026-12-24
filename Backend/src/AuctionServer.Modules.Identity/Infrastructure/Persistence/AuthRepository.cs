@@ -11,12 +11,17 @@ public class AuthRepository(IdentityDbContext context) : IAuthRepository
 {
     public async Task<User?> GetUserByEmailAsync(string email, CancellationToken token)
     {
-        return await context.Users.SingleOrDefaultAsync(u => u.Email == email, token);
+        var lowered = email.ToLowerInvariant();
+        return await context.Users
+            .Where(u => u.Email.ToLower() == lowered)
+            .OrderByDescending(u => u.Email == email)
+            .FirstOrDefaultAsync(token);
     }
 
     public async Task<bool> DoesUserWithThisEmailExists(string email, CancellationToken token)
     {
-        return await context.Users.AnyAsync(u => u.Email == email, token);
+        var lowered = email.ToLowerInvariant();
+        return await context.Users.AnyAsync(u => u.Email.ToLower() == lowered, token);
     }
 
     public async Task<bool> DoesUserWithThisUsernameExists(string username, CancellationToken token)

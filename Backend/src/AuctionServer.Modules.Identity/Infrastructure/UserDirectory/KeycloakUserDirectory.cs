@@ -5,10 +5,12 @@ using System.Text.Json.Serialization;
 using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging;
 
 namespace AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 
-public sealed class KeycloakUserDirectory(HttpClient client, UserDirectoryOptions options) : IUserDirectory
+public sealed class KeycloakUserDirectory(
+    HttpClient client, UserDirectoryOptions options, ILogger<KeycloakUserDirectory> logger) : IUserDirectory
 {
     private const string PublicUserIdAttribute = "publicUserId";
 
@@ -26,7 +28,7 @@ public sealed class KeycloakUserDirectory(HttpClient client, UserDirectoryOption
 
         using var request = new HttpRequestMessage(HttpMethod.Post, UsersAddress);
         request.Content = JsonContent.Create(representation);
-        using var response = await SendAsync(request, token);
+        using var response = await SendAuthorizedAsync(request, token);
 
         if (response.StatusCode == HttpStatusCode.Conflict) throw new IdentityException.EmailAlreadyTakenException();
         response.EnsureSuccessStatusCode();
@@ -36,33 +38,48 @@ public sealed class KeycloakUserDirectory(HttpClient client, UserDirectoryOption
     {
         var lookupAddress = QueryHelpers.AddQueryString(UsersAddress, "q", $"{PublicUserIdAttribute}:{publicUserId}");
         using var lookup = new HttpRequestMessage(HttpMethod.Get, lookupAddress);
-        using var found = await SendAsync(lookup, token);
+        using var found = await SendAuthorizedAsync(lookup, token);
         found.EnsureSuccessStatusCode();
 
         var users = await found.Content.ReadFromJsonAsync<List<UserReference>>(token) ?? [];
         foreach (var user in users)
         {
             using var removal = new HttpRequestMessage(HttpMethod.Delete, $"{UsersAddress}/{user.Id}");
-            using var removed = await SendAsync(removal, token);
+            using var removed = await SendAuthorizedAsync(removal, token);
             removed.EnsureSuccessStatusCode();
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    private async Task<HttpResponseMessage> SendAuthorizedAsync(HttpRequestMessage request, CancellationToken token)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await RequestServiceTokenAsync(token));
-        return await client.SendAsync(request, token);
+        return await SendAsync(request, token);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        try
+        {
+            return await client.SendAsync(request, token);
+        }
+        catch (Exception exception)
+            when (exception is HttpRequestException or TaskCanceledException { InnerException: TimeoutException })
+        {
+            logger.LogError(exception, "Keycloak did not answer {Method} {Address}", request.Method, request.RequestUri);
+            throw new IdentityException.UserDirectoryUnavailableException();
+        }
     }
 
     private async Task<string> RequestServiceTokenAsync(CancellationToken token)
     {
-        using var credentials = new FormUrlEncodedContent(new Dictionary<string, string>
+        using var request = new HttpRequestMessage(HttpMethod.Post, options.TokenAddress);
+        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = options.ClientId,
             ["client_secret"] = options.ClientSecret
         });
-        using var response = await client.PostAsync(options.TokenAddress, credentials, token);
+        using var response = await SendAsync(request, token);
         response.EnsureSuccessStatusCode();
 
         var grant = await response.Content.ReadFromJsonAsync<ServiceToken>(token);

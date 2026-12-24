@@ -7,6 +7,7 @@ using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
 using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AuctionServer.Modules.Identity.Tests.Infrastructure;
 
@@ -27,7 +28,7 @@ public class KeycloakUserDirectoryTests
             TokenAddress = TokenAddress,
             ClientId = "api-service",
             ClientSecret = "api-client-secret"
-        });
+        }, NullLogger<KeycloakUserDirectory>.Instance);
 
     [Fact]
     public async Task CreateUserAsync_WhenCalled_ShouldRequestAServiceTokenWithClientCredentials()

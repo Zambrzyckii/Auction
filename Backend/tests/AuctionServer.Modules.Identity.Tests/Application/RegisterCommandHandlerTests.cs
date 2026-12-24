@@ -2,6 +2,7 @@ using System.Text.Json;
 using AuctionServer.Modules.Identity.Application.Commands.Register;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
+using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Shared.Integration.Events.Users;
 
 namespace AuctionServer.Modules.Identity.Tests.Application;
@@ -21,7 +22,7 @@ public class RegisterCommandHandlerTests
     {
         var repository = new InMemoryAuthRepository();
 
-        await new RegisterCommandHandler(repository).Handle(CreateCommand(), CancellationToken.None);
+        await new RegisterCommandHandler(repository, new NoOpUserDirectory()).Handle(CreateCommand(), CancellationToken.None);
 
         var user = Assert.Single(repository.Users);
         Assert.Equal(Role.User, user.UserRoles);
@@ -34,7 +35,7 @@ public class RegisterCommandHandlerTests
     {
         var repository = new InMemoryAuthRepository();
 
-        await new RegisterCommandHandler(repository).Handle(CreateCommand(), CancellationToken.None);
+        await new RegisterCommandHandler(repository, new NoOpUserDirectory()).Handle(CreateCommand(), CancellationToken.None);
 
         var user = Assert.Single(repository.Users);
         var message = Assert.Single(repository.Outbox);
@@ -52,7 +53,7 @@ public class RegisterCommandHandlerTests
         var repository = new InMemoryAuthRepository { Users = { ExistingUser() } };
 
         await Assert.ThrowsAsync<IdentityException.EmailAlreadyTakenException>(
-            () => new RegisterCommandHandler(repository).Handle(CreateCommand(email: "taken@test.com"), CancellationToken.None));
+            () => new RegisterCommandHandler(repository, new NoOpUserDirectory()).Handle(CreateCommand(email: "taken@test.com"), CancellationToken.None));
 
         Assert.Single(repository.Users);
         Assert.Empty(repository.Outbox);
@@ -64,7 +65,7 @@ public class RegisterCommandHandlerTests
         var repository = new InMemoryAuthRepository { Users = { ExistingUser() } };
 
         await Assert.ThrowsAsync<IdentityException.UsernameAlreadyTakenException>(
-            () => new RegisterCommandHandler(repository).Handle(CreateCommand(username: "taken-name"), CancellationToken.None));
+            () => new RegisterCommandHandler(repository, new NoOpUserDirectory()).Handle(CreateCommand(username: "taken-name"), CancellationToken.None));
 
         Assert.Single(repository.Users);
         Assert.Empty(repository.Outbox);
@@ -76,7 +77,7 @@ public class RegisterCommandHandlerTests
         var repository = new InMemoryAuthRepository { Users = { ExistingUser() } };
 
         await Assert.ThrowsAsync<IdentityException.EmailAlreadyTakenException>(
-            () => new RegisterCommandHandler(repository).Handle(
+            () => new RegisterCommandHandler(repository, new NoOpUserDirectory()).Handle(
                 CreateCommand(email: "taken@test.com", username: "taken-name"), CancellationToken.None));
     }
 }

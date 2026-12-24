@@ -10,10 +10,13 @@ public sealed class InMemoryAuthRepository : IAuthRepository
     public List<OutboxMessage> Outbox { get; } = [];
 
     public Task<User?> GetUserByEmailAsync(string email, CancellationToken token) =>
-        Task.FromResult(Users.SingleOrDefault(u => u.Email == email));
+        Task.FromResult(Users
+            .Where(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(u => u.Email == email)
+            .FirstOrDefault());
 
     public Task<bool> DoesUserWithThisEmailExists(string email, CancellationToken token) =>
-        Task.FromResult(Users.Any(u => u.Email == email));
+        Task.FromResult(Users.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)));
 
     public Task<bool> DoesUserWithThisUsernameExists(string username, CancellationToken token) =>
         Task.FromResult(Users.Any(u => u.Username == username));
