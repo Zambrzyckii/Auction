@@ -112,7 +112,7 @@ Usługa `pgbackup` zrzuca bazę w harmonogramie `@daily` prosto do postgresa, z 
 | drugi wystawca tokenów | sekcja konfiguracji `Oidc` (domyślnie wyłączona, walidacja fail-fast po włączeniu) dodaje schemat JWT bearer, który waliduje tokeny Keycloaka obok tych wydawanych przez Identity, zob. [Dostawca OIDC](#dostawca-oidc) |
 | odtwarzalna baza | schemat w pełni opisuje dziesięć zestawów migracji, po jednym na kontekst modułu i jeden dla magazynu dostarczania, aplikowanych `dotnet ef database update` per kontekst albo na starcie, gdy `Database:MigrateOnStartup` jest `true` (Compose to ustawia) |
 | object storage na awatary | usługa `seaweedfs` w `compose.yaml`: przypięty obraz, bez publikowanych portów, osiągana za szwem `IAvatarStorage` ([backend/profiles.md](backend/profiles.md)) |
-| baza CI | workflow GitHub Actions `.github/workflows/ci.yml` buduje i testuje każdy push i pull request do `main`, łącznie z projektem testowym hosta `AuctionServer.Api.Tests`, którego testy gatewaya uruchamiają nginx i traefik/whoami przez Testcontainers, a testy Keycloaka uruchamiają Keycloaka z jego postgresem za tym nginxem, sprawdza konfigurację gatewaya, nakładkę dev i edge, komendą `nginx -t` w jobie `gateway-config`, waliduje `compose.yaml` oraz jego nakładki produkcyjną i perf w `compose-config`, stawia usługi z Compose w `compose-keycloak` i uruchamia skrypty z `Infrastructure/keycloak/checks/`, które wołają api przez gateway tokenem Keycloaka oraz sprawdzają rejestrację, provisioning bota, import przy starcie i flotę trzech botów, buduje klienta Angulara w `frontend` i uruchamia testy botów w `bots`, buduje obrazy api, gatewaya i botów do GHCR w jobie `image`, a od 2026-11-21 wdraża każdy zielony `main` na host produkcyjny w jobie `deploy` ([deployment.md](deployment.md)) |
+| baza CI | workflow GitHub Actions `.github/workflows/ci.yml` buduje i testuje każdy push i pull request do `main`, łącznie z projektem testowym hosta `AuctionServer.Api.Tests`, którego testy gatewaya uruchamiają nginx i traefik/whoami przez Testcontainers, a testy Keycloaka uruchamiają Keycloaka z jego postgresem za tym nginxem, sprawdza konfigurację gatewaya, nakładkę dev i edge, komendą `nginx -t` w jobie `gateway-config`, waliduje `compose.yaml` oraz jego nakładki produkcyjną i perf w `compose-config`, stawia usługi z Compose w `compose-keycloak` i uruchamia skrypty z `Infrastructure/keycloak/checks/`, które wołają api przez gateway tokenem Keycloaka oraz sprawdzają rejestrację, logowanie gracza w przeglądarce, provisioning bota, import przy starcie i flotę trzech botów, buduje klienta Angulara w `frontend` i uruchamia testy botów w `bots`, buduje obrazy api, gatewaya i botów do GHCR w jobie `image`, a od 2026-11-21 wdraża każdy zielony `main` na host produkcyjny w jobie `deploy` ([deployment.md](deployment.md)) |
 
 ## Czego brakuje
 
@@ -160,11 +160,11 @@ Zanim wolno będzie uruchomić więcej niż jedną replikę api, muszą paść z
 
 ## Dostawca OIDC
 
-Od 2026-12-23 w stacku działa Keycloak 26.8.4, a api przyjmuje jego tokeny obok tokenów wydawanych przez Identity. Od 2026-12-24 Identity zapisuje swoje konta w Keycloaku, a flota botów loguje się przez niego. Gracze, przez klienta Angular, nadal używają tokenów Identity. Praca jest śledzona w issue #107.
+Od 2026-12-23 w stacku działa Keycloak 26.8.4, a api przyjmuje jego tokeny obok tokenów wydawanych przez Identity. Od 2026-12-24 Identity zapisuje swoje konta w Keycloaku, a flota botów loguje się przez niego. Od 2026-12-25 klient Angular też loguje przez niego graczy, patrz [frontend/session.md](frontend/session.md). Własne endpointy logowania, odświeżania i wylogowania w Identity nadal istnieją. Praca jest śledzona w issue #107.
 
 | Klient | Rodzaj | Jak dostaje token | Kto używa |
 |---|---|---|---|
-| `game-spa` | publiczny | authorization code z PKCE (`S256`) | jeszcze nikt, przeznaczony dla klienta Angular |
+| `game-spa` | publiczny | authorization code z PKCE (`S256`) | klient Angular od 2026-12-25 |
 | `bots` | poufny | password grant, token dostępu na 24 godziny i brak refresh tokenu | flota botów od 2026-12-24 |
 | `api-service` | poufny z kontem serwisowym | client credentials | Identity do wywołań admin API Keycloaka od 2026-12-24 |
 
@@ -190,7 +190,7 @@ Od 2026-12-23 w stacku działa Keycloak 26.8.4, a api przyjmuje jego tokeny obok
 
 Jeden krok jest dopiero zaplanowany i nie ma go w kodzie.
 
-- Klient Angular loguje się przez authorization code flow, a refresh tokeny Keycloaka zastępują rotację, którą Identity prowadzi od [ADR-017](adr/017-refresh-token-rotation.md). Potem schemat dla tokenów Identity i `Jwt:Key` mogą zniknąć.
+- Wydawanie tokenów przez Identity z rotacją z [ADR-017](adr/017-refresh-token-rotation.md), schemat dla jego tokenów i `Jwt:Key` znikają. Klient Angular już ich nie potrzebuje.
 
 ## Powiązane dokumenty
 
