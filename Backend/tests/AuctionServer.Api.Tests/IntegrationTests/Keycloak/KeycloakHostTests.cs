@@ -47,9 +47,9 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
 
     private static string NewEmail() => $"directory-{Guid.NewGuid():N}@players.test";
 
-    private static User NewUser(Role role, string email)
+    private static User NewUser(Role role, string email, string passwordHash = "unused-hash")
     {
-        var user = new User(email, "unused-hash", $"player-{Guid.NewGuid():N}", "Jan", "Kowalski", new DateOnly(2000, 1, 1));
+        var user = new User(email, passwordHash, $"player-{Guid.NewGuid():N}", "Jan", "Kowalski", new DateOnly(2000, 1, 1));
         user.ChangeRole(role);
         return user;
     }
@@ -142,6 +142,27 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
         Assert.Equal(user.PublicUserId.ToString(), token.GetPayloadValue<string>("nameid"));
         Assert.Equal(user.Email, token.GetPayloadValue<string>("unique_name"));
         Assert.Equal(role.ToString(), token.GetPayloadValue<string>("role"));
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(11)]
+    public async Task UserDirectory_WhenUserIsImportedWithItsHash_ShouldAcceptOnlyTheOldPassword(int workFactor)
+    {
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword(Password, workFactor);
+        var user = NewUser(Role.User, NewEmail(), passwordHash);
+        await using var factory = CreateFactory();
+        var directory = factory.Services.GetRequiredService<IUserDirectory>();
+
+        await directory.ImportUserAsync(user, CancellationToken.None);
+
+        using var wrongPassword = await fixture.PostBotTokenAsync(user.Email, $"Wrong{Password}");
+        var first = new JsonWebToken(AccessToken(await fixture.RequestBotTokenAsync(user.Email, Password)));
+        var second = new JsonWebToken(AccessToken(await fixture.RequestBotTokenAsync(user.Email, Password)));
+        Assert.False(wrongPassword.IsSuccessStatusCode);
+        Assert.Equal(user.PublicUserId.ToString(), first.GetPayloadValue<string>("nameid"));
+        Assert.Equal(user.PublicUserId.ToString(), second.GetPayloadValue<string>("nameid"));
+        Assert.Equal(nameof(Role.User), second.GetPayloadValue<string>("role"));
     }
 
     [Fact]

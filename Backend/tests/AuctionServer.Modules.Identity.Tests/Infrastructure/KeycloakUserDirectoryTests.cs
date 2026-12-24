@@ -20,9 +20,9 @@ public class KeycloakUserDirectoryTests
 
     private static readonly User Player = CreateUser(Role.User);
 
-    private static User CreateUser(Role role)
+    private static User CreateUser(Role role, string passwordHash = "stored-hash")
     {
-        var user = new User("player@test.com", "stored-hash", "player", "Jan", "Kowalski", new DateOnly(2000, 1, 1));
+        var user = new User("player@test.com", passwordHash, "player", "Jan", "Kowalski", new DateOnly(2000, 1, 1));
         user.ChangeRole(role);
         return user;
     }
@@ -86,6 +86,58 @@ public class KeycloakUserDirectoryTests
         Assert.Equal("password", credential.GetProperty("type").GetString());
         Assert.Equal(Password, credential.GetProperty("value").GetString());
         Assert.False(credential.GetProperty("temporary").GetBoolean());
+        Assert.False(credential.TryGetProperty("secretData", out _));
+        Assert.False(body.TryGetProperty("id", out _));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(10)]
+    public async Task ImportUserAsync_WhenCalled_ShouldPostTheStoredHashAsABcryptCredential(int workFactor)
+    {
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword(Password, workFactor);
+        var user = CreateUser(Role.User, passwordHash);
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(HttpStatusCode.OK, ServiceTokenJson);
+        handler.Enqueue(HttpStatusCode.Created);
+
+        await CreateDirectory(handler).ImportUserAsync(user, CancellationToken.None);
+
+        var body = JsonDocument.Parse(handler.Recorded[1].Body).RootElement;
+        var credential = Assert.Single(body.GetProperty("credentials").EnumerateArray());
+        var secretData = JsonDocument.Parse(credential.GetProperty("secretData").GetString()!).RootElement;
+        var credentialData = JsonDocument.Parse(credential.GetProperty("credentialData").GetString()!).RootElement;
+        Assert.Equal($"{AdminAddress}/users", handler.Recorded[1].Address.ToString());
+        Assert.Equal(user.PublicUserId.ToString(),
+            Assert.Single(body.GetProperty("attributes").GetProperty("publicUserId").EnumerateArray()).GetString());
+        Assert.Equal("password", credential.GetProperty("type").GetString());
+        Assert.False(credential.TryGetProperty("value", out _));
+        Assert.Equal(passwordHash, secretData.GetProperty("value").GetString());
+        Assert.Equal("bcrypt", credentialData.GetProperty("algorithm").GetString());
+        Assert.Equal(workFactor, credentialData.GetProperty("hashIterations").GetInt32());
+    }
+
+    [Fact]
+    public async Task ImportUserAsync_WhenDirectoryAnswersConflict_ShouldThrowEmailAlreadyTaken()
+    {
+        var user = CreateUser(Role.User, BCrypt.Net.BCrypt.HashPassword(Password, workFactor: 4));
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(HttpStatusCode.OK, ServiceTokenJson);
+        handler.Enqueue(HttpStatusCode.Conflict);
+
+        await Assert.ThrowsAsync<IdentityException.EmailAlreadyTakenException>(() =>
+            CreateDirectory(handler).ImportUserAsync(user, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ImportUserAsync_WhenStoredHashIsNotBcrypt_ShouldThrowWithoutCallingKeycloak()
+    {
+        var handler = new FakeKeycloakHandler();
+
+        await Assert.ThrowsAsync<BCrypt.Net.HashInformationException>(() =>
+            CreateDirectory(handler).ImportUserAsync(Player, CancellationToken.None));
+
+        Assert.Empty(handler.Recorded);
     }
 
     [Fact]

@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Domain.Entities;
@@ -14,18 +17,35 @@ public sealed class KeycloakUserDirectory(
     HttpClient client, UserDirectoryOptions options, ILogger<KeycloakUserDirectory> logger) : IUserDirectory
 {
     private const string PasswordCredentialType = "password";
+    private const string BcryptAlgorithm = "bcrypt";
     private const string AttributeSearchParameter = "q";
+
+    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
 
     private readonly string _usersAddress = $"{options.AdminAddress}/users";
 
     public async Task CreateUserAsync(User user, string password, CancellationToken token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, _usersAddress);
-        request.Content = JsonContent.Create(ToKeycloakUser(user, password));
-        using var response = await SendAuthorizedAsync(request, token);
+        var credential = new KeycloakCredential { Type = PasswordCredentialType, Value = password, Temporary = false };
+        await PostUserAsync(user, credential, token);
+    }
 
-        if (response.StatusCode == HttpStatusCode.Conflict) throw new IdentityException.EmailAlreadyTakenException();
-        response.EnsureSuccessStatusCode();
+    public async Task ImportUserAsync(User user, CancellationToken token)
+    {
+        var hashInformation = BCrypt.Net.BCrypt.InterrogateHash(user.PasswordHash);
+        var workFactor = int.Parse(hashInformation.WorkFactor, CultureInfo.InvariantCulture);
+        var secretData = new KeycloakSecretData { Value = user.PasswordHash };
+        var credentialData = new KeycloakCredentialData { Algorithm = BcryptAlgorithm, HashIterations = workFactor };
+        var credential = new KeycloakCredential
+        {
+            Type = PasswordCredentialType,
+            SecretData = JsonSerializer.Serialize(secretData, SerializerOptions),
+            CredentialData = JsonSerializer.Serialize(credentialData, SerializerOptions)
+        };
+        await PostUserAsync(user, credential, token);
     }
 
     public async Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
@@ -43,12 +63,21 @@ public sealed class KeycloakUserDirectory(
         }
     }
 
-    private static KeycloakUser ToKeycloakUser(User user, string password)
+    private async Task PostUserAsync(User user, KeycloakCredential credential, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, _usersAddress);
+        request.Content = JsonContent.Create(ToKeycloakUser(user, credential), options: SerializerOptions);
+        using var response = await SendAuthorizedAsync(request, token);
+
+        if (response.StatusCode == HttpStatusCode.Conflict) throw new IdentityException.EmailAlreadyTakenException();
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static KeycloakUser ToKeycloakUser(User user, KeycloakCredential credential)
     {
         var publicUserId = user.PublicUserId.ToString();
         var roleGroup = $"/{user.UserRoles}";
         var attributes = new KeycloakUserAttributes { PublicUserId = [publicUserId] };
-        var credential = new KeycloakCredential { Type = PasswordCredentialType, Value = password, Temporary = false };
 
         return new KeycloakUser
         {
