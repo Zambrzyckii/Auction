@@ -166,6 +166,19 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     }
 
     [Fact]
+    public async Task UserDirectory_WhenAskedWhetherAUserExists_ShouldAnswerForThatPublicUserIdOnly()
+    {
+        var stored = NewUser(Role.User, NewEmail());
+        var unknown = NewUser(Role.User, NewEmail());
+        await using var factory = CreateFactory();
+        var directory = factory.Services.GetRequiredService<IUserDirectory>();
+        await directory.CreateUserAsync(stored, Password, CancellationToken.None);
+
+        Assert.True(await directory.UserExistsAsync(stored.PublicUserId, CancellationToken.None));
+        Assert.False(await directory.UserExistsAsync(unknown.PublicUserId, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task UserDirectory_WhenEmailIsTaken_ShouldThrowEmailAlreadyTaken()
     {
         var user = NewUser(Role.User, NewEmail());

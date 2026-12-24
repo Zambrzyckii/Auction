@@ -16,6 +16,8 @@ public sealed class InMemoryAuthRepository : IAuthRepository
             .OrderByDescending(u => u.Email == email)
             .FirstOrDefault());
 
+    public Task<List<User>> GetUsersReadOnlyAsync(CancellationToken token) => Task.FromResult(Users.ToList());
+
     public Task<bool> DoesUserWithThisEmailExists(string email, CancellationToken token) =>
         Task.FromResult(Users.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase)));
 

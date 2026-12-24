@@ -9,5 +9,7 @@ public sealed class NoOpUserDirectory : IUserDirectory
 
     public Task ImportUserAsync(User user, CancellationToken token) => Task.CompletedTask;
 
+    public Task<bool> UserExistsAsync(Guid publicUserId, CancellationToken token) => Task.FromResult(false);
+
     public Task DeleteUserAsync(Guid publicUserId, CancellationToken token) => Task.CompletedTask;
 }

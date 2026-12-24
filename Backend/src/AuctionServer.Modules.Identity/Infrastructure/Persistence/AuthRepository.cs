@@ -18,6 +18,11 @@ public class AuthRepository(IdentityDbContext context) : IAuthRepository
             .FirstOrDefaultAsync(token);
     }
 
+    public async Task<List<User>> GetUsersReadOnlyAsync(CancellationToken token)
+    {
+        return await context.Users.AsNoTracking().OrderBy(u => u.Id).ToListAsync(token);
+    }
+
     public async Task<bool> DoesUserWithThisEmailExists(string email, CancellationToken token)
     {
         var lowered = email.ToLowerInvariant();

@@ -188,6 +188,35 @@ public class KeycloakUserDirectoryTests
         Assert.Single(handler.Recorded);
     }
 
+    [Theory]
+    [InlineData("""[{"id":"keycloak-id-1","username":"player@test.com"}]""", true)]
+    [InlineData("[]", false)]
+    public async Task UserExistsAsync_WhenCalled_ShouldLookTheUserUpByPublicUserId(string lookupJson, bool expected)
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(HttpStatusCode.OK, ServiceTokenJson);
+        handler.Enqueue(HttpStatusCode.OK, lookupJson);
+
+        var exists = await CreateDirectory(handler).UserExistsAsync(Player.PublicUserId, CancellationToken.None);
+
+        var lookup = handler.Recorded[1];
+        Assert.Equal(expected, exists);
+        Assert.Equal(2, handler.Recorded.Count);
+        Assert.Equal(HttpMethod.Get, lookup.Method);
+        Assert.Equal($"publicUserId:{Player.PublicUserId}", QueryHelpers.ParseQuery(lookup.Address.Query)["q"].ToString());
+    }
+
+    [Fact]
+    public async Task UserExistsAsync_WhenLookupFails_ShouldThrow()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(HttpStatusCode.OK, ServiceTokenJson);
+        handler.Enqueue(HttpStatusCode.Forbidden);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            CreateDirectory(handler).UserExistsAsync(Player.PublicUserId, CancellationToken.None));
+    }
+
     [Fact]
     public async Task DeleteUserAsync_WhenUserExists_ShouldFindItByPublicUserIdAndDeleteItById()
     {

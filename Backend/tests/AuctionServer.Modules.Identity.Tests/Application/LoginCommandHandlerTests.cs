@@ -19,6 +19,9 @@ public class LoginCommandHandlerTests
         public Task<User?> GetUserByEmailAsync(string email, CancellationToken token) =>
             Task.FromResult(user?.Email == email ? user : null);
 
+        public Task<List<User>> GetUsersReadOnlyAsync(CancellationToken token) =>
+            Task.FromResult(user is null ? new List<User>() : new List<User> { user });
+
         public Task<bool> DoesUserWithThisEmailExists(string email, CancellationToken token) =>
             Task.FromResult(user?.Email == email);
 

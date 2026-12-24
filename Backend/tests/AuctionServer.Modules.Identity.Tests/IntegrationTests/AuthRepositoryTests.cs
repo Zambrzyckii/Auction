@@ -119,6 +119,22 @@ public class AuthRepositoryTests(IdentityPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task GetUsersReadOnlyAsync_WhenUsersAreStored_ShouldReturnThemInStoredOrder()
+    {
+        var first = await fixture.SeedUserAsync(IdentityPostgresFixture.UniqueEmail());
+        var second = await fixture.SeedUserAsync(IdentityPostgresFixture.UniqueEmail());
+
+        await using var context = fixture.CreateContext();
+        var repository = new AuthRepository(context);
+        var users = await repository.GetUsersReadOnlyAsync(CancellationToken.None);
+
+        var publicUserIds = users.Select(u => u.PublicUserId).ToList();
+        Assert.True(publicUserIds.IndexOf(first.PublicUserId) >= 0);
+        Assert.True(publicUserIds.IndexOf(first.PublicUserId) < publicUserIds.IndexOf(second.PublicUserId));
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
     public async Task GetUserByEmailAsync_WhenUserDoesNotExist_ShouldReturnNull()
     {
         await using var context = fixture.CreateContext();

@@ -48,19 +48,30 @@ public sealed class KeycloakUserDirectory(
         await PostUserAsync(user, credential, token);
     }
 
+    public async Task<bool> UserExistsAsync(Guid publicUserId, CancellationToken token)
+    {
+        var keycloakUsers = await FindUsersAsync(publicUserId, token);
+        return keycloakUsers.Count > 0;
+    }
+
     public async Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
     {
-        using var lookup = new HttpRequestMessage(HttpMethod.Get, LookupAddressFor(publicUserId));
-        using var found = await SendAuthorizedAsync(lookup, token);
-        found.EnsureSuccessStatusCode();
-
-        var keycloakUsers = await found.Content.ReadFromJsonAsync<List<KeycloakUser>>(token) ?? [];
+        var keycloakUsers = await FindUsersAsync(publicUserId, token);
         foreach (var keycloakUser in keycloakUsers)
         {
             using var removal = new HttpRequestMessage(HttpMethod.Delete, $"{_usersAddress}/{keycloakUser.Id}");
             using var removed = await SendAuthorizedAsync(removal, token);
             removed.EnsureSuccessStatusCode();
         }
+    }
+
+    private async Task<List<KeycloakUser>> FindUsersAsync(Guid publicUserId, CancellationToken token)
+    {
+        using var lookup = new HttpRequestMessage(HttpMethod.Get, LookupAddressFor(publicUserId));
+        using var found = await SendAuthorizedAsync(lookup, token);
+        found.EnsureSuccessStatusCode();
+
+        return await found.Content.ReadFromJsonAsync<List<KeycloakUser>>(token) ?? [];
     }
 
     private async Task PostUserAsync(User user, KeycloakCredential credential, CancellationToken token)

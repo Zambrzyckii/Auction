@@ -8,6 +8,8 @@ public sealed class RecordingUserDirectory : IUserDirectory
     public List<(User User, string Password)> Created { get; } = [];
     public List<User> Imported { get; } = [];
     public List<Guid> Deleted { get; } = [];
+    public HashSet<Guid> Existing { get; } = [];
+    public Dictionary<Guid, Exception> ImportFailures { get; } = [];
     public Exception? CreateFailure { get; init; }
 
     public Task CreateUserAsync(User user, string password, CancellationToken token)
@@ -20,9 +22,14 @@ public sealed class RecordingUserDirectory : IUserDirectory
 
     public Task ImportUserAsync(User user, CancellationToken token)
     {
+        if (ImportFailures.TryGetValue(user.PublicUserId, out var failure)) return Task.FromException(failure);
+
         Imported.Add(user);
         return Task.CompletedTask;
     }
+
+    public Task<bool> UserExistsAsync(Guid publicUserId, CancellationToken token) =>
+        Task.FromResult(Existing.Contains(publicUserId));
 
     public Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
     {
