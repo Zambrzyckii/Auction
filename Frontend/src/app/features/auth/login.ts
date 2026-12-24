@@ -24,10 +24,18 @@ export class Login {
   private readonly oidc = inject(OidcSession);
   private readonly route = inject(ActivatedRoute);
 
+  protected readonly error = signal<string | null>(null);
   protected readonly pending = signal(false);
 
   protected enter(): void {
+    this.error.set(null);
     this.pending.set(true);
-    this.oidc.login(sanitizeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')));
+    const returnUrl = sanitizeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+    this.oidc.login(returnUrl).subscribe({
+      error: () => {
+        this.pending.set(false);
+        this.error.set('Login is unavailable right now. Try again in a moment.');
+      },
+    });
   }
 }

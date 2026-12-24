@@ -2,7 +2,16 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { LoginResponse, OidcSecurityService } from 'angular-auth-oidc-client';
-import { Observable, catchError, firstValueFrom, map, of, skip, switchMap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  firstValueFrom,
+  map,
+  of,
+  skip,
+  switchMap,
+} from 'rxjs';
 import { ProfileDirectory } from '../profiles/profile-directory';
 import { decodeJwtClaims } from './jwt';
 import { OIDC_LOGGED_OUT_PATH, OIDC_RENEW_LEAD_S } from './oidc-config';
@@ -34,6 +43,7 @@ export class OidcSession {
           .pipe(map((refreshToken) => this.adopt(response, refreshToken !== ''))),
       ),
       catchError(() => of(undefined)),
+      finalize(() => this.followKeycloak()),
     );
   }
 
@@ -44,10 +54,14 @@ export class OidcSession {
     return this.renewal;
   }
 
-  login(returnUrl: string, email?: string): void {
-    window.sessionStorage.setItem(RETURN_URL_KEY, returnUrl);
+  login(returnUrl: string, email?: string): Observable<void> {
     const options = email === undefined ? undefined : { customParams: { login_hint: email } };
-    this.oidc.authorize(undefined, options);
+    return this.oidc.preloadAuthWellKnownDocument().pipe(
+      map(() => {
+        window.sessionStorage.setItem(RETURN_URL_KEY, returnUrl);
+        this.oidc.authorize(undefined, options);
+      }),
+    );
   }
 
   takeReturnUrl(): string | null {
@@ -74,7 +88,6 @@ export class OidcSession {
   }
 
   private adopt(response: LoginResponse, resumable: boolean): void {
-    this.followKeycloak();
     if (response.isAuthenticated) {
       this.session.applyToken(response.accessToken);
     } else if (resumable) {
@@ -91,7 +104,7 @@ export class OidcSession {
         switchMap((state) => (state.isAuthenticated ? this.oidc.getAccessToken() : of(''))),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((token) => (token === '' ? this.end() : this.session.applyToken(token)));
+      .subscribe((token) => (token === '' ? this.end() : this.accept(token)));
   }
 
   private renew(): Promise<string | null> {
@@ -100,11 +113,19 @@ export class OidcSession {
       .pipe(switchMap(() => this.oidc.getAccessToken()));
     return firstValueFrom(renewed).then(
       (token) => {
-        if (token !== '') this.session.applyToken(token);
+        if (token !== '') this.accept(token);
         return this.session.token();
       },
       () => this.session.token(),
     );
+  }
+
+  private accept(token: string): void {
+    if (this.session.token() === null) {
+      this.oidc.logoffLocal();
+      return;
+    }
+    this.session.applyToken(token);
   }
 
   private end(): void {

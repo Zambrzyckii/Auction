@@ -1,6 +1,9 @@
-<app-door-page mode="login" [pending]="pending()">
+<app-door-page mode="login" [pending]="pending()" [refused]="error() !== null">
   <h2>Log in</h2>
   <form novalidate (submit)="$event.preventDefault(); enter()">
+    @if (error() !== null) {
+      <p class="error form-error">{{ error() }}</p>
+    }
     <button type="submit" [disabled]="pending()">Log in</button>
   </form>
   <p>No account yet? <a routerLink="/register">Register</a></p>

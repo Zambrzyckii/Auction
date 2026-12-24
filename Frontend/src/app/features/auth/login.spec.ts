@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of, throwError } from 'rxjs';
 import { OidcSession } from '../../core/auth/oidc-session';
 import { Login, sanitizeReturnUrl } from './login';
 
@@ -38,6 +39,7 @@ describe('Login', () => {
 
   async function openDoor(url: string): Promise<HTMLElement> {
     login.mockReset();
+    login.mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'login', component: Login }]),
@@ -92,5 +94,17 @@ describe('Login', () => {
 
     const button = door.querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(button?.disabled).toBe(true);
+  });
+
+  it('frees the button and says so when Keycloak is unreachable', async () => {
+    const door = await openDoor('/login');
+    login.mockReturnValue(throwError(() => new Error('Keycloak is unreachable')));
+
+    enter(door);
+    await harness.fixture.whenStable();
+
+    const button = door.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(button?.disabled).toBe(false);
+    expect(door.querySelector('.error')?.textContent).toContain('Login is unavailable');
   });
 });

@@ -39,5 +39,4 @@ describe('authGuard', () => {
     new TokenStorage().set('not.a.jwt');
     expect(runGuard('/wallet')).toBeInstanceOf(UrlTree);
   });
-
 });

@@ -122,22 +122,34 @@ describe('OidcSession', () => {
   });
 
   it('starts the Keycloak login without a hint', () => {
-    TestBed.inject(OidcSession).login('/wallet');
+    TestBed.inject(OidcSession).login('/wallet').subscribe();
 
     expect(oidc.authorized).toEqual([undefined]);
   });
 
   it('passes the email to Keycloak as the login hint', () => {
-    TestBed.inject(OidcSession).login('/hub', 'probe1@test.local');
+    TestBed.inject(OidcSession).login('/hub', 'probe1@test.local').subscribe();
 
     expect(oidc.authorized).toEqual([{ customParams: { login_hint: 'probe1@test.local' } }]);
+  });
+
+  it('reports a failed login and stores no return address', async () => {
+    oidc.failDiscovery();
+    const session = TestBed.inject(OidcSession);
+
+    await expect(firstValueFrom(session.login('/wallet'))).rejects.toThrow();
+
+    expect(oidc.authorized).toEqual([]);
+    oidc.restore(REAL_TOKEN);
+    await start();
+    expect(session.takeReturnUrl()).toBeNull();
   });
 
   it('gives the remembered return address once to a logged-in player', async () => {
     oidc.restore(REAL_TOKEN);
     await start();
     const session = TestBed.inject(OidcSession);
-    session.login('/wallet');
+    session.login('/wallet').subscribe();
 
     expect(session.takeReturnUrl()).toBe('/wallet');
     expect(session.takeReturnUrl()).toBeNull();
@@ -145,7 +157,7 @@ describe('OidcSession', () => {
 
   it('gives no return address to a visitor and forgets it', async () => {
     const session = TestBed.inject(OidcSession);
-    session.login('/wallet');
+    session.login('/wallet').subscribe();
 
     expect(session.takeReturnUrl()).toBeNull();
 
@@ -191,6 +203,17 @@ describe('OidcSession', () => {
     expect(needsRenewal(expiringIn(OIDC_RENEW_LEAD_S + 1), now)).toBe(false);
     expect(needsRenewal(expiringIn(-1), now)).toBe(true);
     expect(needsRenewal('x.y', now)).toBe(true);
+  });
+
+  it('follows Keycloak after a failed check at start', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+    oidc.failCheck();
+    await start();
+
+    oidc.reset();
+
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
   });
 
   it('keeps an expired token at start and renews it in the background', async () => {
@@ -301,6 +324,34 @@ describe('OidcSession', () => {
     await start();
 
     TestBed.inject(OidcSession).forget();
+
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
+    expect(oidc.loggedOff).toEqual(['local']);
+  });
+
+  it('drops a renewal that lands after the session was forgotten', async () => {
+    oidc.restore(expiring);
+    await start();
+    const oidcSession = TestBed.inject(OidcSession);
+    const pending = oidcSession.fresh();
+
+    oidcSession.forget();
+    oidc.answerRenewal(renewed);
+
+    await expect(pending).resolves.toBeNull();
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
+    expect(oidc.loggedOff).toEqual(['local', 'local']);
+  });
+
+  it('drops a renewal that lands after another tab logged out', async () => {
+    oidc.restore(renewed);
+    await start();
+    new TokenStorage().clear();
+    TestBed.inject(Session).syncFromStorage();
+
+    oidc.renew(expiring);
 
     expect(TestBed.inject(Session).token()).toBeNull();
     expect(new TokenStorage().get()).toBeNull();

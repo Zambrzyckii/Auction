@@ -86,7 +86,7 @@ export class Register {
       this.pending.set(true);
       try {
         await firstValueFrom(this.session.register(this.model()));
-        this.oidc.login('/hub', this.model().email);
+        await this.enterKeycloak();
       } catch (err) {
         const apiError = toApiError(err);
         this.error.set(apiError.status === 409 ? 'This email is already taken.' : apiError.message);
@@ -94,5 +94,15 @@ export class Register {
         this.pending.set(false);
       }
     });
+  }
+
+  private async enterKeycloak(): Promise<void> {
+    try {
+      await firstValueFrom(this.oidc.login('/hub', this.model().email));
+    } catch {
+      this.error.set(
+        'Your account is ready, but login is unavailable right now. Use Log in in a moment.',
+      );
+    }
   }
 }

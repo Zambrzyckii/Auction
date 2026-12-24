@@ -9,6 +9,7 @@ export interface OidcStub {
   checkAuthIncludingServer(): Observable<LoginResponse>;
   forceRefreshSession(): Observable<LoginResponse>;
   readonly renewals: readonly string[];
+  preloadAuthWellKnownDocument(): Observable<unknown>;
   authorize(configId?: string, options?: AuthOptions): void;
   getEndSessionUrl(): Observable<string | null>;
   logoff(): Observable<unknown>;
@@ -23,6 +24,7 @@ export interface OidcStub {
   renew(token: string): void;
   reset(): void;
   failCheck(): void;
+  failDiscovery(): void;
   forgetEndSession(): void;
 }
 
@@ -33,12 +35,17 @@ export function oidcStub(): OidcStub {
   let stored = '';
   let refreshToken = '';
   let failing = false;
+  let undiscovered = false;
   let endSessionUrl: string | null = '/auth/realms/auctionserver/protocol/openid-connect/logout';
   const authorized: (AuthOptions | undefined)[] = [];
   const loggedOff: ('keycloak' | 'local')[] = [];
   return {
     authorized,
     loggedOff,
+    preloadAuthWellKnownDocument: () =>
+      defer(() =>
+        undiscovered ? throwError(() => new Error('Keycloak is unreachable')) : of({}),
+      ),
     authorize: (_configId, options) => {
       authorized.push(options);
     },
@@ -99,6 +106,9 @@ export function oidcStub(): OidcStub {
     },
     failCheck: () => {
       failing = true;
+    },
+    failDiscovery: () => {
+      undiscovered = true;
     },
   };
 

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { OidcSession } from '../../core/auth/oidc-session';
 import { Register, isBirthdayBeforeToday, isPasswordStrong } from './register';
@@ -49,6 +50,7 @@ describe('Register', () => {
   beforeEach(async () => {
     installStorageStub();
     login.mockReset();
+    login.mockReturnValue(of(undefined));
     await TestBed.configureTestingModule({
       imports: [Register],
       providers: [
@@ -100,6 +102,21 @@ describe('Register', () => {
     await vi.waitFor(() =>
       expect(login).toHaveBeenCalledExactlyOnceWith('/hub', 'probe2@test.local'),
     );
+  });
+
+  it('says the account is ready when the Keycloak login cannot start', async () => {
+    login.mockReturnValue(throwError(() => new Error('Keycloak is unreachable')));
+    const fixture = TestBed.createComponent(Register);
+    await fillAndSubmit(fixture);
+
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/users/register')
+      .flush(null, { status: 201, statusText: 'Created' });
+
+    await vi.waitFor(() => {
+      const text = (fixture.nativeElement as HTMLElement).querySelector('.error')?.textContent;
+      expect(text).toContain('Your account is ready');
+    });
   });
 
   it('shows the taken-email message on a 409', async () => {
