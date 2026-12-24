@@ -139,13 +139,19 @@ jobs:
               /opt/keycloak/bin/kcadm.sh "$@" --no-config \
                 --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' kcadm "$@"
           }
-          test "$(provision)" = 201
-          test "$(login)" = 200
-          id="$(kcadm get realms/auctionserver/users -q "username=$email" --fields id 2>/dev/null | jq -er '.[0].id')"
-          kcadm delete "realms/auctionserver/users/$id"
-          test "$(login)" = 401
-          test "$(provision)" = 409
-          test "$(login)" = 200
+          expect() {
+            actual="$($1)"
+            echo "$1 answered $actual, expected $2"
+            test "$actual" = "$2"
+          }
+          expect provision 201
+          expect login 200
+          found="$(kcadm get realms/auctionserver/users -q "username=$email" -q exact=true --fields id,username 2>/dev/null)"
+          echo "$found"
+          kcadm delete "realms/auctionserver/users/$(jq -er '.[0].id' <<<"$found")"
+          expect login 401
+          expect provision 409
+          expect login 200
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
