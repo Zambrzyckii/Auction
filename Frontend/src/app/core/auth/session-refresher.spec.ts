@@ -143,8 +143,7 @@ describe('SessionRefresher', () => {
 
     const pending = TestBed.inject(SessionRefresher).ensureFresh();
     const req = await vi.waitFor(() => http().expectOne('/api/users/refresh'));
-    session.logout();
-    http().expectOne('/api/users/logout').flush(null);
+    session.clear();
     req.flush({ token: fresh, refreshToken: 'r2' });
 
     expect(await pending).toBeNull();
