@@ -99,7 +99,7 @@ Zakończony przebieg loguje `User import finished with ... imported, ... already
 | conflicting | konta, których e-mail należy do innego konta w Keycloaku |
 | rejected | konta, których hasha hasła nie da się odczytać albo które Keycloak odrzucił |
 
-Gdy któraś z dwóch ostatnich jest większa od zera, linia ostrzeżenia wymienia wartości `PublicUserId`. Te dwie linie zaczynają się od `Users whose email belongs to another directory account` i `Users the directory rejected`.
+Gdy któraś z dwóch ostatnich jest większa od zera, linia ostrzeżenia wymienia wartości `PublicUserId`. Te dwie linie zaczynają się od `Users whose email belongs to another directory account` i `Users the directory rejected`. Odrzucony token serwisowy odrzuca każde konto, więc gdy odrzucone są wszystkie, porównaj `keycloak-api-client.secret` z realmem ([Pliki sekretów](#pliki-sekretów)).
 
 Linia błędu `Importing users into the user directory failed` oznacza, że przebieg przerwał się przed końcem, najczęściej dlatego, że Keycloak nie odpowiedział, co potwierdza linia `Keycloak did not answer` obok. Api działa dalej i nie ponawia próby. Import uruchomi się ponownie przy kolejnym starcie, więc poczekaj, aż `docker compose ps keycloak` pokaże `healthy`, i wykonaj `docker compose restart api`. Api nie czeka na Keycloaka, więc start, który podnosi oba, może skończyć się tą linią.
 

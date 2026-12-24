@@ -10,6 +10,7 @@ public sealed class RecordingUserDirectory : IUserDirectory
     public List<Guid> Deleted { get; } = [];
     public HashSet<Guid> Existing { get; } = [];
     public Dictionary<Guid, Exception> ImportFailures { get; } = [];
+    public Dictionary<Guid, Exception> LookupFailures { get; } = [];
     public Exception? CreateFailure { get; init; }
     public Exception? DeleteFailure { get; init; }
 
@@ -29,8 +30,12 @@ public sealed class RecordingUserDirectory : IUserDirectory
         return Task.CompletedTask;
     }
 
-    public Task<bool> UserExistsAsync(Guid publicUserId, CancellationToken token) =>
-        Task.FromResult(Existing.Contains(publicUserId));
+    public Task<bool> UserExistsAsync(Guid publicUserId, CancellationToken token)
+    {
+        if (LookupFailures.TryGetValue(publicUserId, out var failure)) return Task.FromException<bool>(failure);
+
+        return Task.FromResult(Existing.Contains(publicUserId));
+    }
 
     public Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
     {

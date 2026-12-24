@@ -129,9 +129,9 @@ Handler czyta użytkowników przez `GetUsersReadOnlyAsync`, więc użytkownicy u
 | `Imported` | liczba utworzonych kont |
 | `AlreadyPresent` | liczba użytkowników, których Keycloak już miał |
 | `Conflicting` | `PublicUserId` każdego użytkownika, którego e-mail należy do innego konta w Keycloaku |
-| `Rejected` | `PublicUserId` każdego użytkownika z nieczytelnym hashem albo takiego, przy którego tworzeniu Keycloak odpowiedział statusem błędu |
+| `Rejected` | `PublicUserId` każdego użytkownika z nieczytelnym hashem albo takiego, przy którego wyszukaniu lub tworzeniu Keycloak odpowiedział statusem błędu |
 
-Keycloak, który nie odpowiada, zatrzymuje przebieg. Nieudane wyszukanie użytkownika też go zatrzymuje, bo chronione jest tylko tworzenie. `UserImporter` loguje cztery liczby na poziomie Information, id użytkowników konfliktowych i odrzuconych na poziomie Warning, a nieudany przebieg na poziomie Error. Nieudany przebieg nigdy nie zatrzymuje hosta i nie jest ponawiany przed następnym startem. Import nie został jeszcze uruchomiony na hoście produkcyjnym. Ruszy przy pierwszym wdrożeniu po merge.
+Keycloak, który nie odpowiada, zatrzymuje przebieg. Status błędu dla jednego użytkownika, przy wyszukaniu albo przy tworzeniu, wpisuje tylko tego użytkownika do `Rejected`. `UserImporter` loguje cztery liczby na poziomie Information, id użytkowników konfliktowych i odrzuconych na poziomie Warning, a nieudany przebieg na poziomie Error. Nieudany przebieg nigdy nie zatrzymuje hosta i nie jest ponawiany przed następnym startem. Import nie został jeszcze uruchomiony na hoście produkcyjnym. Ruszy przy pierwszym wdrożeniu po merge.
 
 ## Zdarzenia
 

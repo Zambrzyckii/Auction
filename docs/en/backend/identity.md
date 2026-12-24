@@ -129,9 +129,9 @@ The handler reads the users with `GetUsersReadOnlyAsync`, so soft-deleted users 
 | `Imported` | number of accounts created |
 | `AlreadyPresent` | number of users Keycloak already held |
 | `Conflicting` | `PublicUserId` of each user whose e-mail belongs to another Keycloak account |
-| `Rejected` | `PublicUserId` of each user with an unreadable hash or whose creation Keycloak answered with an error status |
+| `Rejected` | `PublicUserId` of each user with an unreadable hash, or whose lookup or creation Keycloak answered with an error status |
 
-A Keycloak that does not answer stops the run. A failed lookup of a user stops it too, because only the creation is guarded. `UserImporter` logs the four counts at Information, the ids of conflicting and rejected users at Warning and a failed run at Error. A failed run never stops the host and is not retried before the next start. The import has not run on the production host yet. It runs with the first deploy after the merge.
+A Keycloak that does not answer stops the run. An error status for one user, on the lookup or on the creation, only puts that user into `Rejected`. `UserImporter` logs the four counts at Information, the ids of conflicting and rejected users at Warning and a failed run at Error. A failed run never stops the host and is not retried before the next start. The import has not run on the production host yet. It runs with the first deploy after the merge.
 
 ## Events
 

@@ -18,15 +18,15 @@ public sealed class ImportUsersCommandHandler(IAuthRepository repository, IUserD
 
         foreach (var user in users)
         {
-            var isInDirectory = await directory.UserExistsAsync(user.PublicUserId, cancellationToken);
-            if (isInDirectory)
-            {
-                alreadyPresent++;
-                continue;
-            }
-
             try
             {
+                var isInDirectory = await directory.UserExistsAsync(user.PublicUserId, cancellationToken);
+                if (isInDirectory)
+                {
+                    alreadyPresent++;
+                    continue;
+                }
+
                 await directory.ImportUserAsync(user, cancellationToken);
                 imported++;
             }

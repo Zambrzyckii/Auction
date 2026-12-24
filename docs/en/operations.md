@@ -99,7 +99,7 @@ A finished run logs `User import finished with ... imported, ... already present
 | conflicting | accounts whose e-mail belongs to another Keycloak account |
 | rejected | accounts whose password hash cannot be read or that Keycloak refused |
 
-When one of the last two is above zero, a warning line lists the `PublicUserId` values. The two lines start with `Users whose email belongs to another directory account` and `Users the directory rejected`.
+When one of the last two is above zero, a warning line lists the `PublicUserId` values. The two lines start with `Users whose email belongs to another directory account` and `Users the directory rejected`. A refused service token rejects every account, so when all of them are rejected compare `keycloak-api-client.secret` with the realm ([Secret files](#secret-files)).
 
 The error line `Importing users into the user directory failed` means the run stopped before the end, most often because Keycloak did not answer, which a `Keycloak did not answer` line next to it confirms. The api keeps running and does not retry. The import runs again at the next start, so wait until `docker compose ps keycloak` shows `healthy` and run `docker compose restart api`. The api does not wait for Keycloak, so a start that brings up both can end in this line.
 

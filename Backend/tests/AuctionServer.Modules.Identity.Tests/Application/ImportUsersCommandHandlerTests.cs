@@ -110,6 +110,25 @@ public class ImportUsersCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenDirectoryRefusesTheLookupOfAUser_ShouldReportTheUserAsRejectedAndImportTheRest()
+    {
+        var refused = StoredUser("refused");
+        var missing = StoredUser("missing");
+        var repository = new InMemoryAuthRepository { Users = { refused, missing } };
+        var directory = new RecordingUserDirectory
+        {
+            LookupFailures = { [refused.PublicUserId] = new HttpRequestException("Keycloak answered 500") }
+        };
+
+        var report = await HandleAsync(repository, directory);
+
+        Assert.Equal(refused.PublicUserId, Assert.Single(report.Rejected));
+        Assert.Empty(report.Conflicting);
+        Assert.Same(missing, Assert.Single(directory.Imported));
+        Assert.Equal(1, report.Imported);
+    }
+
+    [Fact]
     public async Task Handle_WhenDirectoryIsUnavailable_ShouldStopAtThatUser()
     {
         var first = StoredUser("first");
