@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   workers: 1,
-  reporter: 'list',
+  reporter: [['list', { printSteps: true }]],
   timeout: 60_000,
   use: {
     baseURL: 'http://localhost:8080',

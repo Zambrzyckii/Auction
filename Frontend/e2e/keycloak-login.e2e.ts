@@ -25,70 +25,64 @@ test.afterEach(({}, testInfo) => {
   printTrailOnFailure(trail, testInfo);
 });
 
-test('a player logs in through Keycloak and the api accepts the token', async ({ page }) => {
-  const wallet = await logIn(page);
+test('a player logs in, returns and logs out', async ({ page, context }) => {
+  await test.step('logs in through Keycloak and the api accepts the token', async () => {
+    const wallet = await logIn(page);
 
-  await expectKeycloakToken(wallet);
-  await expectLoggedIn(page);
-});
-
-test('a reload keeps the player logged in', async ({ page }) => {
-  await logIn(page);
-
-  const wallet = walletAnswer(page);
-  await page.reload();
-
-  await expectKeycloakToken(await wallet);
-  await expectLoggedIn(page);
-});
-
-test('a player returning with an expired access token stays logged in', async ({ page }) => {
-  await logIn(page);
-  const before = await storedToken(page);
-  await expireAccessToken(page);
-
-  const renewal = renewalAnswer(page);
-  await page.reload();
-
-  expect((await renewal).status()).toBe(200);
-  await expect.poll(() => storedToken(page)).not.toBe(before);
-  await expectLoggedIn(page);
-});
-
-test('two tabs returning with an expired access token both stay logged in', async ({
-  page,
-  context,
-}) => {
-  await logIn(page);
-  const second = await context.newPage();
-  followTrail(second, trail, 'tab 2');
-  await second.goto('/hub');
-  await expectLoggedIn(second);
-  const before = await storedToken(page);
-  const refused: number[] = [];
-  context.on('response', (response) => {
-    if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
+    await expectKeycloakToken(wallet);
+    await expectLoggedIn(page);
   });
-  await expireAccessToken(page);
 
-  await Promise.all([page.reload(), second.reload()]);
+  await test.step('stays logged in after a reload', async () => {
+    const wallet = walletAnswer(page);
+    await page.reload();
 
-  await expect.poll(() => storedToken(page)).not.toBe(before);
-  await page.reload();
-  await second.reload();
-  await expectLoggedIn(page);
-  await expectLoggedIn(second);
-  expect(refused).toEqual([]);
-});
+    await expectKeycloakToken(await wallet);
+    await expectLoggedIn(page);
+  });
 
-test('logging out ends the Keycloak session too', async ({ page }) => {
-  await logIn(page);
+  await test.step('stays logged in when the access token has expired', async () => {
+    const before = await storedToken(page);
+    await expireAccessToken(page);
 
-  await page.locator('.hub-top .out').click();
-  await page.waitForURL('**/welcome');
+    const renewal = renewalAnswer(page);
+    await page.reload();
 
-  expect(await storedToken(page)).toBeNull();
-  await openKeycloakForm(page);
+    expect((await renewal).status()).toBe(200);
+    await expect.poll(() => storedToken(page)).not.toBe(before);
+    await expectLoggedIn(page);
+  });
+
+  await test.step('stays logged in when two tabs return with an expired token', async () => {
+    const second = await context.newPage();
+    followTrail(second, trail, 'tab 2');
+    await second.goto('/hub');
+    await expectLoggedIn(second);
+    const before = await storedToken(page);
+    const refused: number[] = [];
+    context.on('response', (response) => {
+      if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
+    });
+    await expireAccessToken(page);
+
+    await Promise.all([page.reload(), second.reload()]);
+
+    await expect.poll(() => storedToken(page)).not.toBe(before);
+    await page.reload();
+    await second.reload();
+    await expectLoggedIn(page);
+    await expectLoggedIn(second);
+    expect(refused).toEqual([]);
+    await second.close();
+  });
+
+  await test.step('logging out ends the Keycloak session too', async () => {
+    await page.locator('.hub-top .out').click();
+    await page.waitForURL('**/welcome');
+
+    expect(await storedToken(page)).toBeNull();
+    await openKeycloakForm(page);
+  });
 });
 
 test('a new player registers and finds the email filled in at Keycloak', async ({ page }) => {
