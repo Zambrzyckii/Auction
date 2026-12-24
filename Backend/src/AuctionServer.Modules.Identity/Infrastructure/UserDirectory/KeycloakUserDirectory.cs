@@ -8,6 +8,7 @@ using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
+using AuctionServer.Modules.Identity.Infrastructure.UserDirectory.Request;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 

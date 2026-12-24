@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
+namespace AuctionServer.Modules.Identity.Infrastructure.UserDirectory.Request;
 
 public sealed class KeycloakServiceToken
 {

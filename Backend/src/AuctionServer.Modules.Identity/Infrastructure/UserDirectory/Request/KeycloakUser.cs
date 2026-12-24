@@ -1,4 +1,4 @@
-namespace AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
+namespace AuctionServer.Modules.Identity.Infrastructure.UserDirectory.Request;
 
 public sealed class KeycloakUser
 {
