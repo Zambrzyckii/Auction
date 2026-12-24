@@ -1,22 +1,21 @@
 import { Page, TestInfo } from '@playwright/test';
 
-export function followTrail(page: Page): string[] {
-  const trail: string[] = [];
+export function followTrail(page: Page, trail: string[], tab: string): void {
   page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) trail.push(`page ${pathOf(frame.url())}`);
+    if (frame === page.mainFrame()) trail.push(`${tab} page ${pathOf(frame.url())}`);
   });
   page.on('response', (response) => {
     if (response.status() >= 400) {
-      trail.push(`${response.status()} ${response.request().method()} ${pathOf(response.url())}`);
+      const request = `${response.request().method()} ${pathOf(response.url())}`;
+      trail.push(`${tab} ${response.status()} ${request}`);
     }
   });
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') {
-      trail.push(`console ${message.type()} ${message.text()}`);
+      trail.push(`${tab} console ${message.type()} ${message.text()}`);
     }
   });
-  page.on('pageerror', (error) => trail.push(`error ${error.message}`));
-  return trail;
+  page.on('pageerror', (error) => trail.push(`${tab} error ${error.message}`));
 }
 
 export function printTrailOnFailure(trail: string[], testInfo: TestInfo): void {

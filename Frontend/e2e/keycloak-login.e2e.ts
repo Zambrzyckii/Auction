@@ -1,11 +1,24 @@
-import { test } from '@playwright/test';
-import { expectKeycloakToken, expectLoggedIn, logIn, walletAnswer } from './player';
+import { expect, test } from '@playwright/test';
+import {
+  PASSWORD,
+  expectKeycloakToken,
+  expectLoggedIn,
+  expireAccessToken,
+  isRenewal,
+  logIn,
+  openKeycloakForm,
+  renewalAnswer,
+  storedToken,
+  submitKeycloakForm,
+  walletAnswer,
+} from './player';
 import { followTrail, printTrailOnFailure } from './trail';
 
 let trail: string[];
 
 test.beforeEach(({ page }) => {
-  trail = followTrail(page);
+  trail = [];
+  followTrail(page, trail, 'tab 1');
 });
 
 test.afterEach(({}, testInfo) => {
@@ -27,4 +40,69 @@ test('a reload keeps the player logged in', async ({ page }) => {
 
   await expectKeycloakToken(await wallet);
   await expectLoggedIn(page);
+});
+
+test('a player returning with an expired access token stays logged in', async ({ page }) => {
+  await logIn(page);
+  const before = await storedToken(page);
+  await expireAccessToken(page);
+
+  const renewal = renewalAnswer(page);
+  await page.reload();
+
+  expect((await renewal).status()).toBe(200);
+  await expect.poll(() => storedToken(page)).not.toBe(before);
+  await expectLoggedIn(page);
+});
+
+test('two tabs returning with an expired access token both stay logged in', async ({
+  page,
+  context,
+}) => {
+  await logIn(page);
+  const second = await context.newPage();
+  followTrail(second, trail, 'tab 2');
+  await second.goto('/hub');
+  await expectLoggedIn(second);
+  const before = await storedToken(page);
+  const refused: number[] = [];
+  context.on('response', (response) => {
+    if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
+  });
+  await expireAccessToken(page);
+
+  await Promise.all([page.reload(), second.reload()]);
+
+  await expect.poll(() => storedToken(page)).not.toBe(before);
+  await page.reload();
+  await second.reload();
+  await expectLoggedIn(page);
+  await expectLoggedIn(second);
+  expect(refused).toEqual([]);
+});
+
+test('logging out ends the Keycloak session too', async ({ page }) => {
+  await logIn(page);
+
+  await page.locator('.hub-top .out').click();
+  await page.waitForURL('**/welcome');
+
+  expect(await storedToken(page)).toBeNull();
+  await openKeycloakForm(page);
+});
+
+test('a new player registers and finds the email filled in at Keycloak', async ({ page }) => {
+  const email = 'ci.browser.new@players.test';
+  const answers = [email, 'ci-browser-new', 'Ci', 'Browser', PASSWORD, '2000-01-01'];
+  await page.goto('/register');
+  const fields = page.locator('form input');
+  for (const [index, answer] of answers.entries()) {
+    await fields.nth(index).fill(answer);
+  }
+
+  await page.getByRole('button', { name: 'Register' }).click();
+
+  await expect(page.locator('input[name="username"]')).toHaveValue(email);
+  await submitKeycloakForm(page, PASSWORD);
+  await expectLoggedIn(page, email);
 });
