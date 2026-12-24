@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { firstValueFrom } from 'rxjs';
 import { OidcStub, oidcStub } from '../../../testing/oidc-stub';
@@ -25,6 +26,10 @@ describe('OidcSession', () => {
     oidc = oidcStub();
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([
+          { path: 'wallet', children: [] },
+          { path: 'welcome', children: [] },
+        ]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: OidcSecurityService, useValue: oidc },
@@ -98,5 +103,65 @@ describe('OidcSession', () => {
     await expect(start()).resolves.toBeUndefined();
 
     expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+  });
+
+  it('starts the Keycloak login without a hint', () => {
+    TestBed.inject(OidcSession).login('/wallet');
+
+    expect(oidc.authorized).toEqual([undefined]);
+  });
+
+  it('passes the email to Keycloak as the login hint', () => {
+    TestBed.inject(OidcSession).login('/hub', 'probe1@test.local');
+
+    expect(oidc.authorized).toEqual([{ customParams: { login_hint: 'probe1@test.local' } }]);
+  });
+
+  it('gives the remembered return address once to a logged-in player', async () => {
+    oidc.restore(REAL_TOKEN);
+    await start();
+    const session = TestBed.inject(OidcSession);
+    session.login('/wallet');
+
+    expect(session.takeReturnUrl()).toBe('/wallet');
+    expect(session.takeReturnUrl()).toBeNull();
+  });
+
+  it('gives no return address to a visitor and forgets it', async () => {
+    const session = TestBed.inject(OidcSession);
+    session.login('/wallet');
+
+    expect(session.takeReturnUrl()).toBeNull();
+
+    oidc.restore(REAL_TOKEN);
+    await start();
+    expect(session.takeReturnUrl()).toBeNull();
+  });
+
+  it('logs out through Keycloak and clears the session', async () => {
+    oidc.restore(REAL_TOKEN);
+    await start();
+    await TestBed.inject(Router).navigateByUrl('/wallet');
+
+    TestBed.inject(OidcSession).logout();
+
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(new TokenStorage().get()).toBeNull();
+    expect(oidc.loggedOff).toEqual(['keycloak']);
+    expect(TestBed.inject(Router).url).toBe('/wallet');
+  });
+
+  it('logs out locally and lands on the welcome page without a logout address', async () => {
+    oidc.restore(REAL_TOKEN);
+    await start();
+    oidc.forgetEndSession();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/wallet');
+
+    TestBed.inject(OidcSession).logout();
+
+    await vi.waitFor(() => expect(router.url).toBe('/welcome'));
+    expect(TestBed.inject(Session).token()).toBeNull();
+    expect(oidc.loggedOff).toEqual(['local']);
   });
 });
