@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using AuctionServer.Modules.Identity.Application.Interfaces;
+using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
 using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
@@ -18,17 +18,25 @@ public class KeycloakUserDirectoryTests
     private const string Password = "Password123!";
     private const string ServiceTokenJson = """{"access_token":"service-token"}""";
 
-    private static readonly DirectoryUser Player = new(Guid.NewGuid(), "player@test.com", Role.User);
+    private static readonly User Player = CreateUser(Role.User);
 
-    private static KeycloakUserDirectory CreateDirectory(FakeKeycloakHandler handler) =>
-        new(new HttpClient(handler), new UserDirectoryOptions
-        {
-            Enabled = true,
-            AdminAddress = AdminAddress,
-            TokenAddress = TokenAddress,
-            ClientId = "api-service",
-            ClientSecret = "api-client-secret"
-        }, NullLogger<KeycloakUserDirectory>.Instance);
+    private static User CreateUser(Role role)
+    {
+        var user = new User("player@test.com", "stored-hash", "player", "Jan", "Kowalski", new DateOnly(2000, 1, 1));
+        user.ChangeRole(role);
+        return user;
+    }
+
+    private static KeycloakUserDirectory CreateDirectory(FakeKeycloakHandler handler)
+    {
+        var options = new UserDirectoryOptions(
+            Enabled: true,
+            AdminAddress: AdminAddress,
+            TokenAddress: TokenAddress,
+            ClientId: "api-service",
+            ClientSecret: "api-client-secret");
+        return new KeycloakUserDirectory(new HttpClient(handler), options, NullLogger<KeycloakUserDirectory>.Instance);
+    }
 
     [Fact]
     public async Task CreateUserAsync_WhenCalled_ShouldRequestAServiceTokenWithClientCredentials()
@@ -54,7 +62,7 @@ public class KeycloakUserDirectoryTests
     [InlineData(Role.Admin, "/Admin")]
     public async Task CreateUserAsync_WhenCalled_ShouldPostTheUserWithItsRoleGroupAndPassword(Role role, string group)
     {
-        var user = Player with { Role = role };
+        var user = CreateUser(role);
         var handler = new FakeKeycloakHandler();
         handler.Enqueue(HttpStatusCode.OK, ServiceTokenJson);
         handler.Enqueue(HttpStatusCode.Created);

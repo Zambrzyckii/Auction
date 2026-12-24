@@ -45,10 +45,13 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
         return (publicUserId, email);
     }
 
-    private static DirectoryUser NewDirectoryUser(Role role)
+    private static string NewEmail() => $"directory-{Guid.NewGuid():N}@players.test";
+
+    private static User NewUser(Role role, string email)
     {
-        var publicUserId = Guid.NewGuid();
-        return new DirectoryUser(publicUserId, $"directory-{publicUserId:N}@players.test", role);
+        var user = new User(email, "unused-hash", $"player-{Guid.NewGuid():N}", "Jan", "Kowalski", new DateOnly(2000, 1, 1));
+        user.ChangeRole(role);
+        return user;
     }
 
     private static string AccessToken(JsonElement response) => response.GetProperty("access_token").GetString()!;
@@ -129,7 +132,7 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     [InlineData(Role.Admin)]
     public async Task UserDirectory_WhenUserIsCreated_ShouldIssueTheGameClaimsForThatUser(Role role)
     {
-        var user = NewDirectoryUser(role);
+        var user = NewUser(role, NewEmail());
         await using var factory = CreateFactory();
         var directory = factory.Services.GetRequiredService<IUserDirectory>();
 
@@ -144,8 +147,8 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     [Fact]
     public async Task UserDirectory_WhenEmailIsTaken_ShouldThrowEmailAlreadyTaken()
     {
-        var user = NewDirectoryUser(Role.User);
-        var sameEmail = user with { PublicUserId = Guid.NewGuid() };
+        var user = NewUser(Role.User, NewEmail());
+        var sameEmail = NewUser(Role.User, user.Email);
         await using var factory = CreateFactory();
         var directory = factory.Services.GetRequiredService<IUserDirectory>();
         await directory.CreateUserAsync(user, Password, CancellationToken.None);
@@ -157,8 +160,8 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     [Fact]
     public async Task UserDirectory_WhenUserIsDeleted_ShouldRejectOnlyThatUsersLogin()
     {
-        var removed = NewDirectoryUser(Role.Bot);
-        var kept = NewDirectoryUser(Role.Bot);
+        var removed = NewUser(Role.Bot, NewEmail());
+        var kept = NewUser(Role.Bot, NewEmail());
         await using var factory = CreateFactory();
         var directory = factory.Services.GetRequiredService<IUserDirectory>();
         await directory.CreateUserAsync(removed, Password, CancellationToken.None);

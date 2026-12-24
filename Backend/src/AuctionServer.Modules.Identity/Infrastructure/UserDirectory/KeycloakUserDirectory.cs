@@ -1,8 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json.Serialization;
 using AuctionServer.Modules.Identity.Application.Interfaces;
+using AuctionServer.Modules.Identity.Application.Options;
+using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
@@ -12,22 +13,15 @@ namespace AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 public sealed class KeycloakUserDirectory(
     HttpClient client, UserDirectoryOptions options, ILogger<KeycloakUserDirectory> logger) : IUserDirectory
 {
-    private const string PublicUserIdAttribute = "publicUserId";
+    private const string PasswordCredentialType = "password";
+    private const string AttributeSearchParameter = "q";
 
-    private string UsersAddress => $"{options.AdminAddress}/users";
+    private readonly string _usersAddress = $"{options.AdminAddress}/users";
 
-    public async Task CreateUserAsync(DirectoryUser user, string password, CancellationToken token)
+    public async Task CreateUserAsync(User user, string password, CancellationToken token)
     {
-        var representation = new UserRepresentation(
-            Username: user.Email,
-            Email: user.Email,
-            Enabled: true,
-            Attributes: new Dictionary<string, string[]> { [PublicUserIdAttribute] = [user.PublicUserId.ToString()] },
-            Groups: [$"/{user.Role}"],
-            Credentials: [new CredentialRepresentation(Type: "password", Value: password, Temporary: false)]);
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, UsersAddress);
-        request.Content = JsonContent.Create(representation);
+        using var request = new HttpRequestMessage(HttpMethod.Post, _usersAddress);
+        request.Content = JsonContent.Create(ToKeycloakUser(user, password));
         using var response = await SendAuthorizedAsync(request, token);
 
         if (response.StatusCode == HttpStatusCode.Conflict) throw new IdentityException.EmailAlreadyTakenException();
@@ -36,23 +30,47 @@ public sealed class KeycloakUserDirectory(
 
     public async Task DeleteUserAsync(Guid publicUserId, CancellationToken token)
     {
-        var lookupAddress = QueryHelpers.AddQueryString(UsersAddress, "q", $"{PublicUserIdAttribute}:{publicUserId}");
-        using var lookup = new HttpRequestMessage(HttpMethod.Get, lookupAddress);
+        using var lookup = new HttpRequestMessage(HttpMethod.Get, LookupAddressFor(publicUserId));
         using var found = await SendAuthorizedAsync(lookup, token);
         found.EnsureSuccessStatusCode();
 
-        var users = await found.Content.ReadFromJsonAsync<List<UserReference>>(token) ?? [];
-        foreach (var user in users)
+        var keycloakUsers = await found.Content.ReadFromJsonAsync<List<KeycloakUser>>(token) ?? [];
+        foreach (var keycloakUser in keycloakUsers)
         {
-            using var removal = new HttpRequestMessage(HttpMethod.Delete, $"{UsersAddress}/{user.Id}");
+            using var removal = new HttpRequestMessage(HttpMethod.Delete, $"{_usersAddress}/{keycloakUser.Id}");
             using var removed = await SendAuthorizedAsync(removal, token);
             removed.EnsureSuccessStatusCode();
         }
     }
 
+    private static KeycloakUser ToKeycloakUser(User user, string password)
+    {
+        var publicUserId = user.PublicUserId.ToString();
+        var roleGroup = $"/{user.UserRoles}";
+        var attributes = new KeycloakUserAttributes { PublicUserId = [publicUserId] };
+        var credential = new KeycloakCredential { Type = PasswordCredentialType, Value = password, Temporary = false };
+
+        return new KeycloakUser
+        {
+            Username = user.Email,
+            Email = user.Email,
+            Enabled = true,
+            Attributes = attributes,
+            Groups = [roleGroup],
+            Credentials = [credential]
+        };
+    }
+
+    private string LookupAddressFor(Guid publicUserId)
+    {
+        var attributeFilter = $"{KeycloakUserAttributes.PublicUserIdName}:{publicUserId}";
+        return QueryHelpers.AddQueryString(_usersAddress, AttributeSearchParameter, attributeFilter);
+    }
+
     private async Task<HttpResponseMessage> SendAuthorizedAsync(HttpRequestMessage request, CancellationToken token)
     {
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await RequestServiceTokenAsync(token));
+        var serviceToken = await RequestServiceTokenAsync(token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", serviceToken);
         return await SendAsync(request, token);
     }
 
@@ -72,32 +90,20 @@ public sealed class KeycloakUserDirectory(
 
     private async Task<string> RequestServiceTokenAsync(CancellationToken token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, options.TokenAddress);
-        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        var credentials = new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = options.ClientId,
             ["client_secret"] = options.ClientSecret
-        });
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, options.TokenAddress);
+        request.Content = new FormUrlEncodedContent(credentials);
         using var response = await SendAsync(request, token);
         response.EnsureSuccessStatusCode();
 
-        var grant = await response.Content.ReadFromJsonAsync<ServiceToken>(token);
-        return grant?.AccessToken
-            ?? throw new InvalidOperationException("Keycloak token response carried no access token");
+        var serviceToken = await response.Content.ReadFromJsonAsync<KeycloakServiceToken>(token);
+        if (string.IsNullOrEmpty(serviceToken?.AccessToken))
+            throw new InvalidOperationException("Keycloak token response carried no access token");
+        return serviceToken.AccessToken;
     }
-
-    private sealed record UserRepresentation(
-        string Username,
-        string Email,
-        bool Enabled,
-        Dictionary<string, string[]> Attributes,
-        string[] Groups,
-        CredentialRepresentation[] Credentials);
-
-    private sealed record CredentialRepresentation(string Type, string Value, bool Temporary);
-
-    private sealed record UserReference(string Id);
-
-    private sealed record ServiceToken([property: JsonPropertyName("access_token")] string AccessToken);
 }

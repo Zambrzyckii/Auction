@@ -1,4 +1,5 @@
 using AuctionServer.Modules.Identity.Application.Interfaces;
+using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Application.Tokens;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
 using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;

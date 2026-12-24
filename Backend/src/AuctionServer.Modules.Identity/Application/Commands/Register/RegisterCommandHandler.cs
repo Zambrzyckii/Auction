@@ -26,8 +26,7 @@ public class RegisterCommandHandler(IAuthRepository repository, IUserDirectory d
         var registeredEvent = new UserRegisteredEvent(eventId, newUser.PublicUserId, newUser.Email, newUser.Username);
         var outboxMessage = OutboxMessage.From(registeredEvent);
 
-        var directoryUser = new DirectoryUser(newUser.PublicUserId, newUser.Email, newUser.UserRoles);
-        await directory.CreateUserAsync(directoryUser, request.Password, cancellationToken);
+        await directory.CreateUserAsync(newUser, request.Password, cancellationToken);
         try
         {
             await repository.AddUserWithOutboxAsync(newUser, outboxMessage, cancellationToken);

@@ -15,8 +15,8 @@ using AuctionServer.Modules.Casino.Application.Options;
 using AuctionServer.Modules.Casino.Infrastructure.Persistence;
 using AuctionServer.Modules.Casino.Presentation;
 using AuctionServer.Modules.Identity;
+using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
-using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Modules.Identity.Presentation;
 using AuctionServer.Modules.Inventory;
 using AuctionServer.Modules.Inventory.Application.Options;
@@ -71,14 +71,12 @@ public static class ModulesExtensions
         var auctionReadCacheOptions = builder.Configuration.GetSection("Auctions:ReadCache").Get<AuctionReadCacheOptions>() ?? new AuctionReadCacheOptions();
         var cacheEnabled = CacheOptions.Load(builder.Configuration).Enabled;
         var oidcOptions = OidcOptions.Load(builder.Configuration);
-        var userDirectoryOptions = new UserDirectoryOptions
-        {
-            Enabled = oidcOptions.Enabled,
-            AdminAddress = oidcOptions.AdminAddress,
-            TokenAddress = oidcOptions.TokenAddress,
-            ClientId = oidcOptions.AdminClientId,
-            ClientSecret = oidcOptions.AdminClientSecret
-        };
+        var userDirectoryOptions = new UserDirectoryOptions(
+            Enabled: oidcOptions.Enabled,
+            AdminAddress: oidcOptions.AdminAddress,
+            TokenAddress: oidcOptions.TokenAddress,
+            ClientId: oidcOptions.AdminClientId,
+            ClientSecret: oidcOptions.AdminClientSecret);
 
         ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("en");
         builder.Services.AddValidatorsFromAssemblies(ModuleAssemblies);
