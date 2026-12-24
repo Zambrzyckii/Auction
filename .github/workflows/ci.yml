@@ -187,6 +187,44 @@ jobs:
           done
           expect login 200
           docker compose logs api | grep "User import finished with 1 imported"
+      - name: Bot fleet logs in through Keycloak
+        run: |
+          sleep 5
+          BOTS_FLEET_SIZE=3 docker compose --profile bots up -d --build bots
+          for attempt in $(seq 1 40); do
+            if docker compose --profile bots logs bots | grep -q '"msg": "fleet started"'; then break; fi
+            sleep 3
+          done
+          docker compose --profile bots logs bots | grep '"msg": "fleet started"' | grep '"agents": 3'
+          docker compose --profile bots exec -T bots python - <<'PY'
+          import asyncio
+          import os
+          import random
+
+          from auction_bots.api.budget import LoginGate, TokenBucket
+          from auction_bots.api.client import GatewayClient, TokenEndpoint
+          from auction_bots.app import _config_path
+          from auction_bots.config import load_settings
+          from auction_bots.fleet.identity import derive_identity
+          from auction_bots.fleet.persona import sample_persona
+          from auction_bots.secrets import read_secret
+
+
+          async def main() -> None:
+              settings = load_settings(_config_path(), os.environ)
+              api_key = read_secret(settings.secrets.api_key_file)
+              client_secret = read_secret(settings.secrets.oidc_client_secret_file)
+              endpoint = TokenEndpoint(settings.oidc.token_path, settings.oidc.client_id, client_secret)
+              api = GatewayClient(settings.gateway.url, TokenBucket(5, 5), LoginGate(0.0), endpoint)
+              persona = sample_persona(0, random.Random(settings.fleet.seed), settings)
+              identity = derive_identity(0, api_key, persona, birthday=settings.persona.birthday)
+              token = (await api.login(identity.email, identity.password)).token
+              items = await api.get_inventory(token)
+              print(f"the api accepted a Keycloak token of bot 000 and listed {len(items)} items")
+
+
+          asyncio.run(main())
+          PY
       - run: docker stats --no-stream
       - name: Compose state on failure
         if: failure()
