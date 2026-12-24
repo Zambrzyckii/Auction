@@ -86,6 +86,15 @@ jobs:
         run: ./Infrastructure/keycloak/checks/keycloak-token.sh
       - name: Registration reaches Keycloak
         run: ./Infrastructure/keycloak/checks/registration.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm ci
+        working-directory: Frontend
+      - name: Player logs in through the browser
+        run: ./Infrastructure/keycloak/checks/browser-login.sh
       - name: Bot provisioning restores the Keycloak account
         run: ./Infrastructure/keycloak/checks/bot-provisioning.sh
       - name: Startup import restores a missing Keycloak account
