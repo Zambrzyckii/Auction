@@ -6,6 +6,7 @@ startup_ramp_s = 600
 [gateway]
 url = "http://gateway"
 stall_timeout_s = 600
+startup_patience_s = 300
 
 [budget]
 rate_per_s = 45

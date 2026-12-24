@@ -37,6 +37,7 @@ Pole hasła ma `repr=False`, więc `BotIdentity` wypisana w logu go nie pokazuje
 | 201 | konto jest nowe, bot się loguje |
 | 409 z `email` w komunikacie (`EmailTaken`) | konto istnieje, bot się loguje |
 | 409 z `username` w komunikacie (`UsernameTaken`) | `provision_or_login` zwraca `None`, a `run` pomija bota na czas życia procesu |
+| `ApiUnavailable`, czyli 5xx albo brak odpowiedzi | `run` próbuje tego samego bota co 5 sekund, dopóki od startu nie minie `startup_patience_s`, potem pomija go jak w następnym wierszu |
 | każdy inny `ApiError` | `run` loguje ostrzeżenie ze statusem i pomija bota |
 
 Po każdym z dwóch pierwszych wierszy bot ma też konto w Keycloaku. Przy 201 host utworzył je, zanim zapisał użytkownika. Przy 409 dla emaila host najpierw tworzy brakujące konto w Keycloaku, gdy zapisany użytkownik ma rolę `Bot` i hasło się zgadza. Gdy host nie może się połączyć z Keycloakiem, provisioning odpowiada 503 i bot w ogóle nie dochodzi do żądania tokenu.

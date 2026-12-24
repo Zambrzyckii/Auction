@@ -37,6 +37,7 @@ The password field has `repr=False`, so a `BotIdentity` printed in a log does no
 | 201 | the account is new, the bot logs in |
 | 409 with `email` in the message (`EmailTaken`) | the account exists, the bot logs in |
 | 409 with `username` in the message (`UsernameTaken`) | `provision_or_login` returns `None` and `run` skips the bot for the life of the process |
+| `ApiUnavailable`, a 5xx or no answer | `run` tries the same bot again every 5 seconds until `startup_patience_s` has passed since the start, then skips it like the next row |
 | any other `ApiError` | `run` logs a warning with the status and skips the bot |
 
 After either of the first two rows the bot also has its account in Keycloak. On a 201 the host created it before it saved the user. On a 409 for the email the host first creates a missing Keycloak account, when the stored user has the role `Bot` and the password matches. When the host cannot reach Keycloak, the provisioning call answers 503 and the bot never gets to the token request.

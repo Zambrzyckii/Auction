@@ -23,7 +23,7 @@ Ten rozdział jest dla osoby, która uruchamia flotę. Opisuje, jak ładowana je
 | Tabela | Klucze | Działanie |
 |---|---|---|
 | `[fleet]` | `size`, `seed`, `startup_ramp_s` | liczba botów, ziarno person i rozrzut pierwszych ticków |
-| `[gateway]` | `url`, `stall_timeout_s` | bazowy URL gatewaya i cisza, po której proces się kończy |
+| `[gateway]` | `url`, `stall_timeout_s`, `startup_patience_s` | bazowy URL gatewaya, cisza, po której proces się kończy, oraz czas, przez który start czeka na gateway odpowiadający 5xx albo wcale |
 | `[budget]` | `rate_per_s`, `burst`, `login_interval_s`, `saga_rate_per_s`, `saga_rate_min_per_s`, `saga_burst` | kubełek żądań, bramka logowania i kubełek sag |
 | `[amqp]` | `host`, `port`, `user`, `vhost`, `exchange`, `queue_prefix`, `message_ttl_ms`, `queue_expires_ms`, `prefetch` | połączenie z brokerem i kolejka floty |
 | `[oidc]` | `token_path`, `client_id` | ścieżka token endpointu Keycloaka na gatewayu i klient, z którym flota się loguje |
@@ -50,7 +50,7 @@ Logi to linie JSON na standardowym wyjściu z kluczami `ts`, `level`, `logger` i
 
 ## Compose
 
-Usługa `bots` w [`compose.yaml`](../../../compose.yaml) stoi za profilem `bots`, więc zwykłe `docker compose up` jej nie startuje. Buduje `./Bots` i restartuje się z `unless-stopped`. Ma 1 CPU i 256 MB, system plików tylko do odczytu z tmpfs na `/tmp` i siedzi w sieciach `edge` i `data`. Czeka na zdrowy `gateway` i zdrowy `rabbitmq`, a gateway z kolei czeka na zdrowe `api`. Środowisko ustawia URL gatewaya, host brokera, trzy ścieżki plików sekretów i `BOTS_FLEET_SIZE`, które domyślnie wynosi 100. Broker publikuje na hoście tylko swój port zarządzania, więc flota dociera do AMQP przez sieć `data`. Usługa montuje sekrety `bots_api_key`, `rabbitmq_password` i `keycloak_bots_client`.
+Usługa `bots` w [`compose.yaml`](../../../compose.yaml) stoi za profilem `bots`, więc zwykłe `docker compose up` jej nie startuje. Buduje `./Bots` i restartuje się z `unless-stopped`. Ma 1 CPU i 256 MB, system plików tylko do odczytu z tmpfs na `/tmp` i siedzi w sieciach `edge` i `data`. Czeka na zdrowy `gateway`, zdrowy `rabbitmq` i zdrowy `keycloak`, a gateway z kolei czeka na zdrowe `api`. Środowisko ustawia URL gatewaya, host brokera, trzy ścieżki plików sekretów i `BOTS_FLEET_SIZE`, które domyślnie wynosi 100. Broker publikuje na hoście tylko swój port zarządzania, więc flota dociera do AMQP przez sieć `data`. Usługa montuje sekrety `bots_api_key`, `rabbitmq_password` i `keycloak_bots_client`.
 
 ```bash
 docker compose --profile bots up -d --build bots
@@ -65,13 +65,13 @@ Plik Compose ma też profil `loadtest` dla scenariuszy k6. Scenariusze celują b
 
 ## Flota potrzebuje Keycloaka
 
-Boty logują się w Keycloaku, więc musi on działać, gdy flota startuje. Usługa `bots` na niego nie czeka. Ani `gateway`, ani `rabbitmq`, ani nic, od czego one zależą, to nie Keycloak, więc samo `docker compose --profile bots up -d bots` go nie uruchamia. `docker compose up -d --wait keycloak` uruchamia go i kończy się, gdy jest zdrowy.
+Boty logują się w Keycloaku, więc musi on działać, gdy flota startuje. Usługa `bots` czeka na zdrowy `keycloak`, więc `docker compose --profile bots up -d bots` uruchamia też jego. Docker nie stosuje tej kolejności, gdy restartuje kontenery po restarcie hosta, więc flota czeka także sama.
 
-Gdy API przy starcie nie może się połączyć z Keycloakiem, provisioning odpowiada 503. Klient ponawia go po 1, 2 i 4 sekundach, potem `run` loguje `bot NNN provisioning failed` ze statusem w `extra` i pomija bota do restartu floty. Gdy pominięty zostanie każdy bot, `run` loguje `no bot could log in, idling until stop`, a strażnik po 10 minutach ciszy kończy proces, więc ten startuje od nowa. Gdy pominięta została tylko część botów, na przykład dlatego, że Keycloak wstał w trakcie startu, flota działa bez nich aż do `docker compose --profile bots restart bots`. Ponowne logowanie po 401 robi te same dwa wywołania, więc też się nie udaje, dopóki Keycloak nie działa.
+Gdy API przy starcie nie może się połączyć z Keycloakiem, provisioning odpowiada 503. Klient ponawia go po 1, 2 i 4 sekundach. `run` loguje wtedy `bot NNN waits for the gateway`, czeka 5 sekund i próbuje tego samego bota ponownie, dopóki od startu nie minie `startup_patience_s` (300 sekund). Limit obejmuje cały start, a nie każdego bota z osobna. Po nim `run` loguje `bot NNN provisioning failed` ze statusem w `extra` i pomija bota do restartu floty. Gdy pominięty zostanie każdy bot, `run` loguje `no bot could log in, idling until stop`, a strażnik po 10 minutach ciszy kończy proces, więc ten startuje od nowa. Gdy pominięta została tylko część botów, na przykład dlatego, że Keycloak wstał po tym limicie, flota działa bez nich aż do `docker compose --profile bots restart bots`. Ponowne logowanie po 401 robi te same dwa wywołania, więc też się nie udaje, dopóki Keycloak nie działa.
 
 Plik sekretu klienta, który nie zgadza się z realmem, daje ten sam objaw. Provisioning przechodzi, Keycloak odrzuca żądanie tokenu, a każdy bot loguje `bot NNN provisioning failed` ze statusem, którym odpowiedział Keycloak, bez ponowienia. Może się to zdarzyć, gdy `keycloak-bots-client.secret` zostanie wygenerowany od nowa, a realm już istnieje, bo Keycloak bierze tę wartość tylko przy imporcie realmu.
 
-Żaden z tych przypadków nie był sprawdzony na działającym stacku. Żaden test nie zatrzymuje tam Keycloaka, a odpowiedź 503 jest testowana tylko w adapterze i handlerach Identity.
+Żaden z tych przypadków nie był sprawdzony na działającym stacku. Żaden test nie zatrzymuje tam Keycloaka, odpowiedź 503 jest testowana tylko w adapterze i handlerach Identity, a czekanie przy starcie jest testowane na atrapie rynku.
 
 ## Produkcja
 

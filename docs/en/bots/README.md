@@ -46,7 +46,7 @@ The diagram shows the data and the control flow between the parts of the process
 |---|---|
 | objects | builds `FleetRegistry`, `OutcomeLedger` (capacity `max(window * 2, 100)`, so 100 with the default window of 50), `MarketState`, `RecentIds`, `TokenEndpoint`, `GatewayClient` and `FeedConsumer` |
 | watchdog | starts `watch_for_stall`, which checks every 30 seconds and ends the process with code 1 when no response has arrived for `stall_timeout_s` (600 seconds) |
-| accounts | for each index from 0 to `fleet.size - 1` samples a persona from `random.Random(seed + index)`, derives the identity and calls `provision_or_login`, a failed bot is skipped and noted in the registry |
+| accounts | for each index from 0 to `fleet.size - 1` samples a persona from `random.Random(seed + index)`, derives the identity and calls `provision_or_login` through `provision_with_patience`, which waits while the gateway is unavailable, a failed bot is skipped and noted in the registry |
 | guard | when no bot could log in, logs an error and idles until the stop event or the watchdog |
 | first resync | one `GET /api/auctions`, a failure is only logged, and the ledger starts recording through `enable_outcomes()` only after this call |
 | control | creates the saga bucket, the `Director` and the `AuctionGate` |

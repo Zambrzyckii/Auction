@@ -46,7 +46,7 @@ Diagram pokazuje przepływ danych i sterowania między częściami procesu a hos
 |---|---|
 | obiekty | buduje `FleetRegistry`, `OutcomeLedger` (pojemność `max(window * 2, 100)`, czyli 100 przy domyślnym oknie 50), `MarketState`, `RecentIds`, `TokenEndpoint`, `GatewayClient` i `FeedConsumer` |
 | strażnik | startuje `watch_for_stall`, który sprawdza co 30 sekund i kończy proces kodem 1, gdy przez `stall_timeout_s` (600 sekund) nie przyszła żadna odpowiedź |
-| konta | dla każdego indeksu od 0 do `fleet.size - 1` losuje personę z `random.Random(seed + index)`, wyprowadza tożsamość i woła `provision_or_login`, nieudany bot jest pomijany i odnotowany w rejestrze |
+| konta | dla każdego indeksu od 0 do `fleet.size - 1` losuje personę z `random.Random(seed + index)`, wyprowadza tożsamość i woła `provision_or_login` przez `provision_with_patience`, które czeka, gdy gateway jest niedostępny, nieudany bot jest pomijany i odnotowany w rejestrze |
 | straż | gdy żaden bot nie zdołał się zalogować, loguje błąd i czeka bezczynnie na zdarzenie stopu albo strażnika |
 | pierwsza resynchronizacja | jedno `GET /api/auctions`, porażka jest tylko logowana, a ledger zaczyna zapisywać przez `enable_outcomes()` dopiero po tym wywołaniu |
 | sterowanie | tworzy kubełek sag, `Director` i `AuctionGate` |

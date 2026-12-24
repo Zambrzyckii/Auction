@@ -28,6 +28,7 @@ from auction_bots.feed.consumer import FeedConsumer
 from auction_bots.feed.dedupe import RecentIds
 from auction_bots.fleet.agent import AuctionGate, BotAgent
 from auction_bots.fleet.identity import (
+    BotIdentity,
     BotSession,
     derive_identity,
     fingerprint,
@@ -43,6 +44,7 @@ from auction_bots.warehouses.watcher import WarehouseWatcher
 
 SUMMARY_INTERVAL_S = 60.0
 STALL_CHECK_INTERVAL_S = 30.0
+STARTUP_RETRY_PAUSE_S = 5.0
 
 log = logging.getLogger("auction_bots.app")
 
@@ -100,6 +102,31 @@ async def watch_for_stall(
                 exit_process(1)
 
 
+async def provision_with_patience(
+    api: MarketApi,
+    api_key: str,
+    identity: BotIdentity,
+    rng: random.Random,
+    clock: Callable[[], datetime],
+    stop: asyncio.Event,
+    patience_ends_at: float,
+) -> BotSession | None:
+    while True:
+        try:
+            return await provision_or_login(api, api_key, identity, rng, clock())
+        except ApiUnavailable as error:
+            if time.monotonic() >= patience_ends_at:
+                raise
+            log.warning(
+                "bot %03d waits for the gateway", identity.index, extra={"status": error.status}
+            )
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=STARTUP_RETRY_PAUSE_S)
+            except TimeoutError:
+                continue
+            raise
+
+
 async def run(
     settings: Settings,
     api_key: str,
@@ -138,6 +165,7 @@ async def run(
 
     sessions: dict[int, BotSession] = {}
     personas = {}
+    patience_ends_at = time.monotonic() + settings.gateway.startup_patience_s
     for index in range(settings.fleet.size):
         if stop.is_set():
             return
@@ -145,7 +173,9 @@ async def run(
         persona = sample_persona(index, persona_rng, settings)
         identity = derive_identity(index, api_key, persona, birthday=settings.persona.birthday)
         try:
-            session = await provision_or_login(api, api_key, identity, persona_rng, clock())
+            session = await provision_with_patience(
+                api, api_key, identity, persona_rng, clock, stop, patience_ends_at
+            )
         except ApiError as error:
             log.warning("bot %03d provisioning failed", index, extra={"status": error.status})
             registry.skip(index)

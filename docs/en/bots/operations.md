@@ -23,7 +23,7 @@ This chapter is for the person who runs the fleet. It covers how the configurati
 | Table | Keys | Effect |
 |---|---|---|
 | `[fleet]` | `size`, `seed`, `startup_ramp_s` | the number of bots, the seed of the personas and the spread of the first ticks |
-| `[gateway]` | `url`, `stall_timeout_s` | the base URL of the gateway and the silence after which the process exits |
+| `[gateway]` | `url`, `stall_timeout_s`, `startup_patience_s` | the base URL of the gateway, the silence after which the process exits and how long the start waits for a gateway that answers 5xx or nothing |
 | `[budget]` | `rate_per_s`, `burst`, `login_interval_s`, `saga_rate_per_s`, `saga_rate_min_per_s`, `saga_burst` | the request bucket, the login gate and the saga bucket |
 | `[amqp]` | `host`, `port`, `user`, `vhost`, `exchange`, `queue_prefix`, `message_ttl_ms`, `queue_expires_ms`, `prefetch` | the broker connection and the fleet's queue |
 | `[oidc]` | `token_path`, `client_id` | the path of Keycloak's token endpoint on the gateway and the client the fleet logs in with |
@@ -50,7 +50,7 @@ Logs are JSON lines on standard output with the keys `ts`, `level`, `logger` and
 
 ## Compose
 
-The service `bots` in [`compose.yaml`](../../../compose.yaml) is behind the profile `bots`, so a plain `docker compose up` does not start it. It builds `./Bots` and restarts with `unless-stopped`. It has 1 CPU and 256 MB, a read-only filesystem with a tmpfs on `/tmp`, and it sits on the networks `edge` and `data`. It waits for a healthy `gateway` and a healthy `rabbitmq`, and the gateway in turn waits for a healthy `api`. The environment sets the gateway URL, the broker host, the three secret file paths and `BOTS_FLEET_SIZE`, which defaults to 100. The broker publishes only its management port on the host, so the fleet reaches AMQP over the `data` network. The service mounts the secrets `bots_api_key`, `rabbitmq_password` and `keycloak_bots_client`.
+The service `bots` in [`compose.yaml`](../../../compose.yaml) is behind the profile `bots`, so a plain `docker compose up` does not start it. It builds `./Bots` and restarts with `unless-stopped`. It has 1 CPU and 256 MB, a read-only filesystem with a tmpfs on `/tmp`, and it sits on the networks `edge` and `data`. It waits for a healthy `gateway`, a healthy `rabbitmq` and a healthy `keycloak`, and the gateway in turn waits for a healthy `api`. The environment sets the gateway URL, the broker host, the three secret file paths and `BOTS_FLEET_SIZE`, which defaults to 100. The broker publishes only its management port on the host, so the fleet reaches AMQP over the `data` network. The service mounts the secrets `bots_api_key`, `rabbitmq_password` and `keycloak_bots_client`.
 
 ```bash
 docker compose --profile bots up -d --build bots
@@ -65,13 +65,13 @@ The Compose file also has a profile `loadtest` for the k6 scenarios. The scenari
 
 ## The fleet needs Keycloak
 
-The bots log in at Keycloak, so it has to be up when the fleet starts. The `bots` service does not wait for it. Neither `gateway` nor `rabbitmq` nor anything they depend on is Keycloak, so `docker compose --profile bots up -d bots` alone does not start it. `docker compose up -d --wait keycloak` starts it and returns when it is healthy.
+The bots log in at Keycloak, so it has to be up when the fleet starts. The `bots` service waits for a healthy `keycloak`, so `docker compose --profile bots up -d bots` starts it too. Docker does not apply that order when it restarts the containers after a reboot of the host, so the fleet also waits on its own.
 
-When the API cannot reach Keycloak at startup, the provisioning call answers 503. The client retries it after 1, 2 and 4 seconds, then `run` logs `bot NNN provisioning failed` with the status in `extra` and skips the bot until the fleet restarts. When every bot is skipped, `run` logs `no bot could log in, idling until stop`, and the watchdog ends the process after 10 minutes of silence, so it starts again. When only some bots were skipped, for example because Keycloak came up during the start, the fleet runs without them until `docker compose --profile bots restart bots`. A relogin after a 401 makes the same two calls, so it fails too while Keycloak is down.
+When the API cannot reach Keycloak at startup, the provisioning call answers 503. The client retries it after 1, 2 and 4 seconds. `run` then logs `bot NNN waits for the gateway`, pauses 5 seconds and tries the same bot again, until `startup_patience_s` (300 seconds) has passed since the start. The limit covers the whole start and not each bot. After it `run` logs `bot NNN provisioning failed` with the status in `extra` and skips the bot until the fleet restarts. When every bot is skipped, `run` logs `no bot could log in, idling until stop`, and the watchdog ends the process after 10 minutes of silence, so it starts again. When only some bots were skipped, for example because Keycloak came up after that limit, the fleet runs without them until `docker compose --profile bots restart bots`. A relogin after a 401 makes the same two calls, so it fails too while Keycloak is down.
 
 A client secret file that does not match the realm gives the same symptom. Provisioning passes, Keycloak refuses the token request, and each bot logs `bot NNN provisioning failed` with the status that Keycloak answered, without a retry. This can happen when `keycloak-bots-client.secret` is generated again while the realm already exists, because Keycloak takes the value only when it imports the realm.
 
-Neither case has been exercised on a running stack. No test stops Keycloak there, and the 503 answer is tested in the adapter and the handlers of Identity only.
+Neither case has been exercised on a running stack. No test stops Keycloak there, the 503 answer is tested in the adapter and the handlers of Identity only, and the wait of the start is tested against a fake market.
 
 ## Production
 
