@@ -74,7 +74,7 @@ Use `npx ng`, not a global `ng`, as `Frontend/CLAUDE.md` explains. API calls nee
 
 | Budget | Warning | Error |
 |---|---|---|
-| initial bundle | 500 kB | 1 MB |
+| initial bundle | 650 kB | 1 MB |
 | any component style | 4 kB | 8 kB |
 
 Four pixel fonts sit under `public/fonts/` as woff2 files with their OFL licences, and [`Frontend/CREDITS.md`](../../../Frontend/CREDITS.md) lists the sources.

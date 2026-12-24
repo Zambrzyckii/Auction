@@ -74,7 +74,7 @@ Używaj `npx ng`, a nie globalnego `ng`, jak tłumaczy `Frontend/CLAUDE.md`. Wyw
 
 | Budżet | Ostrzeżenie | Błąd |
 |---|---|---|
-| paczka początkowa | 500 kB | 1 MB |
+| paczka początkowa | 650 kB | 1 MB |
 | styl dowolnego komponentu | 4 kB | 8 kB |
 
 Cztery fonty pikselowe leżą w `public/fonts/` jako pliki woff2 razem z licencjami OFL, a źródła wylicza [`Frontend/CREDITS.md`](../../../Frontend/CREDITS.md).
