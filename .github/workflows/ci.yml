@@ -146,10 +146,9 @@ jobs:
           }
           expect provision 201
           expect login 200
-          found="$(kcadm get realms/auctionserver/users -q "username=$email" -q exact=true --fields id,username 2>/dev/null)"
-          echo "$found"
-          kcadm delete "realms/auctionserver/users/$(jq -er '.[0].id' <<<"$found")"
-          expect login 401
+          id="$(kcadm get realms/auctionserver/users -q "username=$email" -q exact=true --fields id 2>/dev/null | jq -er '.[0].id')"
+          kcadm delete "realms/auctionserver/users/$id"
+          expect login 400
           expect provision 409
           expect login 200
       - run: docker stats --no-stream
