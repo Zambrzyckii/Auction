@@ -66,7 +66,7 @@ Komponenty feature importują ramki pixel i przekazują im dane, na przykład `L
 | Komenda | Robi |
 |---|---|
 | `npm ci` | przywraca zależności z `package-lock.json` |
-| `npx ng serve` | dev server na `:4200`, z `/api` proxowanym na `http://localhost:8080` przez [`proxy.conf.json`](../../../Frontend/proxy.conf.json) |
+| `npx ng serve` | dev server na `:4200`, z `/api` i `/auth` proxowanymi na `http://localhost:8080` przez [`proxy.conf.json`](../../../Frontend/proxy.conf.json) |
 | `npx ng build` | build produkcyjny do `dist/auction-frontend/` |
 | `npm run watch` | `ng build --watch --configuration development` |
 | `npx ng test --watch=false` | zestaw Vitest w jsdom, jedno uruchomienie |
@@ -105,7 +105,7 @@ Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przy
 
 Drugi zestaw działa w prawdziwej przeglądarce. [`playwright.config.ts`](../../../Frontend/playwright.config.ts) kieruje Playwrighta na pliki `e2e/*.e2e.ts`, na `http://localhost:8080` i na Chrome zainstalowany na maszynie (`channel: 'chrome'`), z jednym workerem. [`keycloak-login.e2e.ts`](../../../Frontend/e2e/keycloak-login.e2e.ts) zawiera dwa testy. Pierwszy to jedna podróż z jednym logowaniem. Gracz loguje się przez Keycloaka, odświeża stronę, wraca z wygasłym access tokenem w jednej karcie, a potem w dwóch, i wylogowuje się. Drugi rejestruje nowego gracza przez formularz i idzie za nim do Keycloaka. Job `compose-keycloak` uruchamia zestaw przez [`browser-login.sh`](../../../Infrastructure/keycloak/checks/browser-login.sh), który rejestruje gracza i przekazuje dane logowania w `E2E_EMAIL` i `E2E_PASSWORD`.
 
-Podróż loguje się raz z powodu gatewaya. Jego strefa `login` pozwala na jedno żądanie na sekundę z zapasem pięciu na adres i obejmuje formularz Keycloaka, endpoint tokenów Keycloaka oraz rejestrację. Sześć testów z własnym logowaniem dostało 429 przy piątym. Nowy scenariusz dołącza więc do podróży jako krok. Gdy test zawiedzie, [`trail.ts`](../../../Frontend/e2e/trail.ts) wypisuje ścieżki stron, odpowiedzi od 400 wzwyż i błędy konsoli, wszystko bez parametrów zapytania.
+Podróż loguje się raz z powodu gatewaya. Jego strefa `login` pozwala na jedno żądanie na sekundę z zapasem pięciu na adres i obejmuje formularz Keycloaka, endpoint tokenów Keycloaka oraz rejestrację. Sześć testów z własnym logowaniem dostało 429 przy piątym. Nowy scenariusz dołącza więc do podróży jako krok. Gdy test zawiedzie, [`trail.ts`](../../../Frontend/e2e/trail.ts) wypisuje ścieżki stron i odpowiedzi od 400 wzwyż bez parametrów zapytania oraz błędy konsoli, ostrzeżenia konsoli i błędy strony w postaci podanej przez przeglądarkę.
 
 ## Rozdziały
 

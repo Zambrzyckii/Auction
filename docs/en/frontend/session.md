@@ -36,6 +36,7 @@ All of the plumbing lives in [`core/auth/`](../../../Frontend/src/app/core/auth)
 | `silentRenew`, `useRefreshToken` | `true` | the library renews with the refresh token and uses no iframe |
 | `useRefreshTokenLock` | `true` | tabs renew one at a time |
 | `renewTimeBeforeTokenExpiresInSeconds` | 60, the constant `OIDC_RENEW_LEAD_S` | how long before `exp` a token counts as due for renewal |
+| `maxIdTokenIatOffsetAllowedInSeconds` | 300, the constant `OIDC_CLOCK_SKEW_S` | how far the device clock may be off when the library checks the issue time of the id token, 120 by default |
 | `triggerAuthorizationResultEvent` | `true` | the library does not navigate after the callback, the `login/callback` route does |
 | `autoUserInfo` | `false` | the claims come from the access token, no userinfo request is made |
 | `disableRefreshTokenOfflineAccessScopeWarning` | `true` | silences the library's warning about the missing `offline_access` scope |
@@ -82,9 +83,9 @@ Two entries in `localStorage` hold tokens.
 
 The middle row is the player who returns after the access token expired. `checkAuth()` alone does not use the refresh token, so `OidcSession` asks for the renewal itself. The app renders at once with the expired token, and the renewed one arrives through the subscription described below.
 
-On every path `OidcSession` subscribes to the library's `isAuthenticated$` and skips its current value. Each later value is handled the same way.
+After the check, whether it succeeded or failed, `OidcSession` subscribes to the library's `isAuthenticated$` and skips its current value. Each later value is handled the same way.
 
-- Authenticated means a new access token is stored. `OidcSession` reads it and calls `Session.applyToken`.
+- Authenticated means a new access token is stored. `OidcSession` reads it and calls `Session.applyToken`, but only while `Session` still holds a token. A token that arrives after a logout, in this tab or in another one, is dropped, and `logoffLocal()` removes the tokens the library just stored.
 - Not authenticated means the library dropped its session. `end()` clears the `Session` and the `ProfileDirectory` and redirects to `/login` with a `returnUrl`, but only when the current route sits behind `authGuard`. On a public page the player simply turns anonymous. `end()` does nothing when `Session` already holds no player.
 
 An error from `checkAuth()` is swallowed, and the app starts with the token `Session` already had. A failed code exchange leaves the player logged out. When the gateway answers 429 to it, the player lands on `/welcome` and sees no message.
@@ -100,13 +101,13 @@ The diagram shows one renewal from its callers down to its outcomes.
   <img alt="Token renewal diagram" src="../../diagrams/frontend-session-01-token-refresh.svg">
 </picture>
 
-1. A renewal is asked for in three places. `start()` asks at the start of the app, the interceptor asks through `fresh()` before an `/api` call, and the library asks by its own periodic check, which runs in a tab once the library holds a session there.
+1. A renewal is asked for in three places. `start()` asks at the start of the app, the interceptor asks through `fresh()` before an `/api` call, and the library asks by its own periodic check, which starts in a tab when the start of the app there ends authenticated.
 2. `fresh()` returns the token of `Session` at once when there is none or when it is not due for renewal. No request is made.
 3. Otherwise `fresh()` joins one in-flight promise per tab and calls the library's `forceRefreshSession()`.
 4. The library posts the refresh token to Keycloak's token endpoint. With `useRefreshTokenLock` one tab renews at a time.
 5. On a 200 the library stores the new tokens and `isAuthenticated$` emits. `OidcSession` writes the access token through `Session.applyToken`, and the `storage` event carries it to `Session` in the other tabs.
 6. On any HTTP error from Keycloak the library drops its session, and `end()` clears the `Session` as described above. This covers a 400 for a used or expired refresh token and also a 429 or a 5xx. `fresh()` resolves with no token and the request goes out anonymous.
-7. On a network failure or a timeout the library keeps its session. `fresh()` resolves with the old token and the next call tries again.
+7. On a network failure or a timeout the library keeps its session. `fresh()` resolves with the old token and the next call tries again. A 401 for that old token does not end the session, see the interceptor below.
 
 A 401 on an ordinary API call is a separate path. It does not renew, see the interceptor below.
 
@@ -122,7 +123,7 @@ A 401 on an ordinary API call is a separate path. It does not renew, see the int
 
 The early return for non-`/api/` URLs and for `AUTH_ROUTES` comes before the interceptor injects `OidcSession`. The library sends its own requests to `/auth/` through the same `HttpClient`, so they reach this interceptor while `OidcSession` may still be under construction, and moving that `inject` above the check risks a dependency injection cycle (NG0200) at startup. For the same reason `Session` never injects `ProfileDirectory` or `OidcSession`, because both inject `Session`, and code that ends a session clears the directory itself, as `handleUnauthorized` and `OidcSession.end()` do.
 
-For every other call it reads `Session.token()`. When the token is due for renewal it waits for `OidcSession.fresh()` and sends the request with the result, otherwise it sends the stored token at once. The `Authorization: Bearer` header is added only when a token exists. A 401 answer calls `handleUnauthorized`, which does nothing while the router is on a `/login` URL. Otherwise it calls `OidcSession.forget()`, which clears the `Session` and the library's tokens without a request to Keycloak, clears the `ProfileDirectory` and navigates to `/login` with the current URL as `returnUrl`. The failed request is not retried, the error still reaches the caller.
+For every other call it reads `Session.token()`. When the token is due for renewal it waits for `OidcSession.fresh()` and sends the request with the result, otherwise it sends the stored token at once. The `Authorization: Bearer` header is added only when a token exists. A 401 answer calls `handleUnauthorized`, unless the request carried a token that was due for renewal. Such a token is the old one left by a renewal that could not reach Keycloak, and its 401 says nothing about the session. `handleUnauthorized` does nothing while the router is on a `/login` URL. Otherwise it calls `OidcSession.forget()`, which clears the `Session` and the library's tokens without a request to Keycloak, clears the `ProfileDirectory` and navigates to `/login` with the current URL as `returnUrl`. The failed request is not retried, the error still reaches the caller.
 
 The push stream does not pass through the interceptor, because [`PushClient`](../../../Frontend/src/app/core/push/push-client.ts) calls `fetch` directly. It sets its own bearer header and reacts to a 401 itself, see [data-flow.md](data-flow.md).
 
@@ -134,10 +135,10 @@ The push stream does not pass through the interceptor, because [`PushClient`](..
 
 ## Login
 
-`/login` is a door with one button and no fields. The password is typed only on Keycloak's own page, which keeps its default theme.
+`/login` is a door with one button and no fields. For a login the password is typed only on Keycloak's own page, which keeps its default theme.
 
 1. `Login.enter()` calls `OidcSession.login` with the `returnUrl` query parameter when `sanitizeReturnUrl` accepts it, and with `/hub` otherwise. The function accepts only a value that starts with `/`, has no second `/` right after it and contains no backslash or control character, so the target is always a path on this site.
-2. `OidcSession.login` stores the return address in `sessionStorage` under `auction.returnUrl` and calls the library's `authorize()`, which sends the browser to Keycloak.
+2. `OidcSession.login` first loads Keycloak's discovery document with the library's `preloadAuthWellKnownDocument()`. Then it stores the return address in `sessionStorage` under `auction.returnUrl` and calls the library's `authorize()`, which sends the browser to Keycloak. When the document cannot be loaded, the returned observable fails, and the door frees its button and shows `Login is unavailable right now. Try again in a moment.`
 3. Keycloak returns to `/login/callback` with a `code`. The start step exchanges it for tokens before the router runs.
 4. The route `login/callback` is a redirect. It calls `takeReturnUrl()`, which removes the stored address and returns it only when a player is logged in. Without one the route goes to `/hub` for a logged-in player and to `/welcome` otherwise.
 
@@ -154,7 +155,7 @@ The register form mirrors `RegisterCommandValidator` in the Identity module ([`R
 | `password` | required, 8 to 64 characters and at most 72 UTF-8 bytes with a lowercase letter, an uppercase letter, a digit and a special character (the same rules as the validator) |
 | `birthday` | required, before today by an ISO date comparison |
 
-A successful registration calls `OidcSession.login('/hub', email)`. The email travels to Keycloak as `login_hint`, so its form opens with the email filled in and the player types the password once more. A 409 shows `This email is already taken.`, and the backend also answers 409 for a taken username (`UsernameAlreadyTakenException`), so a taken username shows the email text. Other errors show the API message.
+A successful registration calls `OidcSession.login('/hub', email)`. The email travels to Keycloak as `login_hint`, so its form opens with the email filled in and the player types the password once more. When that login cannot start, the form shows `Your account is ready, but login is unavailable right now. Use Log in in a moment.` A 409 shows `This email is already taken.`, and the backend also answers 409 for a taken username (`UsernameAlreadyTakenException`), so a taken username shows the email text. Other errors show the API message.
 
 ## Logout
 

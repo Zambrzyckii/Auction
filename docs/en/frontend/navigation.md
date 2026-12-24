@@ -39,7 +39,7 @@ The diagram follows one navigation from the URL to the rendered page.
 2. A URL that no route matches falls to the `**` route and ends on `auctions`.
 3. A public route renders at once.
 4. A guarded route first runs `authGuard`. It lets the navigation through when a token that decodes is stored, expired or not, see [session.md](session.md), and otherwise redirects to `/login` with the requested URL as `returnUrl`.
-5. The login door sends the player to Keycloak, which returns to `/login/callback`. That route redirects to `returnUrl` when `sanitizeReturnUrl` accepted it and to `/hub` otherwise.
+5. The login door sends the player to Keycloak, which returns to `/login/callback`. That route redirects to `returnUrl` when `sanitizeReturnUrl` accepted it and to `/hub` otherwise. A login that did not succeed ends on `/welcome`.
 6. Every page renders inside the shell below, and the strip appears only when the first URL segment maps to a building.
 
 Components read route parameters from the `ActivatedRoute` snapshot, `auctions/:id` in `AuctionDetail`, `warehouses/:id` in `WarehouseDetail`, `profiles/:id` in `PlayerProfile`, and the `to` query parameter that pre-fills the recipient in `Transfers`. They do this although `withComponentInputBinding()` is enabled, and no routed component uses input binding today.

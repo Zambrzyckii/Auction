@@ -39,7 +39,7 @@ Diagram prowadzi jedną nawigację od adresu URL do wyrenderowanej strony.
 2. Adres, którego nie dopasowała żadna trasa, wpada w trasę `**` i kończy na `auctions`.
 3. Trasa publiczna renderuje się od razu.
 4. Trasa strzeżona najpierw uruchamia `authGuard`. Wpuszcza nawigację, gdy zapisany jest token, który daje się zdekodować, wygasły lub nie, patrz [session.md](session.md), a w przeciwnym razie przekierowuje na `/login` z żądanym adresem jako `returnUrl`.
-5. Drzwi logowania wysyłają gracza do Keycloaka, który wraca na `/login/callback`. Ta trasa przekierowuje na `returnUrl`, gdy `sanitizeReturnUrl` go przyjęło, a w przeciwnym razie na `/hub`.
+5. Drzwi logowania wysyłają gracza do Keycloaka, który wraca na `/login/callback`. Ta trasa przekierowuje na `returnUrl`, gdy `sanitizeReturnUrl` go przyjęło, a w przeciwnym razie na `/hub`. Logowanie, które się nie powiodło, kończy na `/welcome`.
 6. Każda strona renderuje się wewnątrz poniższej powłoki, a pasek pojawia się tylko wtedy, gdy pierwszy segment adresu mapuje się na budynek.
 
 Komponenty czytają parametry tras z migawki `ActivatedRoute`, czyli `auctions/:id` w `AuctionDetail`, `warehouses/:id` w `WarehouseDetail`, `profiles/:id` w `PlayerProfile` oraz parametr zapytania `to`, który uzupełnia odbiorcę w `Transfers`. Robią to, mimo że `withComponentInputBinding()` jest włączone, a żaden komponent routowany nie używa dziś wiązania wejść.

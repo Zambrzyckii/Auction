@@ -66,7 +66,7 @@ Feature components import pixel frames and pass them data, for example `Login` i
 | Command | Does |
 |---|---|
 | `npm ci` | restores the dependencies from `package-lock.json` |
-| `npx ng serve` | the dev server on `:4200`, with `/api` proxied to `http://localhost:8080` by [`proxy.conf.json`](../../../Frontend/proxy.conf.json) |
+| `npx ng serve` | the dev server on `:4200`, with `/api` and `/auth` proxied to `http://localhost:8080` by [`proxy.conf.json`](../../../Frontend/proxy.conf.json) |
 | `npx ng build` | the production build into `dist/auction-frontend/` |
 | `npm run watch` | `ng build --watch --configuration development` |
 | `npx ng test --watch=false` | the Vitest suite in jsdom, one run |
@@ -105,7 +105,7 @@ A text search for `it(` and `test(` counts about 2,070 cases, which is approxima
 
 A second suite runs in a real browser. [`playwright.config.ts`](../../../Frontend/playwright.config.ts) points Playwright at the files `e2e/*.e2e.ts`, at `http://localhost:8080` and at the Chrome installed on the machine (`channel: 'chrome'`), with one worker. [`keycloak-login.e2e.ts`](../../../Frontend/e2e/keycloak-login.e2e.ts) holds two tests. The first is one journey with a single login. A player logs in through Keycloak, reloads, returns with an expired access token in one tab and then in two tabs, and logs out. The second registers a new player through the form and follows the player to Keycloak. The `compose-keycloak` job runs the suite through [`browser-login.sh`](../../../Infrastructure/keycloak/checks/browser-login.sh), which registers the player and passes the credentials in `E2E_EMAIL` and `E2E_PASSWORD`.
 
-The journey logs in once because of the gateway. Its `login` zone allows one request a second with a burst of five per address, and it covers Keycloak's form, Keycloak's token endpoint and the registration. Six tests with a login each got a 429 on the fifth. A new scenario therefore joins the journey as a step. When a test fails, [`trail.ts`](../../../Frontend/e2e/trail.ts) prints the page paths, the answers from 400 up and the console errors, all without query strings.
+The journey logs in once because of the gateway. Its `login` zone allows one request a second with a burst of five per address, and it covers Keycloak's form, Keycloak's token endpoint and the registration. Six tests with a login each got a 429 on the fifth. A new scenario therefore joins the journey as a step. When a test fails, [`trail.ts`](../../../Frontend/e2e/trail.ts) prints the page paths and the answers from 400 up without query strings, and the console errors, console warnings and page errors as the browser gave them.
 
 ## Chapters
 

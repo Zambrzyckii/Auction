@@ -14,7 +14,7 @@ because a stray `/home/bob/package.json` makes `ng version` report misleading da
 
 ```bash
 npm ci                      # restore dependencies from package-lock.json
-npx ng serve                # dev server on :4200, /api proxied to the gateway (proxy.conf.json)
+npx ng serve                # dev server on :4200, /api and /auth proxied to the gateway (proxy.conf.json)
 npx ng build                # production build into dist/
 npx ng test --watch=false   # Vitest unit tests (jsdom), single run
 npx playwright test         # browser check of the Keycloak login, needs the stack on :8080

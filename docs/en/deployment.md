@@ -104,7 +104,7 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 - The rollback starts the previous commit with the images tagged by its sha and by its `Bots/` content, so it relies on every deployed commit coming from `main`, where CI pushes those images.
 - The deploy script on the host is a copy installed by hand, so a change of [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) takes effect only after step 3 of [Preparing a host](#preparing-a-host) is repeated.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
-- The api does not wait for Keycloak. After a deployment that recreates both, a Keycloak token answers 401 until the api can fetch the realm keys ([infrastructure.md](infrastructure.md#oidc-provider)). Since 2026-12-24 the bot fleet uses such tokens, while players still use Identity's tokens. Registration and bot provisioning answer 503 while Keycloak does not answer the api.
+- The api does not wait for Keycloak. After a deployment that recreates both, a Keycloak token answers 401 until the api can fetch the realm keys ([infrastructure.md](infrastructure.md#oidc-provider)). Since 2026-12-24 the bot fleet uses such tokens, and since 2026-12-25 the players of the Angular client do too. Registration and bot provisioning answer 503 while Keycloak does not answer the api.
 
 ## Related documents
 

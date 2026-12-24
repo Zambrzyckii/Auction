@@ -36,6 +36,7 @@ Cała infrastruktura siedzi w [`core/auth/`](../../../Frontend/src/app/core/auth
 | `silentRenew`, `useRefreshToken` | `true` | biblioteka odnawia refresh tokenem i nie używa iframe |
 | `useRefreshTokenLock` | `true` | karty odnawiają po jednej naraz |
 | `renewTimeBeforeTokenExpiresInSeconds` | 60, stała `OIDC_RENEW_LEAD_S` | ile przed `exp` token uchodzi za wymagający odnowienia |
+| `maxIdTokenIatOffsetAllowedInSeconds` | 300, stała `OIDC_CLOCK_SKEW_S` | o ile zegar urządzenia może się różnić, gdy biblioteka sprawdza czas wydania id tokena, domyślnie 120 |
 | `triggerAuthorizationResultEvent` | `true` | biblioteka nie nawiguje po powrocie, robi to trasa `login/callback` |
 | `autoUserInfo` | `false` | claimy pochodzą z access tokena, żądanie userinfo nie jest wysyłane |
 | `disableRefreshTokenOfflineAccessScopeWarning` | `true` | wycisza ostrzeżenie biblioteki o brakującym scope `offline_access` |
@@ -82,9 +83,9 @@ Tokeny trzymają dwa wpisy w `localStorage`.
 
 Środkowy wiersz to gracz wracający po wygaśnięciu access tokena. Samo `checkAuth()` nie używa refresh tokena, więc `OidcSession` prosi o odnowienie sama. Aplikacja renderuje się od razu z wygasłym tokenem, a odnowiony przychodzi przez subskrypcję opisaną niżej.
 
-Na każdej ścieżce `OidcSession` subskrybuje `isAuthenticated$` z biblioteki i pomija jego bieżącą wartość. Każda późniejsza wartość jest obsługiwana tak samo.
+Po sprawdzeniu, udanym lub nie, `OidcSession` subskrybuje `isAuthenticated$` z biblioteki i pomija jego bieżącą wartość. Każda późniejsza wartość jest obsługiwana tak samo.
 
-- Uwierzytelniony oznacza, że zapisano nowy access token. `OidcSession` czyta go i woła `Session.applyToken`.
+- Uwierzytelniony oznacza, że zapisano nowy access token. `OidcSession` czyta go i woła `Session.applyToken`, ale tylko wtedy, gdy `Session` nadal trzyma token. Token, który przychodzi po wylogowaniu, w tej karcie lub w innej, jest odrzucany, a `logoffLocal()` usuwa tokeny właśnie zapisane przez bibliotekę.
 - Nieuwierzytelniony oznacza, że biblioteka porzuciła swoją sesję. `end()` czyści `Session` i `ProfileDirectory` i przekierowuje na `/login` z `returnUrl`, ale tylko wtedy, gdy bieżąca trasa stoi za `authGuard`. Na stronie publicznej gracz po prostu staje się anonimowy. `end()` nic nie robi, gdy `Session` już nie trzyma gracza.
 
 Błąd z `checkAuth()` jest połykany, a aplikacja startuje z tokenem, który `Session` już miała. Nieudana wymiana kodu zostawia gracza wylogowanego. Gdy gateway odpowie na nią 429, gracz ląduje na `/welcome` i nie widzi żadnego komunikatu.
@@ -100,13 +101,13 @@ Diagram pokazuje jedno odnowienie od wywołujących do możliwych wyników.
   <img alt="Diagram odnawiania tokenu" src="../../diagrams/frontend-session-01-token-refresh.svg">
 </picture>
 
-1. O odnowienie proszą trzy miejsca. `start()` prosi przy starcie aplikacji, interceptor prosi przez `fresh()` przed wywołaniem `/api`, a biblioteka prosi własnym okresowym sprawdzeniem, które działa w karcie, odkąd biblioteka trzyma w niej sesję.
+1. O odnowienie proszą trzy miejsca. `start()` prosi przy starcie aplikacji, interceptor prosi przez `fresh()` przed wywołaniem `/api`, a biblioteka prosi własnym okresowym sprawdzeniem, które rusza w karcie, gdy start aplikacji kończy się w niej uwierzytelnieniem.
 2. `fresh()` zwraca token z `Session` od razu, gdy go nie ma albo gdy nie wymaga odnowienia. Żadne żądanie nie wychodzi.
 3. W przeciwnym razie `fresh()` dołącza do jednej trwającej obietnicy na kartę i woła `forceRefreshSession()` z biblioteki.
 4. Biblioteka wysyła refresh token na endpoint tokenów Keycloaka. Dzięki `useRefreshTokenLock` naraz odnawia jedna karta.
 5. Przy 200 biblioteka zapisuje nowe tokeny, a `isAuthenticated$` emituje wartość. `OidcSession` zapisuje access token przez `Session.applyToken`, a zdarzenie `storage` niesie go do `Session` w pozostałych kartach.
 6. Przy każdym błędzie HTTP z Keycloaka biblioteka porzuca swoją sesję, a `end()` czyści `Session` tak, jak opisano wyżej. Dotyczy to 400 dla zużytego lub wygasłego refresh tokena, a także 429 i 5xx. `fresh()` kończy się bez tokena, a żądanie wychodzi anonimowo.
-7. Przy awarii sieci lub przekroczeniu czasu biblioteka zachowuje swoją sesję. `fresh()` kończy się starym tokenem, a następne wywołanie próbuje ponownie.
+7. Przy awarii sieci lub przekroczeniu czasu biblioteka zachowuje swoją sesję. `fresh()` kończy się starym tokenem, a następne wywołanie próbuje ponownie. 401 dla tego starego tokena nie kończy sesji, patrz interceptor niżej.
 
 401 na zwykłym wywołaniu API to osobna ścieżka. Nie odnawia tokenu, patrz interceptor niżej.
 
@@ -122,7 +123,7 @@ Diagram pokazuje jedno odnowienie od wywołujących do możliwych wyników.
 
 Wczesny powrót dla URL-i spoza `/api/` i dla `AUTH_ROUTES` następuje, zanim interceptor wstrzyknie `OidcSession`. Biblioteka wysyła własne żądania do `/auth/` przez ten sam `HttpClient`, więc trafiają one do tego interceptora, gdy `OidcSession` może być jeszcze w trakcie konstrukcji, a przeniesienie tego `inject` nad sprawdzenie grozi cyklem wstrzykiwania zależności (NG0200) przy starcie. Z tego samego powodu `Session` nigdy nie wstrzykuje `ProfileDirectory` ani `OidcSession`, bo obie wstrzykują `Session`, a kod kończący sesję czyści katalog sam, tak jak robią to `handleUnauthorized` i `OidcSession.end()`.
 
-Dla każdego innego wywołania czyta `Session.token()`. Gdy token wymaga odnowienia, czeka na `OidcSession.fresh()` i wysyła żądanie z wynikiem, w przeciwnym razie wysyła zapisany token od razu. Nagłówek `Authorization: Bearer` jest dodawany tylko wtedy, gdy token istnieje. Odpowiedź 401 woła `handleUnauthorized`, które nic nie robi, gdy router jest na URL-u `/login`. W przeciwnym razie woła `OidcSession.forget()`, która czyści `Session` i tokeny biblioteki bez żądania do Keycloaka, czyści `ProfileDirectory` i nawiguje na `/login` z bieżącym URL-em jako `returnUrl`. Nieudane żądanie nie jest ponawiane, błąd nadal dociera do wywołującego.
+Dla każdego innego wywołania czyta `Session.token()`. Gdy token wymaga odnowienia, czeka na `OidcSession.fresh()` i wysyła żądanie z wynikiem, w przeciwnym razie wysyła zapisany token od razu. Nagłówek `Authorization: Bearer` jest dodawany tylko wtedy, gdy token istnieje. Odpowiedź 401 woła `handleUnauthorized`, chyba że żądanie niosło token wymagający odnowienia. Taki token to stary token pozostały po odnowieniu, które nie dotarło do Keycloaka, a jego 401 nic nie mówi o sesji. `handleUnauthorized` nic nie robi, gdy router jest na URL-u `/login`. W przeciwnym razie woła `OidcSession.forget()`, która czyści `Session` i tokeny biblioteki bez żądania do Keycloaka, czyści `ProfileDirectory` i nawiguje na `/login` z bieżącym URL-em jako `returnUrl`. Nieudane żądanie nie jest ponawiane, błąd nadal dociera do wywołującego.
 
 Strumień push nie przechodzi przez interceptor, bo [`PushClient`](../../../Frontend/src/app/core/push/push-client.ts) woła `fetch` bezpośrednio. Sam ustawia nagłówek bearer i sam reaguje na 401, patrz [data-flow.md](data-flow.md).
 
@@ -134,10 +135,10 @@ Strumień push nie przechodzi przez interceptor, bo [`PushClient`](../../../Fron
 
 ## Logowanie
 
-`/login` to drzwi z jednym przyciskiem i bez pól. Hasło wpisuje się tylko na stronie Keycloaka, która zachowuje domyślny motyw.
+`/login` to drzwi z jednym przyciskiem i bez pól. Przy logowaniu hasło wpisuje się tylko na stronie Keycloaka, która zachowuje domyślny motyw.
 
 1. `Login.enter()` woła `OidcSession.login` z parametrem zapytania `returnUrl`, gdy `sanitizeReturnUrl` go przyjmie, a z `/hub` w przeciwnym razie. Funkcja przyjmuje tylko wartość, która zaczyna się od `/`, nie ma drugiego `/` zaraz po nim i nie zawiera backslasha ani znaku sterującego, więc cel jest zawsze ścieżką w tej witrynie.
-2. `OidcSession.login` zapisuje adres powrotu w `sessionStorage` pod kluczem `auction.returnUrl` i woła `authorize()` z biblioteki, która wysyła przeglądarkę do Keycloaka.
+2. `OidcSession.login` najpierw ładuje dokument discovery Keycloaka przez `preloadAuthWellKnownDocument()` z biblioteki. Potem zapisuje adres powrotu w `sessionStorage` pod kluczem `auction.returnUrl` i woła `authorize()` z biblioteki, która wysyła przeglądarkę do Keycloaka. Gdy dokumentu nie da się załadować, zwrócone observable kończy się błędem, a drzwi odblokowują przycisk i pokazują `Login is unavailable right now. Try again in a moment.`
 3. Keycloak wraca na `/login/callback` z parametrem `code`. Krok startowy wymienia go na tokeny, zanim ruszy router.
 4. Trasa `login/callback` jest przekierowaniem. Woła `takeReturnUrl()`, która usuwa zapisany adres i zwraca go tylko wtedy, gdy gracz jest zalogowany. Bez adresu trasa prowadzi na `/hub` dla zalogowanego gracza, a na `/welcome` w przeciwnym razie.
 
@@ -154,7 +155,7 @@ Formularz rejestracji odwzorowuje `RegisterCommandValidator` z modułu Identity 
 | `password` | wymagane, od 8 do 64 znaków i najwyżej 72 bajty UTF-8, z małą literą, wielką literą, cyfrą i znakiem specjalnym (te same reguły co w walidatorze) |
 | `birthday` | wymagane, przed dzisiejszym dniem przez porównanie dat ISO |
 
-Udana rejestracja woła `OidcSession.login('/hub', email)`. Email trafia do Keycloaka jako `login_hint`, więc jego formularz otwiera się z wpisanym emailem, a gracz wpisuje hasło jeszcze raz. 409 pokazuje `This email is already taken.`, a backend odpowiada 409 także dla zajętej nazwy użytkownika (`UsernameAlreadyTakenException`), więc zajęta nazwa pokazuje tekst o emailu. Inne błędy pokazują komunikat API.
+Udana rejestracja woła `OidcSession.login('/hub', email)`. Email trafia do Keycloaka jako `login_hint`, więc jego formularz otwiera się z wpisanym emailem, a gracz wpisuje hasło jeszcze raz. Gdy to logowanie nie może się zacząć, formularz pokazuje `Your account is ready, but login is unavailable right now. Use Log in in a moment.` 409 pokazuje `This email is already taken.`, a backend odpowiada 409 także dla zajętej nazwy użytkownika (`UsernameAlreadyTakenException`), więc zajęta nazwa pokazuje tekst o emailu. Inne błędy pokazują komunikat API.
 
 ## Wylogowanie
 
