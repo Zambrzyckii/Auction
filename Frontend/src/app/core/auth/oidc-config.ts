@@ -5,6 +5,7 @@ export const OIDC_CLIENT_ID = 'game-spa';
 export const OIDC_CALLBACK_PATH = '/login/callback';
 export const OIDC_LOGGED_OUT_PATH = '/welcome';
 export const OIDC_RENEW_LEAD_S = 60;
+export const OIDC_CLOCK_SKEW_S = 300;
 
 export function oidcConfig(origin: string): OpenIdConfiguration {
   return {
@@ -19,6 +20,7 @@ export function oidcConfig(origin: string): OpenIdConfiguration {
     useRefreshTokenLock: true,
     disableRefreshTokenOfflineAccessScopeWarning: true,
     renewTimeBeforeTokenExpiresInSeconds: OIDC_RENEW_LEAD_S,
+    maxIdTokenIatOffsetAllowedInSeconds: OIDC_CLOCK_SKEW_S,
     triggerAuthorizationResultEvent: true,
     autoUserInfo: false,
   };

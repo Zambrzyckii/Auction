@@ -1,5 +1,10 @@
 import { routes } from '../../app.routes';
-import { OIDC_CALLBACK_PATH, OIDC_RENEW_LEAD_S, oidcConfig } from './oidc-config';
+import {
+  OIDC_CALLBACK_PATH,
+  OIDC_CLOCK_SKEW_S,
+  OIDC_RENEW_LEAD_S,
+  oidcConfig,
+} from './oidc-config';
 
 const ORIGIN = 'https://game.test';
 
@@ -36,6 +41,11 @@ describe('oidcConfig', () => {
     expect(config.useRefreshToken).toBe(true);
     expect(config.useRefreshTokenLock).toBe(true);
     expect(config.renewTimeBeforeTokenExpiresInSeconds).toBe(OIDC_RENEW_LEAD_S);
+  });
+
+  it('accepts a login from a device whose clock is five minutes off', () => {
+    expect(OIDC_CLOCK_SKEW_S).toBe(300);
+    expect(config.maxIdTokenIatOffsetAllowedInSeconds).toBe(OIDC_CLOCK_SKEW_S);
   });
 
   it('leaves the navigation after a login to the router', () => {
