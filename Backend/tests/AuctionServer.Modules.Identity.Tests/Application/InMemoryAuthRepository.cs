@@ -8,6 +8,7 @@ public sealed class InMemoryAuthRepository : IAuthRepository
 {
     public List<User> Users { get; } = [];
     public List<OutboxMessage> Outbox { get; } = [];
+    public Exception? SaveFailure { get; init; }
 
     public Task<User?> GetUserByEmailAsync(string email, CancellationToken token) =>
         Task.FromResult(Users
@@ -23,6 +24,8 @@ public sealed class InMemoryAuthRepository : IAuthRepository
 
     public Task AddUserWithOutboxAsync(User user, OutboxMessage message, CancellationToken token)
     {
+        if (SaveFailure is not null) return Task.FromException(SaveFailure);
+
         Users.Add(user);
         Outbox.Add(message);
         return Task.CompletedTask;

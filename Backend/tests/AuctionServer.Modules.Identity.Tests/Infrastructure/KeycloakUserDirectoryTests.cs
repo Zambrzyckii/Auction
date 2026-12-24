@@ -27,7 +27,7 @@ public class KeycloakUserDirectoryTests
         return user;
     }
 
-    private static KeycloakUserDirectory CreateDirectory(FakeKeycloakHandler handler)
+    private static KeycloakUserDirectory CreateDirectory(FakeKeycloakHandler handler, TimeSpan? timeout = null)
     {
         var options = new UserDirectoryOptions(
             Enabled: true,
@@ -35,7 +35,9 @@ public class KeycloakUserDirectoryTests
             TokenAddress: TokenAddress,
             ClientId: "api-service",
             ClientSecret: "api-client-secret");
-        return new KeycloakUserDirectory(new HttpClient(handler), options, NullLogger<KeycloakUserDirectory>.Instance);
+        var client = new HttpClient(handler);
+        if (timeout is not null) client.Timeout = timeout.Value;
+        return new KeycloakUserDirectory(client, options, NullLogger<KeycloakUserDirectory>.Instance);
     }
 
     [Fact]
@@ -178,15 +180,83 @@ public class KeycloakUserDirectoryTests
             CreateDirectory(handler).DeleteUserAsync(Player.PublicUserId, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task CreateUserAsync_WhenKeycloakIsUnreachable_ShouldThrowUserDirectoryUnavailable()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.EnqueueFailure(new HttpRequestException("Connection refused"));
+
+        await Assert.ThrowsAsync<IdentityException.UserDirectoryUnavailableException>(() =>
+            CreateDirectory(handler).CreateUserAsync(Player, Password, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateUserAsync_WhenKeycloakDropsAfterTheServiceToken_ShouldThrowUserDirectoryUnavailable()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(HttpStatusCode.OK, ServiceTokenJson);
+        handler.EnqueueFailure(new HttpRequestException("Connection reset"));
+
+        await Assert.ThrowsAsync<IdentityException.UserDirectoryUnavailableException>(() =>
+            CreateDirectory(handler).CreateUserAsync(Player, Password, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateUserAsync_WhenKeycloakDoesNotAnswerInTime_ShouldThrowUserDirectoryUnavailable()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.EnqueueNoAnswer();
+        var directory = CreateDirectory(handler, timeout: TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAsync<IdentityException.UserDirectoryUnavailableException>(() =>
+            directory.CreateUserAsync(Player, Password, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateUserAsync_WhenCallerCancels_ShouldNotReportTheDirectoryAsUnavailable()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.EnqueueNoAnswer();
+        using var caller = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            CreateDirectory(handler).CreateUserAsync(Player, Password, caller.Token));
+    }
+
+    [Fact]
+    public async Task DeleteUserAsync_WhenKeycloakIsUnreachable_ShouldThrowUserDirectoryUnavailable()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.EnqueueFailure(new HttpRequestException("Connection refused"));
+
+        await Assert.ThrowsAsync<IdentityException.UserDirectoryUnavailableException>(() =>
+            CreateDirectory(handler).DeleteUserAsync(Player.PublicUserId, CancellationToken.None));
+    }
+
     private sealed record RecordedRequest(HttpMethod Method, Uri Address, AuthenticationHeaderValue? Authorization, string Body);
 
     private sealed class FakeKeycloakHandler : HttpMessageHandler
     {
-        private readonly Queue<(HttpStatusCode Status, string Json)> _responses = new();
+        private readonly Queue<Func<CancellationToken, Task<HttpResponseMessage>>> _responses = new();
 
         public List<RecordedRequest> Recorded { get; } = [];
 
-        public void Enqueue(HttpStatusCode status, string json = "") => _responses.Enqueue((status, json));
+        public void Enqueue(HttpStatusCode status, string json = "") =>
+            _responses.Enqueue(_ => Task.FromResult(Answer(status, json)));
+
+        public void EnqueueFailure(Exception failure) =>
+            _responses.Enqueue(_ => Task.FromException<HttpResponseMessage>(failure));
+
+        public void EnqueueNoAnswer() => _responses.Enqueue(NeverAnswerAsync);
+
+        private static HttpResponseMessage Answer(HttpStatusCode status, string json) =>
+            new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+        private static async Task<HttpResponseMessage> NeverAnswerAsync(CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return Answer(HttpStatusCode.OK, string.Empty);
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
@@ -196,11 +266,7 @@ public class KeycloakUserDirectoryTests
                 : await request.Content.ReadAsStringAsync(cancellationToken);
             Recorded.Add(new RecordedRequest(request.Method, request.RequestUri!, request.Headers.Authorization, body));
 
-            var (status, json) = _responses.Dequeue();
-            return new HttpResponseMessage(status)
-            {
-                Content = new StringContent(json, Encoding.UTF8, "application/json")
-            };
+            return await _responses.Dequeue()(cancellationToken);
         }
     }
 }

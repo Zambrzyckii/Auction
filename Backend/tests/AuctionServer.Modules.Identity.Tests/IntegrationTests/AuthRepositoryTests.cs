@@ -91,6 +91,34 @@ public class AuthRepositoryTests(IdentityPostgresFixture fixture)
     }
 
     [Fact]
+    public async Task GetUserByEmailAsync_WhenCaseDiffers_ShouldReturnUser()
+    {
+        var seeded = await fixture.SeedUserAsync(IdentityPostgresFixture.UniqueEmail());
+
+        await using var context = fixture.CreateContext();
+        var repository = new AuthRepository(context);
+        var user = await repository.GetUserByEmailAsync(seeded.Email.ToUpperInvariant(), CancellationToken.None);
+
+        Assert.NotNull(user);
+        Assert.Equal(seeded.PublicUserId, user.PublicUserId);
+    }
+
+    [Fact]
+    public async Task GetUserByEmailAsync_WhenTwoUsersDifferOnlyByCase_ShouldReturnTheExactMatch()
+    {
+        var lower = await fixture.SeedUserAsync(IdentityPostgresFixture.UniqueEmail());
+        var upper = await fixture.SeedUserAsync(lower.Email.ToUpperInvariant());
+
+        await using var context = fixture.CreateContext();
+        var repository = new AuthRepository(context);
+        var foundLower = await repository.GetUserByEmailAsync(lower.Email, CancellationToken.None);
+        var foundUpper = await repository.GetUserByEmailAsync(upper.Email, CancellationToken.None);
+
+        Assert.Equal(lower.PublicUserId, foundLower?.PublicUserId);
+        Assert.Equal(upper.PublicUserId, foundUpper?.PublicUserId);
+    }
+
+    [Fact]
     public async Task GetUserByEmailAsync_WhenUserDoesNotExist_ShouldReturnNull()
     {
         await using var context = fixture.CreateContext();
@@ -131,5 +159,16 @@ public class AuthRepositoryTests(IdentityPostgresFixture fixture)
 
         await fixture.SeedUserAsync(email);
         Assert.True(await repository.DoesUserWithThisEmailExists(email, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DoesUserWithThisEmailExists_WhenCaseDiffers_ShouldReturnTrue()
+    {
+        var seeded = await fixture.SeedUserAsync(IdentityPostgresFixture.UniqueEmail());
+
+        await using var context = fixture.CreateContext();
+        var repository = new AuthRepository(context);
+
+        Assert.True(await repository.DoesUserWithThisEmailExists(seeded.Email.ToUpperInvariant(), CancellationToken.None));
     }
 }
