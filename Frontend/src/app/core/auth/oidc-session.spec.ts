@@ -1,0 +1,102 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { firstValueFrom } from 'rxjs';
+import { OidcStub, oidcStub } from '../../../testing/oidc-stub';
+import { installStorageStub } from '../../../testing/storage-stub';
+import { REAL_TOKEN, REAL_TOKEN_USER_ID, tokenWithClaims } from '../../../testing/token-fixture';
+import { OidcSession } from './oidc-session';
+import { Session } from './session';
+import { TokenStorage } from './token-storage';
+
+describe('OidcSession', () => {
+  const renewed = tokenWithClaims({
+    nameid: REAL_TOKEN_USER_ID,
+    unique_name: 'probe1@test.local',
+    role: 'User',
+    exp: Math.floor(Date.now() / 1000) + 900,
+  });
+
+  let oidc: OidcStub;
+
+  beforeEach(() => {
+    installStorageStub();
+    oidc = oidcStub();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: OidcSecurityService, useValue: oidc },
+      ],
+    });
+  });
+
+  function start(): Promise<void> {
+    return firstValueFrom(TestBed.inject(OidcSession).start());
+  }
+
+  it('hands the token of a restored Keycloak session to the session at start', async () => {
+    oidc.restore(REAL_TOKEN);
+
+    await start();
+
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+    expect(TestBed.inject(Session).userId()).toBe(REAL_TOKEN_USER_ID);
+    expect(new TokenStorage().get()).toBe(REAL_TOKEN);
+  });
+
+  it('keeps a stored token when Keycloak reports no session', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+
+    await start();
+
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+    expect(new TokenStorage().get()).toBe(REAL_TOKEN);
+  });
+
+  it('hands over every token renewed after the start', async () => {
+    oidc.restore(REAL_TOKEN);
+    await start();
+
+    oidc.renew(renewed);
+
+    expect(TestBed.inject(Session).token()).toBe(renewed);
+    expect(new TokenStorage().get()).toBe(renewed);
+  });
+
+  it('drops a refresh token of the old login when a Keycloak token arrives', async () => {
+    new TokenStorage().setRefresh('legacy');
+    oidc.restore(REAL_TOKEN);
+
+    await start();
+
+    expect(new TokenStorage().getRefresh()).toBeNull();
+  });
+
+  it('leaves the session alone when Keycloak ends its own', async () => {
+    oidc.restore(REAL_TOKEN);
+    await start();
+
+    oidc.reset();
+
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+  });
+
+  it('does not follow Keycloak before the start', () => {
+    TestBed.inject(OidcSession);
+
+    oidc.renew(renewed);
+
+    expect(TestBed.inject(Session).token()).toBeNull();
+  });
+
+  it('lets the application start when the check fails', async () => {
+    new TokenStorage().set(REAL_TOKEN);
+    oidc.failCheck();
+
+    await expect(start()).resolves.toBeUndefined();
+
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+  });
+});
