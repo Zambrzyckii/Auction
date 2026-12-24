@@ -299,6 +299,7 @@ services:
       Oidc__AdminAddress: "http://keycloak:8080/auth/admin/realms/auctionserver"
       Oidc__TokenAddress: "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token"
       Oidc__AdminClientId: "api-service"
+      Oidc__ImportUsersOnStartup: "true"
       Vault__Enabled: "true"
       Vault__Address: "http://vault:8200"
       Vault__RoleIdFile: "/vault/credentials/role-id"

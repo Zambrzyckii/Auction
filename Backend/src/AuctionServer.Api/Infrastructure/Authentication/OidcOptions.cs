@@ -9,6 +9,7 @@ public sealed class OidcOptions
     public string TokenAddress { get; init; } = string.Empty;
     public string AdminClientId { get; init; } = string.Empty;
     public string AdminClientSecret { get; init; } = string.Empty;
+    public bool ImportUsersOnStartup { get; init; }
 
     public static OidcOptions Load(IConfiguration configuration)
     {

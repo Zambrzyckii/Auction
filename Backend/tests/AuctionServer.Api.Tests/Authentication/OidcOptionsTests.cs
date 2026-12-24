@@ -77,6 +77,17 @@ public class OidcOptionsTests
         Assert.Equal(TokenAddress, options.TokenAddress);
         Assert.Equal("api-service", options.AdminClientId);
         Assert.Equal("admin-client-secret", options.AdminClientSecret);
+        Assert.False(options.ImportUsersOnStartup);
+    }
+
+    [Fact]
+    public void Load_WhenImportUsersOnStartupIsSet_ShouldReturnIt()
+    {
+        var configuration = BuildConfiguration(ValidPairs(("ImportUsersOnStartup", "true")));
+
+        var options = OidcOptions.Load(configuration);
+
+        Assert.True(options.ImportUsersOnStartup);
     }
 
     [Theory]
