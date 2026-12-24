@@ -56,6 +56,7 @@ When the rollback fails as well, the script stops at that command and exits with
 
 - `api` runs the GHCR image tagged `IMAGE_TAG` instead of building `Backend/`, and exports no telemetry (`Observability__Enabled` is `false`).
 - `api` also expects the public issuer. `Oidc__Authority` is `https://auction-game.com/auth/realms/auctionserver`, while `Oidc__MetadataAddress` keeps the internal address from `compose.yaml`.
+- `api` inherits `Oidc__AdminAddress`, `Oidc__TokenAddress` and `Oidc__ImportUsersOnStartup` from `compose.yaml`, so the first deployment of this step imports the existing accounts into Keycloak. This has not happened yet. The api does not wait for Keycloak, and an import that fails runs again only at the next start ([operations.md](operations.md#the-startup-user-import)).
 - `keycloak` gets `KC_HOSTNAME` with the `https` address of the domain, so every token carries that issuer. `SPA_ORIGIN` and `SPA_DEV_ORIGIN` both point at the domain, so the realm holds no `localhost` redirect address. The realm import writes the two origins into the realm on the first start only ([operations.md](operations.md#keycloak-administration)).
 - `gateway` likewise runs its GHCR image tagged `IMAGE_TAG` instead of building `Frontend/`, so the host needs no Node toolchain.
 - `postgres` publishes no port and `gateway` publishes `127.0.0.1:8080` only, for the edge Caddy. Docker writes its own firewall rules, so a port published on all interfaces would be public even with the host firewall closed.
@@ -63,7 +64,7 @@ When the rollback fails as well, the script stops at that command and exits with
 - `otel-collector`, `prometheus`, `tempo` and `grafana` move behind the `observability` profile and start only with `--profile observability`.
 - `pgbackup` probes its health every 15 s instead of the image's 5 minutes, so `up --wait` does not stall on its first probe.
 - `restic` joins as a production-only service: once at start and then every 24 hours it copies the `pgbackups` and `seaweeddata` volumes to an off-host restic repository on Backblaze B2, encrypted client side, keeping 7 daily, 4 weekly and 6 monthly snapshots ([operations.md](operations.md#off-host-copies)).
-- `bots` leaves the `bots` profile (`profiles: !reset []`) and runs its GHCR image, so the production market always has the fleet. Its tag is `BOTS_IMAGE_TAG`, which stays the same until something in `Bots/` changes, so other deployments leave the container and its 100 sessions alone. Without that variable the tag falls back to `IMAGE_TAG`. The size is pinned to 100 in the override instead of the `BOTS_FLEET_SIZE` interpolation, so a stray `.env` on the host cannot resize it.
+- `bots` leaves the `bots` profile (`profiles: !reset []`) and runs its GHCR image, so the production market always has the fleet. Its tag is `BOTS_IMAGE_TAG`, which stays the same until something in `Bots/` changes, so other deployments leave the container and its 100 sessions alone. Without that variable the tag falls back to `IMAGE_TAG`. The size is pinned to 100 in the override instead of the `BOTS_FLEET_SIZE` interpolation, so a stray `.env` on the host cannot resize it. Since 2026-12-24 the fleet logs in through Keycloak and also mounts `keycloak-bots-client.secret`, which the host already holds for Keycloak. Whether the non-root `bots` user of the image can read the host's copy has not been checked.
 
 ## Secrets
 
@@ -103,7 +104,7 @@ The three secrets live in the GitHub environment `production`, not in the reposi
 - The rollback starts the previous commit with the images tagged by its sha and by its `Bots/` content, so it relies on every deployed commit coming from `main`, where CI pushes those images.
 - The deploy script on the host is a copy installed by hand, so a change of [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) takes effect only after step 3 of [Preparing a host](#preparing-a-host) is repeated.
 - Membership in the `docker` group is equivalent to root, so the forced command, not the group, is the security boundary of the deploy key.
-- The api does not wait for Keycloak. After a deployment that recreates both, a Keycloak token answers 401 until the api can fetch the realm keys ([infrastructure.md](infrastructure.md#oidc-provider)). No client uses such tokens yet.
+- The api does not wait for Keycloak. After a deployment that recreates both, a Keycloak token answers 401 until the api can fetch the realm keys ([infrastructure.md](infrastructure.md#oidc-provider)). Since 2026-12-24 the bot fleet uses such tokens, while players still use Identity's tokens. Registration and bot provisioning answer 503 while Keycloak does not answer the api.
 
 ## Related documents
 

@@ -56,6 +56,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 
 - `api` uruchamia obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Backend/` i nie eksportuje telemetrii (`Observability__Enabled` ma wartość `false`).
 - `api` oczekuje też publicznego wystawcy. `Oidc__Authority` ma wartość `https://auction-game.com/auth/realms/auctionserver`, a `Oidc__MetadataAddress` zachowuje adres wewnętrzny z `compose.yaml`.
+- `api` dziedziczy `Oidc__AdminAddress`, `Oidc__TokenAddress` i `Oidc__ImportUsersOnStartup` z `compose.yaml`, więc pierwsze wdrożenie tego kroku zaimportuje istniejące konta do Keycloaka. To się jeszcze nie wydarzyło. Api nie czeka na Keycloaka, a nieudany import uruchamia się ponownie dopiero przy kolejnym starcie ([operations.md](operations.md#import-użytkowników-przy-starcie)).
 - `keycloak` dostaje `KC_HOSTNAME` z adresem `https` domeny, więc każdy token niesie tego wystawcę. `SPA_ORIGIN` i `SPA_DEV_ORIGIN` wskazują oba na domenę, więc realm nie zawiera adresu przekierowania na `localhost`. Import realmu zapisuje oba adresy w realmie tylko przy pierwszym starcie ([operations.md](operations.md#administracja-keycloakiem)).
 - `gateway` analogicznie uruchamia swój obraz z GHCR z tagiem `IMAGE_TAG` zamiast budować `Frontend/`, więc host nie potrzebuje toolchaina Node.
 - `postgres` nie publikuje portu, a `gateway` publikuje tylko `127.0.0.1:8080`, dla krawędziowego Caddy'ego. Docker zapisuje własne reguły zapory, więc port opublikowany na wszystkich interfejsach byłby publiczny nawet przy zamkniętej zaporze hosta.
@@ -63,7 +64,7 @@ Gdy rollback też się nie uda, skrypt zatrzymuje się na tej komendzie i kończ
 - `otel-collector`, `prometheus`, `tempo` i `grafana` przechodzą za profil `observability` i startują tylko z `--profile observability`.
 - `pgbackup` sprawdza swoje zdrowie co 15 s zamiast co 5 minut z obrazu, więc `up --wait` nie utyka na pierwszej próbie.
 - `restic` dochodzi jako usługa tylko produkcyjna: raz na starcie, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do repozytorium restic poza hostem, na Backblaze B2, szyfrując po stronie klienta i trzymając 7 kopii dziennych, 4 tygodniowe i 6 miesięcznych ([operations.md](operations.md#kopie-poza-hostem)).
-- `bots` opuszcza profil `bots` (`profiles: !reset []`) i działa ze swojego obrazu GHCR, więc produkcyjny rynek zawsze ma flotę. Jego tag to `BOTS_IMAGE_TAG`, który nie zmienia się, dopóki nie zmieni się coś w `Bots/`, więc inne wdrożenia zostawiają w spokoju kontener i jego 100 sesji. Bez tej zmiennej tag wraca do `IMAGE_TAG`. Rozmiar jest przybity do 100 w nakładce zamiast interpolacji `BOTS_FLEET_SIZE`, żeby zabłąkany `.env` na hoście nie mógł go zmienić.
+- `bots` opuszcza profil `bots` (`profiles: !reset []`) i działa ze swojego obrazu GHCR, więc produkcyjny rynek zawsze ma flotę. Jego tag to `BOTS_IMAGE_TAG`, który nie zmienia się, dopóki nie zmieni się coś w `Bots/`, więc inne wdrożenia zostawiają w spokoju kontener i jego 100 sesji. Bez tej zmiennej tag wraca do `IMAGE_TAG`. Rozmiar jest przybity do 100 w nakładce zamiast interpolacji `BOTS_FLEET_SIZE`, żeby zabłąkany `.env` na hoście nie mógł go zmienić. Od 2026-12-24 flota loguje się przez Keycloaka i montuje też `keycloak-bots-client.secret`, który host ma już dla Keycloaka. Nie sprawdzono, czy nierootowy użytkownik `bots` z obrazu może odczytać kopię na hoście.
 
 ## Sekrety
 
@@ -103,7 +104,7 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 - Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha i zawartością jego `Bots/`, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
 - Skrypt wdrożenia na hoście to kopia zainstalowana ręcznie, więc zmiana [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) działa dopiero po powtórzeniu kroku 3 z [Przygotowania hosta](#przygotowanie-hosta).
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
-- Api nie czeka na Keycloaka. Po wdrożeniu, które odtwarza oba kontenery, token Keycloaka dostaje 401, dopóki api nie może pobrać kluczy realmu ([infrastructure.md](infrastructure.md#dostawca-oidc)). Żaden klient jeszcze takich tokenów nie używa.
+- Api nie czeka na Keycloaka. Po wdrożeniu, które odtwarza oba kontenery, token Keycloaka dostaje 401, dopóki api nie może pobrać kluczy realmu ([infrastructure.md](infrastructure.md#dostawca-oidc)). Od 2026-12-24 takich tokenów używa flota botów, a gracze nadal używają tokenów Identity. Rejestracja i provisioning bota odpowiadają 503, dopóki Keycloak nie odpowiada api.
 
 ## Powiązane dokumenty
 

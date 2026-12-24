@@ -2,19 +2,20 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/backend/identity.md](../../en/backend/identity.md)
 
-`AuctionServer.Modules.Identity` odpowiada za konta użytkowników: rejestrację, logowanie z JWT i rotowanym refresh tokenem, odświeżanie i wylogowanie tej sesji oraz chroniony kluczem API provisioning kont botów, wszystko pod `/api/users`. Publikuje jedno zdarzenie, `UserRegisteredEvent`, i żadnego nie konsumuje, więc ma outbox, ale nie ma inboxa.
+`AuctionServer.Modules.Identity` odpowiada za konta użytkowników: rejestrację, logowanie z JWT i rotowanym refresh tokenem, odświeżanie i wylogowanie tej sesji oraz chroniony kluczem API provisioning kont botów, wszystko pod `/api/users`. Publikuje jedno zdarzenie, `UserRegisteredEvent`, i żadnego nie konsumuje, więc ma outbox, ale nie ma inboxa. Od 2026-12-24, gdy `Oidc:Enabled` ma wartość true, każde nowe konto jest zapisywane także w Keycloaku, a komenda bez endpointu kopiuje konta, które już istnieją.
 
 ## Przegląd
 
 | Obszar | Pliki |
 |---|---|
 | Endpointy | [`Presentation/IdentityEndpoints.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Presentation/IdentityEndpoints.cs), rekordy żądań `RegisterRequest`, `LoginRequest`, `RefreshTokenRequest`, `RegisterBotRequest` |
-| Komendy | `Application/Commands/Register/`, `Application/Commands/Login/`, `Application/Commands/RefreshSession/`, `Application/Commands/Logout/`, `Application/Commands/RegisterBot/` (komenda, handler oraz, dla każdej komendy poza logowaniem, walidator) i `Application/Tokens/` (`JwtTokenFactory`, `RefreshTokenSecret`, `SessionTokensDto`) |
+| Komendy | `Application/Commands/Register/`, `Application/Commands/Login/`, `Application/Commands/RefreshSession/`, `Application/Commands/Logout/`, `Application/Commands/RegisterBot/`, `Application/Commands/ImportUsers/` (komenda, handler oraz, dla każdej komendy poza logowaniem i `ImportUsers`, walidator, a dla importu także `UserImportReportDto`) i `Application/Tokens/` (`JwtTokenFactory`, `RefreshTokenSecret`, `SessionTokensDto`) |
 | Zapytania | `Application/Queries/GetUserIdByEmail/` (zapytanie i handler, wysyłane tylko przez seeder konta testowego w hoście) |
+| Porty i opcje | `Application/Interfaces/IUserDirectory.cs`, `Application/Options/UserDirectoryOptions.cs` |
 | Domena | [`Domain/Entities/User.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Domain/Entities/User.cs), [`Domain/Entities/Role.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Domain/Entities/Role.cs), `Domain/Entities/RefreshToken.cs`, `Domain/Exceptions/IdentityException.cs` |
-| Infrastruktura | `Persistence/` (`IdentityDbContext`, `AuthRepository`, `RefreshTokenRepository`, `Migrations/`), `Configuration/` (`IdentityConfiguration`, `RefreshTokenConfiguration`, `OutboxMessageConfiguration`) |
+| Infrastruktura | `Persistence/` (`IdentityDbContext`, `AuthRepository`, `RefreshTokenRepository`, `Migrations/`), `Configuration/` (`IdentityConfiguration`, `RefreshTokenConfiguration`, `OutboxMessageConfiguration`), `UserDirectory/` (`KeycloakUserDirectory`, `NoOpUserDirectory` oraz, w `Request/`, klasy opisujące JSON Keycloaka) |
 
-[`IdentityModuleExtensions.AddIdentityModule`](../../../Backend/src/AuctionServer.Modules.Identity/IdentityModuleExtensions.cs) rejestruje `IdentityDbContext` z Npgsql, `IAuthRepository` i `IRefreshTokenRepository` jako scoped i współdzielony hosted service `OutboxProcessor<IdentityDbContext>` przez `AddOutboxProcessor`; `MapIdentityEndpoints` mapuje grupę tras. Sama walidacja bearera JWT i schemat `ApiKey` żyją w hoście, zobacz [README.md](README.md).
+[`IdentityModuleExtensions.AddIdentityModule`](../../../Backend/src/AuctionServer.Modules.Identity/IdentityModuleExtensions.cs) rejestruje `IdentityDbContext` z Npgsql, `IAuthRepository` i `IRefreshTokenRepository` jako scoped i współdzielony hosted service `OutboxProcessor<IdentityDbContext>` przez `AddOutboxProcessor`; `MapIdentityEndpoints` mapuje grupę tras. Sama walidacja bearera JWT i schemat `ApiKey` żyją w hoście, zobacz [README.md](README.md). Trzecim parametrem `AddIdentityModule` jest `UserDirectoryOptions`. Gdy jego `Enabled` ma wartość true, metoda rejestruje opcje jako singleton, a przez `AddHttpClient` rejestruje `KeycloakUserDirectory` jako implementację `IUserDirectory`, z limitem czasu 10 s. W przeciwnym razie rejestruje jako singleton `NoOpUserDirectory`, który niczego nie zapisuje, a na `UserExistsAsync` odpowiada false.
 
 ## Uruchomienie
 
@@ -34,6 +35,13 @@ Migracje leżą w [`Infrastructure/Persistence/Migrations/`](../../../Backend/sr
 | `Jwt:Key` | podpisywanie tokenów HMAC-SHA256; klucz krótszy niż 32 znaki sprawia, że logowanie z poprawnymi danymi rzuca `MissingConfigurationException` (500), a brak klucza wywraca każde żądanie wcześniej, w konfiguracji bearera w hoście | [`JwtTokenFactory`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Tokens/JwtTokenFactory.cs), czytany przez `IConfiguration` |
 | `Jwt:Issuer`, `Jwt:Audience` | claimy `iss` i `aud` wystawianych tokenów (domyślnie `AuctionServer`, `AuctionServer.Client`) | `JwtTokenFactory` i walidacja bearera w hoście |
 | `Bots:ApiKey` | wartość `X-Api-Key` spełniająca politykę `BotProvisioning` na `POST /api/users/bots` | `ApiKeyAuthenticationHandler` w hoście |
+| `Oidc:Enabled` | `true` wybiera `KeycloakUserDirectory`, `false` (wartość domyślna) wybiera `NoOpUserDirectory` | `OidcOptions` w hoście, przekazywane dalej jako `UserDirectoryOptions.Enabled` |
+| `Oidc:AdminAddress` | admin API realmu, kontami zarządza się pod `{AdminAddress}/users` | `OidcOptions`, przekazywane dalej jako `UserDirectoryOptions.AdminAddress` |
+| `Oidc:TokenAddress` | skąd adapter pobiera swój token serwisowy | `OidcOptions`, przekazywane dalej jako `UserDirectoryOptions.TokenAddress` |
+| `Oidc:AdminClientId`, `Oidc:AdminClientSecret` | dane klienta, na które wydawany jest ten token serwisowy | `OidcOptions`, przekazywane dalej jako `UserDirectoryOptions.ClientId` i `ClientSecret` |
+| `Oidc:ImportUsersOnStartup` | razem z `Oidc:Enabled` wysyła `ImportUsersCommand` raz przy starcie, domyślnie `false` | `OidcOptions`, czytane przez `UserImportExtensions` w hoście |
+
+Moduł sam nie czyta żadnego klucza `Oidc`. Host ładuje je do [`OidcOptions`](../../../Backend/src/AuctionServer.Api/Infrastructure/Authentication/OidcOptions.cs), a [`ModulesExtensions.AddModules`](../../../Backend/src/AuctionServer.Api/Infrastructure/Modules/ModulesExtensions.cs) kopiuje potrzebne modułowi wartości do `UserDirectoryOptions`. Gdy `Oidc:Enabled` ma wartość true, oba adresy muszą być bezwzględnymi adresami http lub https, a id i sekret klienta nie mogą być puste, inaczej start się nie powiedzie.
 
 Czasy życia tokenów to stałe w `JwtTokenFactory`, wspólne dla logowania i odświeżenia: `PlayerTokenLifetime` to 15 minut, a `BotTokenLifetime` to 24 godziny, wybierane według roli użytkownika.
 
@@ -43,7 +51,7 @@ Czasy życia tokenów to stałe w `JwtTokenFactory`, wspólne dla logowania i od
 |---|---|---|
 | `Id` | `integer` | klucz główny, kolumna identity |
 | `PublicUserId` | `uuid` | generowany przez `Guid.NewGuid()`; id niesione w tokenie i kopiowane przez pozostałe moduły; bez indeksu |
-| `Email` | `varchar(64)` | unikalny; nazwa logowania |
+| `Email` | `varchar(64)` | unikalny; nazwa logowania. Od 2026-12-24 rejestracja i provisioning botów zapisują go małymi literami, a wyszukiwania porównują `lower("Email")`, więc wielkość liter nie ma znaczenia. Starsze wiersze zachowują swoją wielkość liter. Indeks unikalny nie obsługuje tych wyszukiwań |
 | `PasswordHash` | `text` | hash BCrypt (`BCrypt.Net.BCrypt.HashPassword`) |
 | `Username` | `varchar(32)` | unikalny od 2026-11-14; walidatory dopuszczają najwyżej 30 znaków |
 | `Name`, `Surname` | `varchar(32)` | walidatory dopuszczają najwyżej 30 znaków |
@@ -87,21 +95,43 @@ Handler JWT bearer uwierzytelnia domyślnie każde żądanie, a schemat `ApiKey`
 
 `RefreshSessionCommandHandler` hashuje przedstawioną wartość i ładuje wiersz po `TokenHash`. Nieznany hash, wygasły token albo token użytkownika, który już nie istnieje, kończy się 400. Token już unieważniony liczy się jako ponowne użycie, więc każdy aktywny token jego `FamilyId` zostaje unieważniony jednym `ExecuteUpdateAsync` przed 400, a zarówno prawowity klient, jak i ktokolwiek odtworzył starą wartość, musi zalogować się ponownie. W pozostałych przypadkach najpierw powstaje JWT, przedstawiony wiersz zostaje unieważniony, dochodzi następca z tym samym `FamilyId` i świeżym siedmiodniowym oknem, unieważnione lub wygasłe wiersze użytkownika utworzone dawniej niż `RefreshToken.Lifetime` temu są usuwane, a wszystko zapisuje się raz. `LogoutCommandHandler` unieważnia tylko przedstawiony token, gdy jest aktywny, a w każdym innym przypadku wraca po cichu, bo nieaktualny token przy wylogowaniu to wyścig dwóch kart, nie atak.
 
-`RegisterCommandValidator` i `RegisterBotCommandValidator` stosują te same reguły: poprawny adres e-mail; hasło o długości od 8 do 64 znaków i najwyżej 72 bajtów UTF-8, bo BCrypt pomija każdy bajt po 72., z małą literą, wielką literą, cyfrą i znakiem specjalnym; `Username`, `Name` i `Surname` o długości najwyżej 30 znaków; `Birthday` wcześniejsze niż dzisiaj (UTC). Oba handlery najpierw pytają `DoesUserWithThisEmailExists` i `DoesUserWithThisUsernameExists`, a potem polegają na indeksach unikalnych: [`AuthRepository.AddUserWithOutboxAsync`](../../../Backend/src/AuctionServer.Modules.Identity/Infrastructure/Persistence/AuthRepository.cs) odczytuje nazwę naruszonego constraintu i zamienia naruszenie na ten sam błąd `This email is taken` lub `This username is taken`.
+`RegisterCommandValidator` i `RegisterBotCommandValidator` stosują te same reguły: poprawny adres e-mail; hasło o długości od 8 do 64 znaków i najwyżej 72 bajtów UTF-8, bo BCrypt pomija każdy bajt po 72., z małą literą, wielką literą, cyfrą i znakiem specjalnym; `Username`, `Name` i `Surname` o długości najwyżej 30 znaków; `Birthday` wcześniejsze niż dzisiaj (UTC). `RegisterCommandHandler` najpierw pyta `DoesUserWithThisEmailExists` i `DoesUserWithThisUsernameExists`. `RegisterBotCommandHandler` zamiast pierwszego pytania ładuje użytkownika przez `GetUserByEmailAsync`, a potem zadaje drugie. Oba traktują indeksy unikalne jako ostatnie zabezpieczenie. [`AuthRepository.AddUserWithOutboxAsync`](../../../Backend/src/AuctionServer.Modules.Identity/Infrastructure/Persistence/AuthRepository.cs) odczytuje nazwę naruszonego constraintu i zamienia naruszenie na ten sam błąd `This email is taken` lub `This username is taken`.
+
+Od 2026-12-24 oba handlery zapisują konto także w Keycloaku przez `IUserDirectory` ([ADR-019](../adr/019-identity-writes-accounts-to-keycloak.md)). Najpierw zamieniają e-mail na małe litery. Konto w Keycloaku powstaje, zanim zostaną zapisane użytkownik i jego wiersz outboxa. Gdy ten zapis rzuci wyjątek, handler usuwa konto z Keycloaka z `CancellationToken.None` i rzuca wyjątek dalej. Te dwa zapisy nie są jedną transakcją. Jeśli usuwanie też rzuci wyjątek, zastępuje on pierwotny, a konto w Keycloaku zostaje.
+
+Dla e-maila, który ma już użytkownika, `RegisterBotCommandHandler` może odtworzyć konto bota w Keycloaku. Woła `CreateUserAsync` tylko wtedy, gdy ten użytkownik ma rolę `Bot`, a `BCrypt.Verify` przyjmuje podane hasło, i ignoruje konto, które już tam jest. Potem jak dotąd odpowiada 409 `This email is taken`. Przy innej roli albo złym haśle niczego w Keycloaku nie dotyka.
+
+W Keycloaku e-mail jest zarówno `username`, jak i `email`, atrybut `publicUserId` przechowuje `PublicUserId`, rola staje się jedną grupą (`/User`, `/Bot` lub `/Admin`) i jest jeden credential z hasłem. `KeycloakUserDirectory` pobiera token serwisowy przez client credentials przy każdym wywołaniu admin API i żadnego nie cache'uje. Błąd transportu albo przekroczenie limitu 10 s kończy się 503. Odpowiedź 409 przy tworzeniu kończy się 409 `This email is taken`, a istniejące konto nigdy nie jest przejmowane. Każdy inny status błędu kończy się 500 `Unhandled error occurred`. Żądanie anulowane przez wołającego nie jest zamieniane na 503. Żaden test nie zatrzymuje Keycloaka w działającym stacku, więc 503 jest sprawdzone tylko w testach adaptera i handlerów. Gdy `Oidc` jest wyłączone, nic nie trafia do Keycloaka.
 
 | Status | Komunikat | Kiedy |
 |---|---|---|
 | 400 | `Invalid credentials provided` | nieznany e-mail lub złe hasło; komunikat jest ten sam w obu przypadkach |
 | 400 | `Invalid refresh token` | `/refresh` z nieznanym, unieważnionym lub wygasłym tokenem albo dla usuniętego użytkownika, przy czym unieważniony token najpierw unieważnia całą swoją rodzinę |
 | 401 | puste ciało | `POST /api/users/bots` bez poprawnego `X-Api-Key`; sam JWT bota też jest odrzucany |
-| 409 | `This email is taken` | e-mail istnieje (wstępne sprawdzenie lub indeks unikalny) |
+| 409 | `This email is taken` | e-mail istnieje (wstępne sprawdzenie lub indeks unikalny) albo Keycloak ma już dla niego konto |
 | 409 | `This username is taken` | username istnieje (wstępne sprawdzenie lub indeks unikalny), od 2026-11-14 |
 | 409 | `Data corrupted, try again` | dwie rotacje tego samego tokenu w tej samej chwili, przegranemu nie zgadza się `Version` w `SaveChangesAsync` |
 | 500 | `Server configuration error` | logowanie z poprawnymi danymi lub odświeżenie z poprawnym tokenem, gdy `Jwt:Key` jest krótszy niż 32 znaki; bez klucza każde żądanie zawodzi wcześniej z `Unhandled error occurred` |
+| 503 | `Registration is temporarily unavailable` | rejestracja lub provisioning bota, gdy `Oidc` jest włączone, a Keycloak nie odpowiada (błąd transportu lub limit 10 s) |
 
 Token wystawiany przez `JwtTokenFactory` to JWT podpisany `HmacSha256Signature`, którego claimy to `ClaimTypes.Name` = e-mail, `ClaimTypes.NameIdentifier` = `PublicUserId` i `ClaimTypes.Role` = `UserRoles.ToString()`, z `Issuer`, `Audience` i `Expires` z konfiguracji oraz czasem życia zależnym od roli. Sam JWT nigdy nie jest unieważniany i jest ważny do wygaśnięcia, więc wylogowanie działa dla wywołań API najpóźniej po 15 minutach. Wylogowanie albo wykryte ponowne użycie unieważnia refresh token, a z nim możliwość uzyskania kolejnego JWT.
 
-Od 2026-12-23 host przyjmuje także tokeny wydawane przez Keycloaka, gdy jego sekcja `Oidc` jest włączona ([README.md](README.md#pipeline-żądania)). Identity żadnego z nich nie wydaje i żaden klient jeszcze takiego nie przedstawia. Token Keycloaka dociera do endpointów z tymi samymi trzema claimami, bo realm zapisuje `nameid`, `unique_name` i `role`, czyli nazwy, pod którymi niesie je token z `JwtTokenFactory`. Jego `sub` to własny identyfikator użytkownika w Keycloaku. Framework domyślnie mapuje zarówno `sub`, jak i `nameid` na `NameIdentifier`, więc dla tych tokenów host usuwa mapowanie `sub` i odrzuca token bez `nameid`. Bez tego token zawierający tylko `sub` dotarłby do endpointów z obcym identyfikatorem w miejscu `PublicUserId`. Realm i jego klientów opisuje [infrastructure.md](../infrastructure.md#dostawca-oidc).
+Od 2026-12-23 host przyjmuje także tokeny wydawane przez Keycloaka, gdy jego sekcja `Oidc` jest włączona ([README.md](README.md#pipeline-żądania)). Identity żadnego z nich nie wydaje. Od 2026-12-24 flota botów przedstawia takie tokeny, a gracze nadal przedstawiają tokeny Identity. Token Keycloaka dociera do endpointów z tymi samymi trzema claimami, bo realm zapisuje `nameid`, `unique_name` i `role`, czyli nazwy, pod którymi niesie je token z `JwtTokenFactory`. Jego `sub` to własny identyfikator użytkownika w Keycloaku. Framework domyślnie mapuje zarówno `sub`, jak i `nameid` na `NameIdentifier`, więc dla tych tokenów host usuwa mapowanie `sub` i odrzuca token bez `nameid`. Bez tego token zawierający tylko `sub` dotarłby do endpointów z obcym identyfikatorem w miejscu `PublicUserId`. Realm i jego klientów opisuje [infrastructure.md](../infrastructure.md#dostawca-oidc).
+
+### Import kont
+
+`ImportUsersCommand` kopiuje konta z Identity do Keycloaka. Nie ma endpointu ani walidatora. Hosted service [`UserImporter`](../../../Backend/src/AuctionServer.Api/Infrastructure/UserImport/UserImporter.cs) z hosta wysyła ją raz przy starcie, gdy `Oidc:Enabled` i `Oidc:ImportUsersOnStartup` mają wartość true. Compose ustawia oba, a `compose.production.yaml` żadnego nie nadpisuje.
+
+Handler czyta użytkowników przez `GetUsersReadOnlyAsync`, więc użytkownicy usunięci miękko są pomijani. Pomija też użytkownika, którego `publicUserId` Keycloak już ma. Dla pozostałych `ImportUserAsync` wysyła jako credential zapisany hash BCrypt i jego work factor. Provider BCrypt w Keycloaku weryfikuje ten hash, więc nikt nie musi ustawiać nowego hasła.
+
+| Część `UserImportReportDto` | Zawartość |
+|---|---|
+| `Imported` | liczba utworzonych kont |
+| `AlreadyPresent` | liczba użytkowników, których Keycloak już miał |
+| `Conflicting` | `PublicUserId` każdego użytkownika, którego e-mail należy do innego konta w Keycloaku |
+| `Rejected` | `PublicUserId` każdego użytkownika z nieczytelnym hashem albo takiego, przy którego tworzeniu Keycloak odpowiedział statusem błędu |
+
+Keycloak, który nie odpowiada, zatrzymuje przebieg. Nieudane wyszukanie użytkownika też go zatrzymuje, bo chronione jest tylko tworzenie. `UserImporter` loguje cztery liczby na poziomie Information, id użytkowników konfliktowych i odrzuconych na poziomie Warning, a nieudany przebieg na poziomie Error. Nieudany przebieg nigdy nie zatrzymuje hosta i nie jest ponawiany przed następnym startem. Import nie został jeszcze uruchomiony na hoście produkcyjnym. Ruszy przy pierwszym wdrożeniu po merge.
 
 ## Zdarzenia
 
@@ -122,6 +152,12 @@ Zdarzenie konsumują trzy moduły, jak pokazuje mapa adresatów w [`IntegrationE
 - Każdy token niesie `FamilyId` logowania, z którego pochodzi, a ponowne przedstawienie unieważnionego tokenu unieważnia całą rodzinę, co wyłapuje skradzioną wartość odtworzoną po prawowitej rotacji.
 - Termin przesuwa się, bo rotacja wydaje następcę ze świeżym siedmiodniowym oknem, więc aktywny użytkownik nigdy nie loguje się ponownie, a siedem dni bezczynności kończy sesję.
 - Martwe wiersze czyści sam handler rotacji, tylko dla rotującego użytkownika, gdy są starsze niż `RefreshToken.Lifetime`, więc tabela zostaje mała bez usługi w tle.
+- Identity pozostaje właścicielem kont i zapisuje kopię każdego w Keycloaku przez port `IUserDirectory`, więc handlery nic nie wiedzą o Keycloaku, a `Oidc:Enabled` może go wyłączyć. Najpierw zapisywany jest Keycloak, a po nieudanym zapisie użytkownika konto jest sprzątane ([ADR-019](../adr/019-identity-writes-accounts-to-keycloak.md)).
+- Odpowiedź 409 z Keycloaka przy rejestracji to zawsze `This email is taken`. Przejęcie konta pozwoliłoby drugiemu żądaniu z podwójnego wysłania nadpisać konto pierwszego.
+- Istniejące konta są importowane przy starcie API, za flagą `Oidc:ImportUsersOnStartup`, więc wdrożenie nie wymaga ręcznego kroku na hoście, a raport trafia do logu kontenera.
+- Import pyta `UserExistsAsync`, zanim utworzy konto. Bez tego 409 znaczyłoby zarówno konto zaimportowane wcześniej, jak i e-mail zajęty przez inne konto.
+- Nie ma raportu kont w Keycloaku, które nie mają użytkownika w Identity. Pominięto go 2026-12-24.
+- W `Infrastructure/UserDirectory/` na wierzchu leżą tylko implementacje portu, a klasy opisujące JSON Keycloaka trafiają do `Request/`.
 
 ## Powiązane dokumenty
 

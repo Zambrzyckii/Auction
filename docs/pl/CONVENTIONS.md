@@ -25,6 +25,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 ## 3. Konwencje kodu
 
 - Jeden moduł to jeden `.csproj` z `Presentation/`, `Application/`, `Domain/` i `Infrastructure/`; host podpina go przez `Add<Name>Module` i `Map<Name>Endpoints`.
+- W folderze zdolności pod `Infrastructure/` na wierzchu leżą tylko implementacje portu. Klasy opisujące JSON zewnętrznej usługi trafiają do podfolderu `Request`.
 - Każdy moduł referencuje `AuctionServer.Shared.Integration` dla kontraktów oraz `AuctionServer.Shared.Infrastructure` dla implementacji outboxa i inboxa (Profiles używa go tylko dla inboxa). Moduły nigdy nie referencują się nawzajem i nigdy nie odpytują tabel innego modułu.
 - Zdarzenia integracyjne to typy `record` z `Guid EventId` jako pierwszym parametrem, rejestrowane po nazwie w `IntegrationEventTypes`; `Id` wiersza outboxa to `EventId` zdarzenia.
 - Wyjątki domenowe to klasy zagnieżdżone w jednym statycznym kontenerze na moduł (`AuctionExceptions`, `WalletExceptions`, `InventoryException`, `IdentityException`) dziedziczącym po `AppException(message, statusCode)`; endpointy nie zawierają try/catch.
@@ -43,7 +44,8 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 - Każdy moduł ma jeden projekt xUnit z testami offline (`Application/`, `Domain/`, `Infrastructure/`) i namespace `IntegrationTests/`, który działa na PostgreSQL uruchamianym przez Testcontainers (`postgres:16-alpine` przez wspólną stałą `TestDatabase.Image`), nigdy na zamockowanej bazie.
 - Fixtury integracyjne to fixtury kolekcji o nazwie `<Module>PostgresFixture`; testy na poziomie API używają `WebApplicationFactory<Program>` (`CustomApi`).
 - Metody testowe mają nazwy `Method_WhenCondition_ShouldResult` i układ arrange, act, assert.
-- CI działa przy każdym pushu i pull requeście do `main`. `build` kompiluje solucję, `unit-tests` uruchamia testy offline Auctions, `integration-tests` całą resztę poza suitą smoke, `smoke-tests` suitę smoke z `Api.Tests`, `gateway-config` uruchamia `nginx -t` na konfiguracji gatewaya dev i edge, `compose-config` waliduje `compose.yaml` osobno i z nakładką produkcyjną, `compose-keycloak` stawia stack z Compose i woła api tokenem Keycloaka, `frontend` buduje Angulara i uruchamia Vitest, `bots` uruchamia ruff i pytest, a `image` buduje trzy obrazy i publikuje je tylko przy pushu do `main`. `deploy` następuje przy pushu i czeka na wszystkie pozostałe, a każdy job musi przejść.
+- CI działa przy każdym pushu i pull requeście do `main`. `build` kompiluje solucję, `unit-tests` uruchamia testy offline Auctions, `integration-tests` całą resztę poza suitą smoke, `smoke-tests` suitę smoke z `Api.Tests`, `gateway-config` uruchamia `nginx -t` na konfiguracji gatewaya dev i edge, `compose-config` waliduje `compose.yaml` osobno i z nakładką produkcyjną, `compose-keycloak` stawia stack z Compose i uruchamia skrypty sprawdzające Keycloaka, `frontend` buduje Angulara i uruchamia Vitest, `bots` uruchamia ruff i pytest, a `image` buduje trzy obrazy i publikuje je tylko przy pushu do `main`. `deploy` następuje przy pushu i czeka na wszystkie pozostałe, a każdy job musi przejść.
+- Nowy krok workflow woła plik skryptu, zamiast nieść wielolinijkowy shell w pliku workflow. Część starszych kroków w `ci.yml` i `perf.yml` nadal trzyma swój shell na miejscu.
 
 ## 5. Konfiguracja i sekrety
 

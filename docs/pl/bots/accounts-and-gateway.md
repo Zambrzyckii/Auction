@@ -10,9 +10,9 @@ Każdy bot to zwykłe konto, które flota przy każdym starcie tworzy albo odnaj
 |---|---|
 | [`fleet/identity.py`](../../../Bots/src/auction_bots/fleet/identity.py) | `fingerprint`, `derive_identity`, `BotIdentity`, `BotSession`, `provision_or_login` i `read_jwt_claims` |
 | [`fleet/registry.py`](../../../Bots/src/auction_bots/fleet/registry.py) | `FleetRegistry`, zbiór id użytkowników floty |
-| [`api/client.py`](../../../Bots/src/auction_bots/api/client.py) | `GatewayClient`, protokół `MarketApi`, typowane błędy i `ClientStats` |
+| [`api/client.py`](../../../Bots/src/auction_bots/api/client.py) | `GatewayClient`, `TokenEndpoint`, protokół `MarketApi`, typowane błędy i `ClientStats` |
 | [`api/budget.py`](../../../Bots/src/auction_bots/api/budget.py) | `TokenBucket` i `LoginGate` |
-| [`api/models.py`](../../../Bots/src/auction_bots/api/models.py) | DTO, zamrożone modele pydantic z aliasami camelCase |
+| [`api/models.py`](../../../Bots/src/auction_bots/api/models.py) | DTO, zamrożone modele pydantic z aliasami camelCase poza `TokenGrant` |
 
 ## Tożsamość
 
@@ -30,7 +30,7 @@ Pole hasła ma `repr=False`, więc `BotIdentity` wypisana w logu go nie pokazuje
 
 ## Provisioning i logowanie
 
-`provision_or_login` zawsze woła najpierw `POST /api/users/bots` z kluczem w nagłówku `X-Api-Key`, a potem loguje. Klient rozstrzyga, co znaczy 409, po tekście komunikatu, a host sprawdza email przed nazwą użytkownika w [`RegisterBotCommandHandler`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Commands/RegisterBot/RegisterBotCommandHandler.cs), dlatego restart zawsze ląduje w pierwszym wierszu.
+`provision_or_login` zawsze woła najpierw `POST /api/users/bots` z kluczem w nagłówku `X-Api-Key`, a potem loguje. Logowanie to password grant na token endpoincie Keycloaka przez gateway. `GatewayClient.login` wysyła formularz z `grant_type=password`, `client_id`, `client_secret`, `username` (email bota) i `password` na `/auth/realms/auctionserver/protocol/openid-connect/token`. Ścieżka i id klienta `bots` pochodzą z `[oidc]` w `bots.toml`, a skąd pochodzi sekret, mówi [operations.md](operations.md). Klient rozstrzyga, co znaczy 409, po tekście komunikatu, a host sprawdza email przed nazwą użytkownika w [`RegisterBotCommandHandler`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Commands/RegisterBot/RegisterBotCommandHandler.cs), dlatego restart zawsze ląduje w pierwszym wierszu.
 
 | Odpowiedź wywołania provisioningu | Wynik |
 |---|---|
@@ -39,7 +39,9 @@ Pole hasła ma `repr=False`, więc `BotIdentity` wypisana w logu go nie pokazuje
 | 409 z `username` w komunikacie (`UsernameTaken`) | `provision_or_login` zwraca `None`, a `run` pomija bota na czas życia procesu |
 | każdy inny `ApiError` | `run` loguje ostrzeżenie ze statusem i pomija bota |
 
-Pominięty bot jest zaznaczany w rejestrze przez `skip`, więc `FleetRegistry.complete` nadal może stać się prawdziwe, a `run` loguje ostrzeżenie, gdy tak nie jest. Odpowiedź logowania to `LoginResponse`, w którym `refresh_token` jest opcjonalny, bo host daje botowi tylko JWT i pozwala mu żyć 24 godziny (`BotTokenLifetime` w [`JwtTokenFactory.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Tokens/JwtTokenFactory.cs)). `read_jwt_claims` bierze id użytkownika z `nameid`, a wygaśnięcie z `exp`, bez sprawdzania podpisu, a wynikiem jest `BotSession`.
+Po każdym z dwóch pierwszych wierszy bot ma też konto w Keycloaku. Przy 201 host utworzył je, zanim zapisał użytkownika. Przy 409 dla emaila host najpierw tworzy brakujące konto w Keycloaku, gdy zapisany użytkownik ma rolę `Bot` i hasło się zgadza. Gdy host nie może się połączyć z Keycloakiem, provisioning odpowiada 503 i bot w ogóle nie dochodzi do żądania tokenu.
+
+Pominięty bot jest zaznaczany w rejestrze przez `skip`, więc `FleetRegistry.complete` nadal może stać się prawdziwe, a `run` loguje ostrzeżenie, gdy tak nie jest. Z odpowiedzi Keycloaka czytany jest tylko `access_token`, przez `TokenGrant`, a `login` zwraca go jako `LoginResponse`, w którym `refresh_token` zostaje `None`. Klient `bots` w [`realm.json`](../../../Infrastructure/keycloak/realm.json) ma `use.refresh.tokens` ustawione na `false`, a `access.token.lifespan` na 86400 sekund, więc token żyje 24 godziny. `read_jwt_claims` bierze id użytkownika z `nameid`, a wygaśnięcie z `exp`, bez sprawdzania podpisu, a wynikiem jest `BotSession`. Token Keycloaka niesie oba claimy, więc harmonogram ponownego logowania się nie zmienia.
 
 `BotSession` niesie też `relogin_at`, moment 60 minut plus do 30 losowych minut przed wygaśnięciem. Nic tego nie czyta. Bot loguje się ponownie dopiero po 401, przez `_authorized` w [`agent.py`](../../../Bots/src/auction_bots/fleet/agent.py), które woła domknięcie `relogin` zbudowane w `app.py`. To domknięcie powtarza `provision_or_login`, zapisuje nową sesję we współdzielonej mapie `sessions` i rzuca `ApiUnavailable(503)`, gdy wynikiem jest `None`.
 
@@ -49,11 +51,11 @@ Pominięty bot jest zaznaczany w rejestrze przez `skip`, więc `FleetRegistry.co
 
 ## GatewayClient
 
-`GatewayClient` implementuje protokół `MarketApi` i przepuszcza każde wywołanie przez `_send`. Klient ma timeout 10 sekund, a `ClientStats` liczy `requests`, `rate_limited`, `conflicts` i `unavailable` oraz pamięta czas ostatniej odpowiedzi. Każdy obrót pętli w `_send` wykonuje te kroki.
+`GatewayClient` implementuje protokół `MarketApi` i przepuszcza każde wywołanie przez `_send`. Klient ma timeout 10 sekund, a `ClientStats` liczy `requests`, `rate_limited`, `conflicts` i `unavailable` oraz pamięta czas ostatniej odpowiedzi. Konstruktor wymaga `TokenEndpoint`, zamrożonej dataclass ze ścieżką tokenu, id klienta i sekretem klienta, której `repr` pomija sekret. Każdy obrót pętli w `_send` wykonuje te kroki.
 
-1. Gdy wywołanie jest oznaczone `through_login_gate`, co dotyczy tylko `provision_bot` i `login`, czeka na `LoginGate`.
+1. Gdy wywołanie jest oznaczone `through_login_gate`, co dotyczy tylko `provision_bot` i `login`, czeka na `LoginGate`. Żądanie tokenu z `login` przechodzi więc przez bramkę.
 2. Czeka na jedno z 20 miejsc dla żądań w toku, a potem pobiera jeden token z kubełka żądań.
-3. Wysyła żądanie z tokenem bearer albo dodatkowymi nagłówkami. Każda odpowiedź, także 502, przesuwa `last_response_at`. Miejsce jest znów wolne, zanim zacznie się czekanie na ponowienie.
+3. Wysyła żądanie z tokenem bearer albo dodatkowymi nagłówkami. `login` wysyła formularz, a każde inne ciało to JSON. Każda odpowiedź, także 502, przesuwa `last_response_at`. Miejsce jest znów wolne, zanim zacznie się czekanie na ponowienie.
 4. Błąd transportu albo status 500 i wyżej liczy się jako niedostępność i ponawia po 1, 2 i 4 sekundach, a czwarta porażka rzuca `ApiUnavailable`. Gdy czwartą porażką jest błąd transportu, klient loguje `gateway unreachable` z klasą błędu.
 5. 429 liczy się jako ograniczenie tempa i ponawia do 3 razy po czasie z nagłówka `Retry-After`, albo po 1 sekundzie, gdy go brak lub nie jest liczbą, a potem rzuca `RateLimited`.
 6. Każdy inny status 400 i wyżej rzuca typowany błąd, a 409 jest najpierw liczone w `conflicts`.
@@ -96,9 +98,9 @@ Kubełek żądań ogranicza, ile żądań startuje na sekundę, a miejsca w toku
 |---|---|---|---|
 | `authenticated` | adres, dla żądań z nagłówkiem `Authorization` | 60 na sekundę | każde wywołanie `/api/` z tokenem bearer, zapas 120 |
 | `anonymous` | adres, dla żądań bez tego nagłówka | 20 na sekundę | każde wywołanie `/api/` bez niego, zapas 40 |
-| `login` | adres | 1 na sekundę | tylko `/api/users/login` i `/api/users/register`, zapas 5 |
+| `login` | adres | 1 na sekundę | tylko `/api/users/login`, `/api/users/register`, token endpoint Keycloaka i jego strony `login-actions`, zapas 5 |
 
-Kubełek 45 na sekundę jest poniżej 60 dla wywołań uwierzytelnionych, a tam trafia prawie cały ruch floty. Wywołania bez tokena bearer wpadają do strefy anonimowej, o czym kubełek nie wie. Resynchronizacja `GET /api/auctions` jest jednym takim wywołaniem, raz na minutę, a `POST /api/users/bots` niesie `X-Api-Key` i żadnego nagłówka `Authorization`, więc też jest anonimowe i nie leży w strefie logowania. Bramka 1,2 sekundy na provisioningu jest zatem własnym wyborem floty, a bramka trzyma provisioning i logowanie razem na nie więcej niż około 0,83 wywołania na sekundę, poniżej 1 na sekundę strefy logowania.
+Kubełek 45 na sekundę jest poniżej 60 dla wywołań uwierzytelnionych, a tam trafia prawie cały ruch floty. Wywołania bez tokena bearer wpadają do strefy anonimowej, o czym kubełek nie wie. Resynchronizacja `GET /api/auctions` jest jednym takim wywołaniem, raz na minutę, a `POST /api/users/bots` niesie `X-Api-Key` i żadnego nagłówka `Authorization`, więc też jest anonimowe i nie leży w strefie logowania. Bramka 1,2 sekundy na provisioningu jest zatem własnym wyborem floty, a bramka trzyma provisioning i logowanie razem na nie więcej niż około 0,83 wywołania na sekundę, poniżej 1 na sekundę strefy logowania. Żądanie tokenu należy do tej strefy, bo jego location w `server-common.conf` stosuje strefę `login` i żadnej innej.
 
 ## Używane API
 
@@ -106,19 +108,19 @@ Protokół `MarketApi` ma 17 metod, a flota woła 15 z nich.
 
 | Obszar | Wywołania |
 |---|---|
-| konta | `POST /api/users/bots`, `POST /api/users/login` |
+| konta | `POST /api/users/bots`, `POST /auth/realms/auctionserver/protocol/openid-connect/token` (Keycloak) |
 | portfel | `GET /api/wallets/{id}`, `POST /api/wallets/funds` (tylko rola bota) |
 | inwentarz | `GET /api/inventory`, `POST /api/inventory/items` (tylko rola bota), `POST /api/inventory/{id}/sell` |
 | aukcje | `GET /api/auctions?limit=`, `GET /api/auctions/mine`, `POST /api/auctions`, `POST /api/auctions/{id}/bid` |
 | magazyny | `GET /api/warehouses?limit=`, `GET /api/warehouses/{id}`, `POST /api/warehouses/{id}/join`, `POST /api/warehouses/{id}/bids` |
 | zdefiniowane, nieużywane przez flotę | `get_auction` (woła je tylko [`live_probe.py`](../../../Bots/scripts/live_probe.py)) i `leave_warehouse` |
 
-DTO w `models.py` dziedziczą po `CamelModel`, który mapuje pola snake_case na aliasy camelCase, zamraża instancję i ignoruje nieznane pola, a `UtcDatetime` traktuje datę bez strefy jako UTC. Zdarzenia feedu używają innej klasy bazowej z aliasami PascalCase, zobacz [market-feed.md](market-feed.md).
+DTO w `models.py` dziedziczą po `CamelModel`, który mapuje pola snake_case na aliasy camelCase, zamraża instancję i ignoruje nieznane pola, a `UtcDatetime` traktuje datę bez strefy jako UTC. `TokenGrant` jest wyjątkiem. To zwykły zamrożony model pydantic, który ignoruje nieznane pola, bo Keycloak nazywa pole `access_token`. Zdarzenia feedu używają innej klasy bazowej z aliasami PascalCase, zobacz [market-feed.md](market-feed.md).
 
 ## Powiązane dokumenty
 
 - [README.md](README.md) - przegląd floty i jej znane luki.
 - [trading.md](trading.md) - agenci, którzy używają klienta i kubełka sag.
-- [operations.md](operations.md) - dwa sekrety i nadpisania ze środowiska.
+- [operations.md](operations.md) - trzy sekrety i nadpisania ze środowiska.
 - [../backend/identity.md](../backend/identity.md) - polityka `BotProvisioning` i czasy życia tokenów.
 - [../infrastructure.md](../infrastructure.md) - gateway i jego limity.

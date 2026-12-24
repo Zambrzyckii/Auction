@@ -52,11 +52,11 @@ Odłożone celowo, bez rozpoczętej pracy:
 
 Rozpoczęte i nieukończone:
 
-- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a api przyjmuje jej tokeny, podczas gdy Identity, boty i klient Angular nadal używają własnoręcznych ([infrastructure.md](infrastructure.md#dostawca-oidc)).
+- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a api przyjmuje jej tokeny, a od 2026-12-24 Identity zapisuje w niej swoje konta i flota botów tam się loguje. Przed nami krok trzeci, w którym klient Angular loguje się przez Keycloaka, a wydawanie tokenów przez Identity i `Jwt:Key` znikają ([infrastructure.md](infrastructure.md#dostawca-oidc)).
 
 ## 5. Co istnieje dziś
 
-- Identity: rejestracja, logowanie, JWT z claimem roli, provisioning botów kluczem API, miękko usuwani użytkownicy, BCrypt.
+- Identity: rejestracja, logowanie, JWT z claimem roli, provisioning botów kluczem API, miękko usuwani użytkownicy, BCrypt, konta zapisywane w Keycloaku.
 - Wallets: automatyczny portfel ze skonfigurowanymi środkami startowymi, doładowanie tylko dla botów, blokowanie, odblokowywanie i wydawanie środków, przelewy między graczami z append-only historią, rozliczenie z inboxem i outboxem.
 - Auctions: tworzenie jako `Pending` do czasu blokady przedmiotu przez Inventory, lista, szczegóły i historia ofert przez Dapper, licytacja z ochroną anty-snajperską, zamykanie w tle, outbox z ponowieniami i martwymi wiadomościami, inbox.
 - Inventory: przedmioty z cenami zależnymi od rzadkości, crafting, sprzedaż do sklepu, konfigurowalny pakiet startowy przy rejestracji, blokowanie i przenoszenie przedmiotów dla aukcji, inbox i outbox.
@@ -84,9 +84,9 @@ Tego samego dnia właściciel zdecydował, że przed startem frontendu Angular b
 6. **Kasyno** z prostymi zabawowymi grami jak ruletka i blackjack (średnie, weszło 2026-10-17 jako moduł Casino: pieniądze z portfela wymieniane 1:1 na żetony, ruletka europejska i blackjack z przewagą kasyna zmierzoną symulacją, wypłaty wyłączone z obrotu, więc kasyno nie karmi bramek banku i lombardu; pierwszy ciągły zlew pieniędzy, bilansujący punkty 4 i 5).
 7. **Profile użytkowników**: znajomi, avatar, podpięte prawdziwe konta społecznościowe i opcja profilu prywatnego, który ukrywa wszystko poza zdjęciem profilowym (średnie, dotyka danych osobowych, więc prywatność jest częścią projektu od początku; dostarczone 2026-10-22 jako moduł Profiles z poziomami graczy napędzanymi obrotem i nagrodami poza konfiguracją, awatarami w SeaweedFS, kontami społecznościowymi per platforma, znajomymi z zaproszeniami do wojen magazynowych i prezentami gotówkowymi przez otwarty endpoint przelewów; opcja profilu prywatnego weszła tego samego dnia, ukrywając przed obcymi wszystko poza nazwą i awatarem, podczas gdy właściciel i zaakceptowani znajomi zachowują pełny widok).
 
-Po nich nic nie jest planowane.
+Po nich nie jest planowana żadna funkcja rozgrywki.
 
-- Skryptowe boty rynkowe weszły na `main` 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), a przejście UI/UX w pixel arcie nad frontendem, wymieniane tu do 2026-11-29, weszło tego dnia po pracy na gałęzi `ui-ux` od 2026-11-17 (zobacz [CHANGELOG.md](CHANGELOG.md)). Ciągłe wdrażanie weszło 2026-11-21, a publiczny start za brzegowym Caddy 2026-12-04 (zobacz [deployment.md](deployment.md)). Jedyne otwarte cele to dwa odłożone z sekcji [4](#4-docelowy-system).
+- Skryptowe boty rynkowe weszły na `main` 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), a przejście UI/UX w pixel arcie nad frontendem, wymieniane tu do 2026-11-29, weszło tego dnia po pracy na gałęzi `ui-ux` od 2026-11-17 (zobacz [CHANGELOG.md](CHANGELOG.md)). Ciągłe wdrażanie weszło 2026-11-21, a publiczny start za brzegowym Caddy 2026-12-04 (zobacz [deployment.md](deployment.md)). Jedyne otwarte cele to odłożony deployment na Kubernetes i krok trzeci prac nad Keycloakiem, oba z sekcji [4](#4-docelowy-system).
 
 RabbitMQ, wymieniany tu do 2026-11-04, wszedł tego dnia jako transport zdarzeń za `IIntegrationEventPublisher` z rynkowym exchange'em tylko do konsumpcji dla botów (zobacz [ADR-013](adr/013-rabbitmq-transport.md)). Frontend Angular, wymieniany tu do 2026-11-10, wszedł tego dnia jako widoki MVP na istniejącym API (zobacz [frontend/navigation.md](frontend/navigation.md)). Widoki dla pozostałych modułów, wymieniane tu do 2026-11-14, weszły tego dnia na tym samym API (zobacz [frontend/navigation.md](frontend/navigation.md)). Braki API z kanałem push na Server-Sent Events, wymieniane tu do 2026-11-15, weszły tego dnia z klientem Angular, który je konsumuje (zobacz [frontend/data-flow.md](frontend/data-flow.md) i [ADR-016](adr/016-server-sent-events-push.md)). Przejście UI/UX nie czekało na boty, biegło na własnej gałęzi od 2026-11-17 i weszło 2026-11-29 (zobacz [DECISIONS.md](DECISIONS.md)).
 

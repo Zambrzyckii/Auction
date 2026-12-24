@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../en/operations.md](../en/operations.md)
 
-Praktyczne procedury uruchamiania stacku compose. Pliki sekretów, cykl życia dev-vaulta bez reseedera, ćwiczenie unseal, backupy bazy i ćwiczenie odtwarzania zostały przećwiczone na żywym stacku 2026-11-04. Przywracanie martwych wierszy outboxa przyszło z hardeningiem z 2026-11-07, flota botów 2026-11-19, a reseeder vaulta i kopie poza hostem 2026-12-04, więc przebieg z 2026-11-04 ich nie obejmował. Procedury Keycloaka doszły 2026-12-23. CI przy każdym pushu wykonuje wywołanie `kcadm`, utworzenie użytkownika i drugi start na istniejącej bazie, a nic poza tym nie było w nich uruchamiane ręcznie.
+Praktyczne procedury uruchamiania stacku compose. Pliki sekretów, cykl życia dev-vaulta bez reseedera, ćwiczenie unseal, backupy bazy i ćwiczenie odtwarzania zostały przećwiczone na żywym stacku 2026-11-04. Przywracanie martwych wierszy outboxa przyszło z hardeningiem z 2026-11-07, flota botów 2026-11-19, a reseeder vaulta i kopie poza hostem 2026-12-04, więc przebieg z 2026-11-04 ich nie obejmował. Procedury Keycloaka doszły 2026-12-23, a import użytkowników przy starcie 2026-12-24. CI przy każdym pushu wykonuje wywołanie `kcadm`, utworzenie użytkownika, drugi start na istniejącej bazie i import przy starcie, a nic poza tym nie było w nich uruchamiane ręcznie.
 
 ## Pliki sekretów
 
@@ -12,7 +12,7 @@ Git ignoruje cały katalog poza generatorem i szablonami `*.example`.
 
 Stack konsumuje te pliki na trzy sposoby.
 
-- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token. Keycloak czyta cztery, hasło swojej bazy, hasło administratora bootstrap i dwa sekrety klientów, a `keycloak-db-init` czyta hasło PostgreSQL i hasło bazy Keycloaka.
+- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token. Keycloak czyta cztery, hasło swojej bazy, hasło administratora bootstrap i dwa sekrety klientów, a `keycloak-db-init` czyta hasło PostgreSQL i hasło bazy Keycloaka. Flota botów czyta trzy, klucz API botów, hasło RabbitMQ i sekret klienta `bots`.
 - Zwykłe montowania read-only dla dwóch plików pochodnych. PgBouncer dostaje `pgbouncer-userlist.txt` jako swój `auth_file`, RabbitMQ dostaje `rabbitmq-defaults.conf` jako wpis `conf.d` (obraz twardo odrzuca zmienną `RABBITMQ_DEFAULT_PASS_FILE`, więc plik konfiguracyjny to wspierana droga).
 - `vault-init` czyta te same pliki i seeduje sekrety aplikacji do OpenBao pod `secret/auction/api`.
 
@@ -24,9 +24,10 @@ Cztery pliki Keycloaka zachowują się inaczej, bo trzy z tych wartości Keycloa
 |---|---|---|
 | `keycloak-db-password.secret` | przy każdym starcie, `keycloak-db-init` ustawia z niego hasło roli | edytuj plik, potem `docker compose up -d --force-recreate keycloak-db-init keycloak` |
 | `keycloak-admin-password.secret` | przez Keycloaka tylko przy pierwszym starcie na pustej bazie, gdy tworzy administratora bootstrap, oraz przez każde wywołanie `kcadm` | zmień hasło w Keycloaku, potem wpisz tę samą wartość do pliku |
-| `keycloak-api-client.secret`, `keycloak-bots-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie, a pierwszy także przez `vault-init` jako `Oidc:AdminClientSecret` | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem zaseeduj vault ponownie i zrestartuj api jak przy każdym sekrecie aplikacji |
+| `keycloak-api-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie oraz przez `vault-init` jako `Oidc:AdminClientSecret` | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem zaseeduj vault ponownie i zrestartuj api jak przy każdym sekrecie aplikacji |
+| `keycloak-bots-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie oraz przez flotę botów przy każdym starcie | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem `docker compose --profile bots up -d --force-recreate bots` |
 
-Sama edycja pliku zostawia Keycloaka na starej wartości. Żadna z tych rotacji nie była jeszcze ćwiczona. Pliku `keycloak-bots-client.secret` nie czyta na razie żadna usługa poza Keycloakiem.
+Sama edycja pliku zostawia Keycloaka na starej wartości. Żadna z tych rotacji nie była jeszcze ćwiczona. Nie sprawdzono, czy nierootowy użytkownik `bots` z obrazu produkcyjnego może odczytać kopię `keycloak-bots-client.secret` na hoście produkcyjnym.
 
 ## Cykl życia deweloperskiego vaulta
 
@@ -75,11 +76,34 @@ docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycl
 EOF
 ```
 
-Realm odrzuca użytkownika bez `publicUserId`. Grupa nadaje rolę, `/User`, `/Bot` albo `/Admin`. Dopóki Identity samo nie zakłada kont, tak utworzony użytkownik istnieje tylko w Keycloaku. Api przyjmuje jego token, a żaden moduł nie zna tego `publicUserId`.
+Realm odrzuca użytkownika bez `publicUserId`. Grupa nadaje rolę, `/User`, `/Bot` albo `/Admin`. Od 2026-12-24 Identity samo zakłada konta w Keycloaku, a użytkownik utworzony ręcznie przez `kcadm` nadal istnieje tylko w Keycloaku. Api przyjmuje jego token, a żaden moduł nie zna tego `publicUserId`.
 
 Keycloak importuje `Infrastructure/keycloak/realm.json` tylko wtedy, gdy realm nie istnieje. Późniejsza edycja pliku trafia do nowego, pustego stacku i nigdzie więcej. Na działającym realmie wprowadź tę samą zmianę przez `kcadm.sh update realms/auctionserver -s <klucz>=<wartość>` i utrzymuj plik w zgodzie z realmem.
 
 CI wykonuje wywołanie `get` i tworzenie użytkownika przy każdym pushu, w jobie `compose-keycloak`. Żadne z nich nie było jeszcze uruchomione na hoście produkcyjnym, gdzie adres publiczny nie jest `localhost`. Gdy hasło administratora przepadnie, `kc.sh bootstrap-admin user` tworzy nowego tymczasowego administratora, co również nie było ćwiczone.
+
+## Import użytkowników przy starcie
+
+Od 2026-12-24 api przenosi do Keycloaka każde konto Identity, którego tam jeszcze nie ma. Robi to raz przy każdym starcie, dopóki `Oidc__ImportUsersOnStartup` ma wartość `true`, a ustawia ją `compose.yaml`. Konta usunięte miękko są pomijane. Wynik jest w logu api.
+
+```
+docker compose logs api
+```
+
+Zakończony przebieg loguje `User import finished with ... imported, ... already present, ... conflicting and ... rejected`.
+
+| Liczba | Znaczenie |
+|---|---|
+| imported | konta założone w Keycloaku przez ten przebieg |
+| already present | konta, które Keycloak już ma pod tym samym `publicUserId` |
+| conflicting | konta, których e-mail należy do innego konta w Keycloaku |
+| rejected | konta, których hasha hasła nie da się odczytać albo które Keycloak odrzucił |
+
+Gdy któraś z dwóch ostatnich jest większa od zera, linia ostrzeżenia wymienia wartości `PublicUserId`. Te dwie linie zaczynają się od `Users whose email belongs to another directory account` i `Users the directory rejected`.
+
+Linia błędu `Importing users into the user directory failed` oznacza, że przebieg przerwał się przed końcem, najczęściej dlatego, że Keycloak nie odpowiedział, co potwierdza linia `Keycloak did not answer` obok. Api działa dalej i nie ponawia próby. Import uruchomi się ponownie przy kolejnym starcie, więc poczekaj, aż `docker compose ps keycloak` pokaże `healthy`, i wykonaj `docker compose restart api`. Api nie czeka na Keycloaka, więc start, który podnosi oba, może skończyć się tą linią.
+
+CI odtwarza w ten sposób jedno usunięte konto w jobie `compose-keycloak`. Import nie był jeszcze uruchomiony na hoście produkcyjnym.
 
 ## Backupy bazy danych
 
@@ -135,7 +159,7 @@ Osiem tabel outboxa to `OutboxMessages` (Auctions), `IdentityOutboxMessages`, `W
 
 ## Uruchamianie floty botów
 
-Flota botów rynkowych to usługa Compose `bots` za profilem `bots`, więc zwykłe `docker compose up -d` nigdy jej nie startuje. Nakładka produkcyjna wyjmuje usługę z profilu i przybija flotę do 100, więc wdrożony stack zawsze ją uruchamia ([deployment.md](deployment.md#nakładka-produkcyjna)). `docker compose --profile bots up -d --build bots` buduje `Bots/Dockerfile` i startuje 100 botów, `BOTS_FLEET_SIZE=10 docker compose --profile bots up -d bots` startuje mniejszą flotę na laptop, `docker compose logs -f bots` pokazuje linie JSON z jednym `fleet summary` na minutę, a `docker compose --profile bots stop bots` ją zatrzymuje. Flota montuje ten sam `bots-api-key.secret`, który api czyta jako `Bots:ApiKey`, oraz `rabbitmq-password.secret`. Ponowne uruchomienie `gen-secrets.sh` rotuje klucz, a następny start provisionuje nową flotę kont, bo tożsamości zawierają fingerprint klucza, podczas gdy stare konta zostają w bazie z portfelami i przedmiotami. Nie uruchamiaj razem profili `bots` i `loadtest`: oba dzielą budżet gatewaya na adres, a progi k6 były mierzone bez floty. Sonda na żywo `Bots/scripts/live_probe.py` sprawdza działającą flotę od początku do końca, zobacz [bots/operations.md](bots/operations.md).
+Flota botów rynkowych to usługa Compose `bots` za profilem `bots`, więc zwykłe `docker compose up -d` nigdy jej nie startuje. Nakładka produkcyjna wyjmuje usługę z profilu i przybija flotę do 100, więc wdrożony stack zawsze ją uruchamia ([deployment.md](deployment.md#nakładka-produkcyjna)). `docker compose --profile bots up -d --build bots` buduje `Bots/Dockerfile` i startuje 100 botów, `BOTS_FLEET_SIZE=10 docker compose --profile bots up -d bots` startuje mniejszą flotę na laptop, `docker compose logs -f bots` pokazuje linie JSON z jednym `fleet summary` na minutę, a `docker compose --profile bots stop bots` ją zatrzymuje. Flota montuje ten sam `bots-api-key.secret`, który api czyta jako `Bots:ApiKey`, plik `rabbitmq-password.secret` oraz, od 2026-12-24, `keycloak-bots-client.secret`, którym loguje się w Keycloaku. Ponowne uruchomienie `gen-secrets.sh` rotuje klucz, a następny start provisionuje nową flotę kont, bo tożsamości zawierają fingerprint klucza, podczas gdy stare konta zostają w bazie z portfelami i przedmiotami. Nie uruchamiaj razem profili `bots` i `loadtest`: oba dzielą budżet gatewaya na adres, a progi k6 były mierzone bez floty. Sonda na żywo `Bots/scripts/live_probe.py` sprawdza działającą flotę od początku do końca, zobacz [bots/operations.md](bots/operations.md).
 
 ## Rozwiązywanie problemów
 
@@ -150,3 +174,5 @@ Flota botów rynkowych to usługa Compose `bots` za profilem `bots`, więc zwyk�
 | token Keycloaka dostaje 401 zaraz po restarcie | api nie mogło jeszcze pobrać kluczy realmu z Keycloaka | poczekaj, aż `docker compose ps keycloak` pokaże `healthy`, api pobierze klucze ponownie przy późniejszym żądaniu |
 | `/auth/admin/` odpowiada 404 w przeglądarce | gateway nie wystawia konsoli administracyjnej | użyj `kcadm`, zob. [Administracja Keycloakiem](#administracja-keycloakiem) |
 | `kcadm` odrzuca logowanie administratora | plik nie zawiera już hasła, które Keycloak zapisał przy pierwszym starcie | przywróć starą wartość w `keycloak-admin-password.secret` albo utwórz nowego administratora przez `kc.sh bootstrap-admin user` |
+| rejestracja odpowiada 503 `Registration is temporarily unavailable` | Keycloak nie odpowiada api, więc nie da się założyć konta, a provisioning bota odpowiada tak samo | sprawdź `docker compose ps keycloak` i poszukaj `Keycloak did not answer` w `docker compose logs api`, potem wystartuj Keycloaka albo poczekaj, aż pokaże `healthy` |
+| boty logują przy starcie `bot NNN provisioning failed` | pole `status` wskazuje przyczynę. 503 to wiersz powyżej, 500 może oznaczać, że `keycloak-api-client.secret` nie zgadza się z realmem, a 4xx znaczy, że api albo Keycloak odrzuciły bota, więc porównaj `bots-api-key.secret` z tym, co api odczytało z vaulta, a `keycloak-bots-client.secret` z realmem | usuń przyczynę, przy niezgodności uzgodnij obie wartości ([Pliki sekretów](#pliki-sekretów)), potem `docker compose --profile bots up -d --force-recreate bots`, bo pominięty bot nie wraca przed restartem floty |

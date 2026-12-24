@@ -52,11 +52,11 @@ Parked on purpose, with no work started:
 
 Started and not finished:
 
-- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack and the api accepts its tokens, while Identity, the bots and the Angular client still use the hand-rolled ones ([infrastructure.md](infrastructure.md#oidc-provider)).
+- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack and the api accepts its tokens, and since 2026-12-24 Identity writes its accounts to it and the bot fleet logs in there. Step three is ahead, in which the Angular client logs in through Keycloak and Identity's token issuing and `Jwt:Key` go away ([infrastructure.md](infrastructure.md#oidc-provider)).
 
 ## 5. What exists today
 
-- Identity: registration, login, JWT with a role claim, bot provisioning with an API key, soft-deleted users, BCrypt.
+- Identity: registration, login, JWT with a role claim, bot provisioning with an API key, soft-deleted users, BCrypt, accounts written to Keycloak.
 - Wallets: automatic wallet with configured starting funds, bot-only top-up, lock, unlock and spend of funds, player-to-player transfers with an append-only history, settlement with an inbox and an outbox.
 - Auctions: creation as `Pending` until Inventory locks the item, listing, detail and bid history through Dapper, bidding with anti-sniping, background closing, outbox with retry and dead letters, inbox.
 - Inventory: items with rarity-based prices, crafting, selling to the shop, a configurable starter pack on registration, locking and transferring items for auctions, inbox and outbox.
@@ -84,9 +84,9 @@ Later the same day the owner decided to keep growing the backend with gameplay f
 6. **Casino** with simple playful games such as roulette and blackjack (medium, shipped 2026-10-17 as the Casino module: wallet money exchanged 1:1 for chips, european roulette and blackjack with the house edge measured by simulation, cash-outs excluded from the turnover so the casino cannot feed the bank and pawnshop gates; the first continuous money sink, balancing items 4 and 5).
 7. **User profiles**: friends, avatar, linked real-world social accounts and a private-profile option that hides everything except the profile picture (medium, touches personal data, so privacy is part of the design from the start; shipped 2026-10-22 as the Profiles module with turnover-driven player levels paying configured-free rewards, avatars in SeaweedFS, per-platform social links, friends with warehouse-war invites and cash gifts through the open transfers endpoint; the private-profile option followed the same day, hiding everything except the username and the avatar from strangers while the owner and accepted friends keep the full view).
 
-Nothing is planned after these.
+No gameplay feature is planned after these.
 
-- The scripted market bots shipped on `main` on 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), and the pixel-art UI/UX pass over the frontend, listed here until 2026-11-29, shipped that day after running on branch `ui-ux` since 2026-11-17 (see [CHANGELOG.md](CHANGELOG.md)). Continuous deployment followed on 2026-11-21 and the public launch behind the edge Caddy on 2026-12-04 (see [deployment.md](deployment.md)). The only open targets are the two parked ones in [section 4](#4-target-system).
+- The scripted market bots shipped on `main` on 2026-11-19 ([ADR-018](adr/018-scripted-market-bots.md)), and the pixel-art UI/UX pass over the frontend, listed here until 2026-11-29, shipped that day after running on branch `ui-ux` since 2026-11-17 (see [CHANGELOG.md](CHANGELOG.md)). Continuous deployment followed on 2026-11-21 and the public launch behind the edge Caddy on 2026-12-04 (see [deployment.md](deployment.md)). The only open targets are the parked Kubernetes deployment and step three of the Keycloak work, both in [section 4](#4-target-system).
 
 RabbitMQ, listed here until 2026-11-04, shipped that day as the event transport behind `IIntegrationEventPublisher` with the consume-only market exchange for the bots (see [ADR-013](adr/013-rabbitmq-transport.md)). The Angular frontend, listed here until 2026-11-10, shipped that day as the MVP views over the existing API (see [frontend/navigation.md](frontend/navigation.md)). The views for the remaining modules, listed here until 2026-11-14, shipped that day on the same API (see [frontend/navigation.md](frontend/navigation.md)). The API gaps with the push channel over Server-Sent Events, listed here until 2026-11-15, shipped that day with the Angular client consuming them (see [frontend/data-flow.md](frontend/data-flow.md) and [ADR-016](adr/016-server-sent-events-push.md)). The UI/UX pass no longer waited for the bots, ran on its own branch from 2026-11-17 and shipped on 2026-11-29 (see [DECISIONS.md](DECISIONS.md)).
 

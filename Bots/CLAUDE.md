@@ -28,8 +28,8 @@ docker compose --profile bots stop bots
 
 - Policy functions under `src/auction_bots/fleet/policies/` and the director's `control_step`
   are pure. They decide from their arguments only, with no IO and no real clock.
-- Secrets never reach logs, repr, files or chat. That covers the API key, the AMQP password
-  and the derived bot passwords.
+- Secrets never reach logs, repr, files or chat. That covers the API key, the AMQP password,
+  the Keycloak client secret and the derived bot passwords.
 - Every HTTP request goes through one `GatewayClient` with one shared `TokenBucket` kept below
   the gateway rate limit. Logins and provisioning also pass the `LoginGate`.
 - Every account outside the fleet registry counts as human.
