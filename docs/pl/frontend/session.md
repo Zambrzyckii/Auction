@@ -2,7 +2,7 @@
 
 > Wersja polska. Angielski odpowiednik 1:1: [../../en/frontend/session.md](../../en/frontend/session.md)
 
-Klient utrzymuje gracza zalogowanego, trzymając w `localStorage` krótko żyjący JWT i rotowany refresh token, odnawiając parę przed wygaśnięciem JWT i doklejając JWT do każdego wywołania API. Ten rozdział opisuje magazyn tokenów, sygnały `Session`, ciche odświeżanie z blokadą między kartami, interceptor HTTP, guard tras oraz formularze logowania i rejestracji. Stronę serwerową tego samego przepływu opisują [ADR-017](../adr/017-refresh-token-rotation.md) i [identity.md](../backend/identity.md).
+Klient utrzymuje gracza zalogowanego, trzymając w `localStorage` krótko żyjący JWT i rotowany refresh token, odnawiając parę przed wygaśnięciem JWT i doklejając JWT do każdego wywołania API. Ten rozdział opisuje magazyn tokenów, sygnały `Session`, ciche odświeżanie z blokadą między kartami, interceptor HTTP, guard tras oraz formularze logowania i rejestracji. Stronę serwerową tego samego przepływu opisują [ADR-020](../adr/020-keycloak-issues-session-tokens.md) i [identity.md](../backend/identity.md). Od 2026-12-25 Keycloak wydaje i rotuje oba tokeny za tymi samymi trzema trasami, a w kliencie nic się nie zmieniło.
 
 ## Przegląd
 
@@ -45,7 +45,7 @@ Parę zmieniają trzy akcje.
 
 ## Ciche odświeżanie
 
-JWT żyje 15 minut (`JwtTokenFactory.PlayerTokenLifetime` w [`JwtTokenFactory.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Tokens/JwtTokenFactory.cs)), a `SessionRefresher` odnawia go przed tym terminem. Powstaje raz, bo `App` wstrzykuje go w konstruktorze, i od razu woła `ensureFresh()`, żeby złapać token, który wygasł, gdy strona była zamknięta.
+JWT żyje 15 minut (`accessTokenLifespan` w [`realm.json`](../../../Infrastructure/keycloak/realm.json)), a `SessionRefresher` odnawia go przed tym terminem. Powstaje raz, bo `App` wstrzykuje go w konstruktorze, i od razu woła `ensureFresh()`, żeby złapać token, który wygasł, gdy strona była zamknięta.
 
 Diagram pokazuje jedno wywołanie `ensureFresh()` od trzech możliwych wywołujących aż po jego możliwe wyniki.
 
@@ -116,5 +116,6 @@ Wylogowują trzy miejsca, górny pasek w `App`, strona `Hub` i `HubStrip`. Każd
 - [README.md](README.md) - przegląd frontendu.
 - [data-flow.md](data-flow.md) - jak błędy API, polling i strumień push korzystają z sesji.
 - [navigation.md](navigation.md) - trasy chronione przez guard i przekierowania wokół logowania.
-- [../adr/017-refresh-token-rotation.md](../adr/017-refresh-token-rotation.md) - dlaczego refresh tokeny rotują i co robi serwer przy ponownym użyciu.
+- [../adr/017-refresh-token-rotation.md](../adr/017-refresh-token-rotation.md) - dlaczego klient odświeża po cichu. Strona serwerowa tej decyzji jest zastąpiona.
+- [../adr/020-keycloak-issues-session-tokens.md](../adr/020-keycloak-issues-session-tokens.md) - skąd od 2026-12-25 pochodzą tokeny i co powoduje ponownie użyty refresh token.
 - [../backend/identity.md](../backend/identity.md) - endpointy Identity, które woła sesja.

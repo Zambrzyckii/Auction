@@ -52,11 +52,11 @@ Odłożone celowo, bez rozpoczętej pracy:
 
 Rozpoczęte i nieukończone:
 
-- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a api przyjmuje jej tokeny, a od 2026-12-24 Identity zapisuje w niej swoje konta i flota botów tam się loguje. Przed nami krok trzeci, w którym klient Angular loguje się przez Keycloaka, a wydawanie tokenów przez Identity i `Jwt:Key` znikają ([infrastructure.md](infrastructure.md#dostawca-oidc)).
+- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a od 2026-12-24 Identity zapisuje w niej swoje konta i flota botów tam się loguje. Od 2026-12-25 jest jedynym wystawcą. Trasy sesji Identity proszą ją o tokeny, a własne wydawanie tokenów przez Identity i `Jwt:Key` zniknęły ([ADR-020](adr/020-keycloak-issues-session-tokens.md), [infrastructure.md](infrastructure.md#dostawca-oidc)). Przed nami wciąż są porządki, które usuną nieużywaną tabelę refresh tokenów, hash hasła i import kont.
 
 ## 5. Co istnieje dziś
 
-- Identity: rejestracja, logowanie, JWT z claimem roli, provisioning botów kluczem API, miękko usuwani użytkownicy, BCrypt, konta zapisywane w Keycloaku.
+- Identity: rejestracja, trasy sesji oparte na Keycloaku, provisioning botów kluczem API, miękko usuwani użytkownicy, BCrypt, konta zapisywane w Keycloaku.
 - Wallets: automatyczny portfel ze skonfigurowanymi środkami startowymi, doładowanie tylko dla botów, blokowanie, odblokowywanie i wydawanie środków, przelewy między graczami z append-only historią, rozliczenie z inboxem i outboxem.
 - Auctions: tworzenie jako `Pending` do czasu blokady przedmiotu przez Inventory, lista, szczegóły i historia ofert przez Dapper, licytacja z ochroną anty-snajperską, zamykanie w tle, outbox z ponowieniami i martwymi wiadomościami, inbox.
 - Inventory: przedmioty z cenami zależnymi od rzadkości, crafting, sprzedaż do sklepu, konfigurowalny pakiet startowy przy rejestracji, blokowanie i przenoszenie przedmiotów dla aukcji, inbox i outbox.

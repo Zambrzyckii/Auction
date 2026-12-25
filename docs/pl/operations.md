@@ -12,13 +12,13 @@ Git ignoruje cały katalog poza generatorem i szablonami `*.example`.
 
 Stack konsumuje te pliki na trzy sposoby.
 
-- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token. Keycloak czyta cztery, hasło swojej bazy, hasło administratora bootstrap i dwa sekrety klientów, a `keycloak-db-init` czyta hasło PostgreSQL i hasło bazy Keycloaka. Flota botów czyta trzy, klucz API botów, hasło RabbitMQ i sekret klienta `bots`.
+- Sekrety plikowe compose montowane pod `/run/secrets`. PostgreSQL i Redis czytają stamtąd swoje hasła, a wszystkie trzy kontenery vaulta czytają deweloperski root token. Keycloak czyta pięć, hasło swojej bazy, hasło administratora bootstrap i trzy sekrety klientów, a `keycloak-db-init` czyta hasło PostgreSQL i hasło bazy Keycloaka. Flota botów czyta trzy, klucz API botów, hasło RabbitMQ i sekret klienta `bots`.
 - Zwykłe montowania read-only dla dwóch plików pochodnych. PgBouncer dostaje `pgbouncer-userlist.txt` jako swój `auth_file`, RabbitMQ dostaje `rabbitmq-defaults.conf` jako wpis `conf.d` (obraz twardo odrzuca zmienną `RABBITMQ_DEFAULT_PASS_FILE`, więc plik konfiguracyjny to wspierana droga).
 - `vault-init` czyta te same pliki i seeduje sekrety aplikacji do OpenBao pod `secret/auction/api`.
 
 Aby zrotować hasło infrastruktury, zmień jego plik `.secret`, uruchom ponownie `gen-secrets.sh` dla odświeżenia plików pochodnych, odtwórz dotkniętą usługę i zrestartuj api (trzyma w pamięci wartości odczytane z vaulta). Wyjątkiem jest PostgreSQL, jego katalog danych pamięta hasło z pierwszej inicjalizacji, więc zmiana wymaga `docker volume rm proj_pgdata` (dane dev przepadają) albo ręcznego `ALTER ROLE`.
 
-Cztery pliki Keycloaka zachowują się inaczej, bo trzy z tych wartości Keycloak kopiuje przy pierwszym starcie do własnej bazy.
+Pięć plików Keycloaka zachowuje się inaczej, bo cztery z tych wartości Keycloak kopiuje przy pierwszym starcie do własnej bazy.
 
 | Plik | Kiedy jest czytany | Jak go później zmienić |
 |---|---|---|
@@ -26,6 +26,7 @@ Cztery pliki Keycloaka zachowują się inaczej, bo trzy z tych wartości Keycloa
 | `keycloak-admin-password.secret` | przez Keycloaka tylko przy pierwszym starcie na pustej bazie, gdy tworzy administratora bootstrap, oraz przez każde wywołanie `kcadm` | zmień hasło w Keycloaku, potem wpisz tę samą wartość do pliku |
 | `keycloak-api-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie oraz przez `vault-init` jako `Oidc:AdminClientSecret` | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem zaseeduj vault ponownie i zrestartuj api jak przy każdym sekrecie aplikacji |
 | `keycloak-bots-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie oraz przez flotę botów przy każdym starcie | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem `docker compose --profile bots up -d --force-recreate bots` |
+| `keycloak-login-client.secret` | przez Keycloaka tylko w imporcie realmu przy pierwszym starcie oraz przez `vault-init` jako `Oidc:LoginClientSecret` | zmień sekret klienta w realmie przez `kcadm`, wpisz tę samą wartość do pliku, potem zaseeduj vault ponownie i zrestartuj api jak przy każdym sekrecie aplikacji |
 
 Sama edycja pliku zostawia Keycloaka na starej wartości. Żadna z tych rotacji nie była jeszcze ćwiczona. Nie sprawdzono, czy nierootowy użytkownik `bots` z obrazu produkcyjnego może odczytać kopię `keycloak-bots-client.secret` na hoście produkcyjnym.
 
@@ -80,6 +81,30 @@ Realm odrzuca użytkownika bez `publicUserId`. Grupa nadaje rolę, `/User`, `/Bo
 
 Keycloak importuje `Infrastructure/keycloak/realm.json` tylko wtedy, gdy realm nie istnieje. Późniejsza edycja pliku trafia do nowego, pustego stacku i nigdzie więcej. Na działającym realmie wprowadź tę samą zmianę przez `kcadm.sh update realms/auctionserver -s <klucz>=<wartość>` i utrzymuj plik w zgodzie z realmem.
 
+Realm utworzony przed 2026-12-25 nie ma klienta `game-login`, a import go nie dodaje. Utwórz najpierw plik sekretu, a potem klienta, oba przed wdrożeniem, które ich potrzebuje. Wdrożenie nie uruchamia `gen-secrets.sh`, więc na hoście produkcyjnym plik powstaje ręcznie.
+
+```
+openssl rand -hex 16 > Infrastructure/secrets/keycloak-login-client.secret
+```
+
+```
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh create realms/auctionserver/clients -f - --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' <<EOF
+{"clientId": "game-login", "protocol": "openid-connect", "enabled": true, "publicClient": false,
+ "secret": "$(cat Infrastructure/secrets/keycloak-login-client.secret)",
+ "standardFlowEnabled": false, "implicitFlowEnabled": false, "directAccessGrantsEnabled": true,
+ "serviceAccountsEnabled": false, "fullScopeAllowed": false, "defaultClientScopes": ["basic", "game-claims"]}
+EOF
+```
+
+JSON powtarza klienta z `realm.json`, a shell czyta sekret z pliku, więc wartość nie pojawia się w żadnej linii poleceń. Ten sam realm nadal trzyma klienta `game-spa`, którego od 2026-12-25 nic nie używa. Wyszukaj jego id i usuń go.
+
+```
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh get realms/auctionserver/clients -q clientId=game-spa --fields id --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh delete realms/auctionserver/clients/<id> --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+```
+
+CI przy każdym pushu usuwa `game-login` i tworzy go w ten sposób ponownie, w sprawdzeniu `login-client.sh`. Żaden z tych kroków nie był jeszcze uruchomiony na hoście produkcyjnym.
+
 CI wykonuje wywołanie `get` i tworzenie użytkownika przy każdym pushu, w jobie `compose-keycloak`. Żadne z nich nie było jeszcze uruchomione na hoście produkcyjnym, gdzie adres publiczny nie jest `localhost`. Gdy hasło administratora przepadnie, `kc.sh bootstrap-admin user` tworzy nowego tymczasowego administratora, co również nie było ćwiczone.
 
 ## Import użytkowników przy starcie
@@ -103,7 +128,7 @@ Gdy któraś z dwóch ostatnich jest większa od zera, linia ostrzeżenia wymien
 
 Linia błędu `Importing users into the user directory failed` oznacza, że przebieg przerwał się przed końcem, najczęściej dlatego, że Keycloak nie odpowiedział, co potwierdza linia `Keycloak did not answer` obok. Api działa dalej i nie ponawia próby. Import uruchomi się ponownie przy kolejnym starcie, więc poczekaj, aż `docker compose ps keycloak` pokaże `healthy`, i wykonaj `docker compose restart api`. Api nie czeka na Keycloaka, więc start, który podnosi oba, może skończyć się tą linią.
 
-CI odtwarza w ten sposób jedno usunięte konto w jobie `compose-keycloak`. Import nie był jeszcze uruchomiony na hoście produkcyjnym.
+CI odtwarza w ten sposób jedno usunięte konto w jobie `compose-keycloak`. Import uruchomił się na hoście produkcyjnym 2026-12-24.
 
 ## Backupy bazy danych
 
@@ -117,7 +142,7 @@ docker compose exec pgbackup /backup.sh
 
 ## Kopie poza hostem
 
-Nakładka produkcyjna uruchamia `restic` (`restic/restic:0.20.0`), który raz na starcie kontenera, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do bucketu Backblaze B2, szyfrując po stronie klienta hasłem z `restic-password.secret` i przycinając do 7 kopii dziennych, 4 tygodniowych i 6 miesięcznych. Pliki sekretów celowo nie są backupowane: każdą wartość da się wygenerować od nowa, za cenę wylogowania graczy przez nowy klucz JWT. Wyjątkiem są wartości Keycloaka. Hasło administratora i dwa sekrety klientów żyją także w bazie Keycloaka, więc odtworzona baza obok świeżo wygenerowanych plików zostawia je w niezgodzie i każda z nich wymaga wtedy rotacji z sekcji [Pliki sekretów](#pliki-sekretów). Wolumen awatarów jest kopiowany, gdy SeaweedFS działa, co dla awatarów jest akceptowalne. Kopię `restic-password.secret` trzymaj poza hostem, bo bez niej repozytorium jest nieczytelne.
+Nakładka produkcyjna uruchamia `restic` (`restic/restic:0.20.0`), który raz na starcie kontenera, a potem co 24 godziny kopiuje wolumeny `pgbackups` i `seaweeddata` do bucketu Backblaze B2, szyfrując po stronie klienta hasłem z `restic-password.secret` i przycinając do 7 kopii dziennych, 4 tygodniowych i 6 miesięcznych. Pliki sekretów celowo nie są backupowane: każdą wartość da się wygenerować od nowa. Od 2026-12-25 nie wylogowuje to już graczy, bo wśród plików nie ma klucza podpisującego. Wyjątkiem są wartości Keycloaka. Hasło administratora i trzy sekrety klientów żyją także w bazie Keycloaka, więc odtworzona baza obok świeżo wygenerowanych plików zostawia je w niezgodzie i każda z nich wymaga wtedy rotacji z sekcji [Pliki sekretów](#pliki-sekretów). Wolumen awatarów jest kopiowany, gdy SeaweedFS działa, co dla awatarów jest akceptowalne. Kopię `restic-password.secret` trzymaj poza hostem, bo bez niej repozytorium jest nieczytelne.
 
 Usługa eksportuje poświadczenia S3 tylko we własnej powłoce, więc komenda ad hoc eksportuje je ponownie:
 
