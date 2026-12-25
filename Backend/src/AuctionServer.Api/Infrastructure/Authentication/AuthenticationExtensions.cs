@@ -16,7 +16,7 @@ public static class AuthenticationExtensions
     {
         var oidc = OidcOptions.Load(builder.Configuration);
 
-        var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddPolicyScheme(JwtBearerDefaults.AuthenticationScheme, null, options =>
                 options.ForwardDefaultSelector = context => SelectScheme(context.Request, oidc))
             .AddJwtBearer(LegacyScheme, options =>
@@ -27,12 +27,10 @@ public static class AuthenticationExtensions
                     ValidIssuer = builder.Configuration["Jwt:Issuer"],
                     ValidAudience = builder.Configuration["Jwt:Audience"]
                 })
+            .AddJwtBearer(OidcScheme, options =>
+                ConfigureOidc(options, oidc, builder.Configuration["Jwt:Audience"]))
             .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
                 ApiKeyAuthenticationOptions.SchemeName, options => options.ApiKey = builder.Configuration["Bots:ApiKey"]);
-
-        if (oidc.Enabled)
-            authentication.AddJwtBearer(OidcScheme, options =>
-                ConfigureOidc(options, oidc, builder.Configuration["Jwt:Audience"]));
 
         builder.Services.AddAuthorization(options =>
         {
@@ -49,8 +47,7 @@ public static class AuthenticationExtensions
 
     private static string SelectScheme(HttpRequest request, OidcOptions oidc)
     {
-        if (!oidc.Enabled
-            || !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var header)
+        if (!AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var header)
             || !header.Scheme.Equals(JwtBearerDefaults.AuthenticationScheme, StringComparison.OrdinalIgnoreCase)
             || header.Parameter is null)
             return LegacyScheme;
