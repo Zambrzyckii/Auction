@@ -35,6 +35,10 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
                 fixture.BaseAddress, $"realms/{KeycloakFixture.Realm}/protocol/openid-connect/token").ToString());
             host.UseSetting("Oidc:AdminClientId", "api-service");
             host.UseSetting("Oidc:AdminClientSecret", KeycloakFixture.ApiClientSecret);
+            host.UseSetting("Oidc:RevocationAddress", new Uri(
+                fixture.BaseAddress, $"realms/{KeycloakFixture.Realm}/protocol/openid-connect/revoke").ToString());
+            host.UseSetting("Oidc:LoginClientId", "game-login");
+            host.UseSetting("Oidc:LoginClientSecret", KeycloakFixture.LoginClientSecret);
         });
 
     private async Task<(Guid PublicUserId, string Email)> CreateUserAsync(string role)

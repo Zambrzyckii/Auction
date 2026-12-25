@@ -35,6 +35,9 @@ public class OidcSchemeTests
             host.UseSetting("Oidc:TokenAddress", "http://127.0.0.1:1/realms/auctionserver/protocol/openid-connect/token");
             host.UseSetting("Oidc:AdminClientId", "api-service");
             host.UseSetting("Oidc:AdminClientSecret", "admin-client-secret");
+            host.UseSetting("Oidc:RevocationAddress", "http://127.0.0.1:1/realms/auctionserver/protocol/openid-connect/revoke");
+            host.UseSetting("Oidc:LoginClientId", "game-login");
+            host.UseSetting("Oidc:LoginClientSecret", "login-client-secret");
             host.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(
                 AuthenticationExtensions.OidcScheme, options => options.ConfigurationManager = StaticKeys()));
         });

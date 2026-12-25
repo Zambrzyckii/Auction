@@ -18,6 +18,9 @@ public class UserImportExtensionsTests
         builder.Configuration["Oidc:TokenAddress"] = "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token";
         builder.Configuration["Oidc:AdminClientId"] = "api-service";
         builder.Configuration["Oidc:AdminClientSecret"] = "admin-client-secret";
+        builder.Configuration["Oidc:RevocationAddress"] = "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/revoke";
+        builder.Configuration["Oidc:LoginClientId"] = "game-login";
+        builder.Configuration["Oidc:LoginClientSecret"] = "login-client-secret";
         return builder;
     }
 
