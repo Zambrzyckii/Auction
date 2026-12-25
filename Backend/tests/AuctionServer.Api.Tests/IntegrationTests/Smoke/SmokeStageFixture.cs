@@ -1,4 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -18,7 +17,7 @@ public sealed class SmokeCollection : ICollectionFixture<SmokeStageFixture>
     public const string Name = "Smoke";
 }
 
-public sealed record SmokePlayer(Guid UserId, string Email, string Username, string? RefreshToken, HttpClient Client);
+public sealed record SmokePlayer(Guid UserId, string Email, string Username, HttpClient Client);
 
 public sealed class SmokeStageFixture : SagaStage<Program>
 {
@@ -58,19 +57,6 @@ public sealed class SmokeStageFixture : SagaStage<Program>
         return await AuthorizeAsync(email, username, "Bot");
     }
 
-    public async Task<SmokePlayer> LoginAsync(string email, string username)
-    {
-        var client = CreateClient();
-        var response = await client.PostAsJsonAsync("/api/users/login", new { Email = email, Password });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        var session = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var token = session.GetProperty("token").GetString()!;
-        var userId = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.Single(c => c.Type == "nameid").Value);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return new SmokePlayer(userId, email, username, session.GetProperty("refreshToken").GetString(), client);
-    }
-
     private async Task<SmokePlayer> AuthorizeAsync(string email, string username, string role)
     {
         using var scope = Host.Services.CreateScope();
@@ -81,7 +67,7 @@ public sealed class SmokeStageFixture : SagaStage<Program>
         var client = CreateClient();
         var token = TestTokens.Mint(userId.Value, role);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return new SmokePlayer(userId.Value, email, username, null, client);
+        return new SmokePlayer(userId.Value, email, username, client);
     }
 
     public static async Task<JsonElement> PollAsync(HttpClient client, string url, Func<JsonElement, bool> until)
