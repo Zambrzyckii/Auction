@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/frontend/session.md](../../pl/frontend/session.md)
 
-The client keeps a player logged in by holding a short-lived JWT and a rotated refresh token in `localStorage`, renewing the pair before the JWT expires, and attaching the JWT to every API call. This chapter covers the token storage, the `Session` signals, the silent refresh with its cross-tab lock, the HTTP interceptor, the route guard and the login and register forms. The server side of the same flow is described in [ADR-017](../adr/017-refresh-token-rotation.md) and [identity.md](../backend/identity.md).
+The client keeps a player logged in by holding a short-lived JWT and a rotated refresh token in `localStorage`, renewing the pair before the JWT expires, and attaching the JWT to every API call. This chapter covers the token storage, the `Session` signals, the silent refresh with its cross-tab lock, the HTTP interceptor, the route guard and the login and register forms. The server side of the same flow is described in [ADR-020](../adr/020-keycloak-issues-session-tokens.md) and [identity.md](../backend/identity.md). Since 2026-12-25 Keycloak issues and rotates both tokens behind the same three routes, and nothing in the client changed.
 
 ## Overview
 
@@ -45,7 +45,7 @@ Three actions change the pair.
 
 ## Silent refresh
 
-The JWT lives 15 minutes (`JwtTokenFactory.PlayerTokenLifetime` in [`JwtTokenFactory.cs`](../../../Backend/src/AuctionServer.Modules.Identity/Application/Tokens/JwtTokenFactory.cs)), and `SessionRefresher` renews it before that. It is created once, because `App` injects it in its constructor, and it calls `ensureFresh()` right away to catch a token that expired while the page was closed.
+The JWT lives 15 minutes (`accessTokenLifespan` in [`realm.json`](../../../Infrastructure/keycloak/realm.json)), and `SessionRefresher` renews it before that. It is created once, because `App` injects it in its constructor, and it calls `ensureFresh()` right away to catch a token that expired while the page was closed.
 
 The diagram shows one `ensureFresh()` call from the three possible callers down to its possible outcomes.
 
@@ -116,5 +116,6 @@ Three places log out, the top bar of `App`, the `Hub` page and the `HubStrip`. E
 - [README.md](README.md) - the frontend overview.
 - [data-flow.md](data-flow.md) - how API errors, polling and the push stream use the session.
 - [navigation.md](navigation.md) - the routes the guard protects and the redirects around login.
-- [../adr/017-refresh-token-rotation.md](../adr/017-refresh-token-rotation.md) - why refresh tokens rotate and what the server does on reuse.
+- [../adr/017-refresh-token-rotation.md](../adr/017-refresh-token-rotation.md) - why the client refreshes silently. Its server side is superseded.
+- [../adr/020-keycloak-issues-session-tokens.md](../adr/020-keycloak-issues-session-tokens.md) - where the tokens come from since 2026-12-25 and what a replayed refresh token causes.
 - [../backend/identity.md](../backend/identity.md) - the Identity endpoints the session calls.

@@ -1,7 +1,7 @@
 using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Application.Options;
-using AuctionServer.Modules.Identity.Application.Tokens;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
+using AuctionServer.Modules.Identity.Infrastructure.SessionIssuer;
 using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -12,15 +12,15 @@ namespace AuctionServer.Modules.Identity;
 public static class IdentityModuleExtensions
 {
     private static readonly TimeSpan UserDirectoryTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan SessionIssuerTimeout = TimeSpan.FromSeconds(10);
 
     public static IServiceCollection AddIdentityModule(
-        this IServiceCollection services, string connectionString, UserDirectoryOptions userDirectoryOptions)
+        this IServiceCollection services, string connectionString, UserDirectoryOptions userDirectoryOptions,
+        SessionIssuerOptions sessionIssuerOptions)
     {
         services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
 
         services.AddScoped<IAuthRepository, AuthRepository>();
-        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddSingleton<JwtTokenFactory>();
 
         if (userDirectoryOptions.Enabled)
         {
@@ -30,6 +30,16 @@ public static class IdentityModuleExtensions
         else
         {
             services.AddSingleton<IUserDirectory, NoOpUserDirectory>();
+        }
+
+        if (sessionIssuerOptions.Enabled)
+        {
+            services.AddSingleton(sessionIssuerOptions);
+            services.AddHttpClient<ISessionIssuer, KeycloakSessionIssuer>(client => client.Timeout = SessionIssuerTimeout);
+        }
+        else
+        {
+            services.AddSingleton<ISessionIssuer, DisabledSessionIssuer>();
         }
 
         services.AddOutboxProcessor<IdentityDbContext>("Identity");

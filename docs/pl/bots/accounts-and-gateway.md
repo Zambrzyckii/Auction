@@ -99,7 +99,7 @@ Kubełek żądań ogranicza, ile żądań startuje na sekundę, a miejsca w toku
 |---|---|---|---|
 | `authenticated` | adres, dla żądań z nagłówkiem `Authorization` | 60 na sekundę | każde wywołanie `/api/` z tokenem bearer, zapas 120 |
 | `anonymous` | adres, dla żądań bez tego nagłówka | 20 na sekundę | każde wywołanie `/api/` bez niego, zapas 40 |
-| `login` | adres | 1 na sekundę | tylko `/api/users/login`, `/api/users/register`, token endpoint Keycloaka i jego strony `login-actions`, zapas 5 |
+| `login` | adres | 1 na sekundę | tylko `/api/users/login`, `/api/users/register` i token endpoint Keycloaka, zapas 5 |
 
 Kubełek 45 na sekundę jest poniżej 60 dla wywołań uwierzytelnionych, a tam trafia prawie cały ruch floty. Wywołania bez tokena bearer wpadają do strefy anonimowej, o czym kubełek nie wie. Resynchronizacja `GET /api/auctions` jest jednym takim wywołaniem, raz na minutę, a `POST /api/users/bots` niesie `X-Api-Key` i żadnego nagłówka `Authorization`, więc też jest anonimowe i nie leży w strefie logowania. Bramka 1,2 sekundy na provisioningu jest zatem własnym wyborem floty, a bramka trzyma provisioning i logowanie razem na nie więcej niż około 0,83 wywołania na sekundę, poniżej 1 na sekundę strefy logowania. Żądanie tokenu należy do tej strefy, bo jego location w `server-common.conf` stosuje strefę `login` i żadnej innej.
 

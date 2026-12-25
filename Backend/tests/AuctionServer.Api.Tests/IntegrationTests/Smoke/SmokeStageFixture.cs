@@ -1,11 +1,13 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AuctionServer.Modules.Identity.Application.Queries.GetUserIdByEmail;
 using AuctionServer.TestSupport;
+using MediatR;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AuctionServer.Api.Tests.IntegrationTests.Smoke;
 
@@ -15,7 +17,7 @@ public sealed class SmokeCollection : ICollectionFixture<SmokeStageFixture>
     public const string Name = "Smoke";
 }
 
-public sealed record SmokePlayer(Guid UserId, string Email, string Username, string? RefreshToken, HttpClient Client);
+public sealed record SmokePlayer(Guid UserId, string Email, string Username, HttpClient Client);
 
 public sealed class SmokeStageFixture : SagaStage<Program>
 {
@@ -26,7 +28,7 @@ public sealed class SmokeStageFixture : SagaStage<Program>
 
     public SmokeStageFixture()
     {
-        Host = Factory.WithWebHostBuilder(host => host.UseSetting("Bots:ApiKey", BotsApiKey));
+        Host = Factory.WithWebHostBuilder(host => host.UseSetting("Bots:ApiKey", BotsApiKey).UseTestTokens());
     }
 
     public WebApplicationFactory<Program> Host { get; }
@@ -40,7 +42,7 @@ public sealed class SmokeStageFixture : SagaStage<Program>
         var response = await CreateClient().PostAsJsonAsync("/api/users/register", NewUser(email, username));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return await LoginAsync(email, username);
+        return await AuthorizeAsync(email, username, "User");
     }
 
     public async Task<SmokePlayer> RegisterBotAsync()
@@ -52,20 +54,20 @@ public sealed class SmokeStageFixture : SagaStage<Program>
         var response = await client.PostAsJsonAsync("/api/users/bots", NewUser(email, username));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return await LoginAsync(email, username);
+        return await AuthorizeAsync(email, username, "Bot");
     }
 
-    public async Task<SmokePlayer> LoginAsync(string email, string username)
+    private async Task<SmokePlayer> AuthorizeAsync(string email, string username, string role)
     {
-        var client = CreateClient();
-        var response = await client.PostAsJsonAsync("/api/users/login", new { Email = email, Password });
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var scope = Host.Services.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        var userId = await sender.Send(new GetUserIdByEmailQuery(email));
+        Assert.NotNull(userId);
 
-        var session = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var token = session.GetProperty("token").GetString()!;
-        var userId = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(token).Claims.Single(c => c.Type == "nameid").Value);
+        var client = CreateClient();
+        var token = TestTokens.Mint(userId.Value, role);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return new SmokePlayer(userId, email, username, session.GetProperty("refreshToken").GetString(), client);
+        return new SmokePlayer(userId.Value, email, username, client);
     }
 
     public static async Task<JsonElement> PollAsync(HttpClient client, string url, Func<JsonElement, bool> until)

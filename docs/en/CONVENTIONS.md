@@ -50,7 +50,7 @@ These are the rules the repository follows today, taken from the code and the gi
 ## 5. Configuration and secrets
 
 - Settings are read through `IConfiguration`. Local values come from `dotnet user-secrets` on `src/AuctionServer.Api`, CI and containers use environment variables with `__`, and with the `Vault` section enabled OpenBao is added as the last source, so its values win over the environment.
-- Required keys: `ConnectionStrings:DefaultConnection`, `Jwt:Key` (at least 32 characters), `Bots:ApiKey`, `Wallets:StartingFunds`; `Jwt:Issuer` and `Jwt:Audience` have defaults in `appsettings.json`.
+- Required keys: `ConnectionStrings:DefaultConnection`, `Bots:ApiKey`, `Wallets:StartingFunds`; `Oidc:Audience` has a default in `appsettings.json`.
 - Migrations are applied by `dotnet ef database update` in development. The host also applies them at startup when `Database:MigrateOnStartup` is true, which `compose.yaml` sets for the api container.
 
 ## 6. Definition of done

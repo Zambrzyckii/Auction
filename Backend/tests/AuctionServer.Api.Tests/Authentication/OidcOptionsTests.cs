@@ -11,6 +11,8 @@ public class OidcOptionsTests
     private const string AdminAddress = "http://keycloak:8080/auth/admin/realms/auctionserver";
     private const string TokenAddress =
         "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token";
+    private const string RevocationAddress =
+        "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/revoke";
 
     private static IConfiguration BuildConfiguration(params (string Key, string Value)[] pairs)
     {
@@ -25,11 +27,15 @@ public class OidcOptionsTests
         {
             ["Enabled"] = "true",
             ["Authority"] = Authority,
+            ["Audience"] = "AuctionServer.Client",
             ["MetadataAddress"] = MetadataAddress,
             ["AdminAddress"] = AdminAddress,
             ["TokenAddress"] = TokenAddress,
+            ["RevocationAddress"] = RevocationAddress,
             ["AdminClientId"] = "api-service",
-            ["AdminClientSecret"] = "admin-client-secret"
+            ["AdminClientSecret"] = "admin-client-secret",
+            ["LoginClientId"] = "game-login",
+            ["LoginClientSecret"] = "login-client-secret"
         };
         foreach (var (key, value) in overrides) pairs[key] = value;
         return pairs.Select(p => (p.Key, p.Value)).ToArray();
@@ -72,11 +78,15 @@ public class OidcOptionsTests
 
         Assert.True(options.Enabled);
         Assert.Equal(Authority, options.Authority);
+        Assert.Equal("AuctionServer.Client", options.Audience);
         Assert.Equal(MetadataAddress, options.MetadataAddress);
         Assert.Equal(AdminAddress, options.AdminAddress);
         Assert.Equal(TokenAddress, options.TokenAddress);
+        Assert.Equal(RevocationAddress, options.RevocationAddress);
         Assert.Equal("api-service", options.AdminClientId);
         Assert.Equal("admin-client-secret", options.AdminClientSecret);
+        Assert.Equal("game-login", options.LoginClientId);
+        Assert.Equal("login-client-secret", options.LoginClientSecret);
         Assert.False(options.ImportUsersOnStartup);
     }
 
@@ -98,6 +108,7 @@ public class OidcOptionsTests
     [InlineData("MetadataAddress", "keycloak:8080")]
     [InlineData("AdminAddress", "keycloak:8080")]
     [InlineData("TokenAddress", "not-a-url")]
+    [InlineData("RevocationAddress", "not-a-url")]
     public void Load_WhenAddressIsInvalid_ShouldThrow(string key, string address)
     {
         var configuration = BuildConfiguration(ValidPairs((key, address)));
@@ -109,11 +120,15 @@ public class OidcOptionsTests
 
     [Theory]
     [InlineData("Authority")]
+    [InlineData("Audience")]
     [InlineData("MetadataAddress")]
     [InlineData("AdminAddress")]
     [InlineData("TokenAddress")]
+    [InlineData("RevocationAddress")]
     [InlineData("AdminClientId")]
     [InlineData("AdminClientSecret")]
+    [InlineData("LoginClientId")]
+    [InlineData("LoginClientSecret")]
     public void Load_WhenAKeyIsMissing_ShouldThrow(string key)
     {
         var configuration = BuildConfiguration(ValidPairs().Where(pair => pair.Key != key).ToArray());

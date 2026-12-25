@@ -15,9 +15,9 @@ public class LogoutCommandValidatorTests
     }
 
     [Theory]
-    [InlineData(128, true)]
-    [InlineData(129, false)]
-    public void Validate_ShouldAcceptTokenUpTo128Characters(int length, bool expectedValid)
+    [InlineData(4096, true)]
+    [InlineData(4097, false)]
+    public void Validate_ShouldAcceptTokenUpTo4096Characters(int length, bool expectedValid)
     {
         var result = _validator.Validate(new LogoutCommand(new string('a', length)));
 

@@ -96,25 +96,6 @@
   ],
   "clients": [
     {
-      "clientId": "game-spa",
-      "protocol": "openid-connect",
-      "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "fullScopeAllowed": false,
-      "baseUrl": "${SPA_ORIGIN}/",
-      "redirectUris": ["${SPA_ORIGIN}/*", "${SPA_DEV_ORIGIN}/*"],
-      "webOrigins": ["+"],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "+"
-      },
-      "defaultClientScopes": ["basic", "web-origins", "game-claims"]
-    },
-    {
       "clientId": "bots",
       "protocol": "openid-connect",
       "enabled": true,
@@ -129,6 +110,19 @@
         "access.token.lifespan": "86400",
         "use.refresh.tokens": "false"
       },
+      "defaultClientScopes": ["basic", "game-claims"]
+    },
+    {
+      "clientId": "game-login",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${LOGIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
       "defaultClientScopes": ["basic", "game-claims"]
     },
     {

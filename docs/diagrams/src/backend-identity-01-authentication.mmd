@@ -2,7 +2,7 @@ flowchart TB
 
     Req["Request"]:::client
     B{"Authorization: Bearer header?"}
-    Jwt["JwtBearer handler<br/>HS256 with Jwt:Key, ValidIssuer AuctionServer,<br/>ValidAudience AuctionServer.Client"]:::host
+    Jwt["JwtBearer handler<br/>signing keys of the Keycloak realm, issuer Oidc:Authority,<br/>audience Oidc:Audience"]:::host
     Claims["ClaimsPrincipal<br/>Name = Email, NameIdentifier = PublicUserId, Role"]:::identity
     K{"X-Api-Key header?"}
     Key["ApiKeyAuthenticationHandler<br/>FixedTimeEquals against Bots:ApiKey"]:::host

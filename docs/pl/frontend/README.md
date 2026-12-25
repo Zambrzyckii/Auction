@@ -119,7 +119,7 @@ Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przy
 
 - Angular 22 z domyślnymi ustawieniami CLI, zwykły SCSS i Signal Forms, decyzja z 2026-11-08, patrz [ADR-015](../adr/015-angular-frontend-stack.md).
 - Server-Sent Events jako jednokierunkowy kanał nudge'ów z pollingiem jako źródłem prawdy, decyzja z 2026-11-14 i akceptacja 2026-11-15, patrz [ADR-016](../adr/016-server-sent-events-push.md).
-- Rotowane refresh tokeny z cichym odświeżaniem w kliencie zamiast ponownego logowania co 15 minut, akceptacja 2026-11-15, patrz [ADR-017](../adr/017-refresh-token-rotation.md).
+- Rotowane refresh tokeny z cichym odświeżaniem w kliencie zamiast ponownego logowania co 15 minut, akceptacja 2026-11-15, patrz [ADR-017](../adr/017-refresh-token-rotation.md). Od 2026-12-25 Keycloak wydaje i rotuje je za tymi samymi trasami ([ADR-020](../adr/020-keycloak-issues-session-tokens.md)).
 - Widoki pozostałych modułów backendu weszły przed botami rynkowymi, na istniejącym API bez zmian w backendzie, decyzja z 2026-11-12, patrz wiersze z tego dnia w [DECISIONS.md](../DECISIONS.md).
 
 ## Powiązane dokumenty

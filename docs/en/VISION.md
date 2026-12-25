@@ -52,11 +52,11 @@ Parked on purpose, with no work started:
 
 Started and not finished:
 
-- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack and the api accepts its tokens, and since 2026-12-24 Identity writes its accounts to it and the bot fleet logs in there. Step three is ahead, in which the Angular client logs in through Keycloak and Identity's token issuing and `Jwt:Key` go away ([infrastructure.md](infrastructure.md#oidc-provider)).
+- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack, and since 2026-12-24 Identity writes its accounts to it and the bot fleet logs in there. Since 2026-12-25 it is the only issuer. The session routes of Identity ask it for the tokens, and Identity's own token issuing and `Jwt:Key` are gone ([ADR-020](adr/020-keycloak-issues-session-tokens.md), [infrastructure.md](infrastructure.md#oidc-provider)). The cleanup is still ahead, which drops the unused refresh-token table, the password hash and the account import.
 
 ## 5. What exists today
 
-- Identity: registration, login, JWT with a role claim, bot provisioning with an API key, soft-deleted users, BCrypt, accounts written to Keycloak.
+- Identity: registration, session routes backed by Keycloak, bot provisioning with an API key, soft-deleted users, BCrypt, accounts written to Keycloak.
 - Wallets: automatic wallet with configured starting funds, bot-only top-up, lock, unlock and spend of funds, player-to-player transfers with an append-only history, settlement with an inbox and an outbox.
 - Auctions: creation as `Pending` until Inventory locks the item, listing, detail and bid history through Dapper, bidding with anti-sniping, background closing, outbox with retry and dead letters, inbox.
 - Inventory: items with rarity-based prices, crafting, selling to the shop, a configurable starter pack on registration, locking and transferring items for auctions, inbox and outbox.

@@ -1,15 +1,12 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text;
 using AuctionServer.Api.Infrastructure.Authentication;
 using AuctionServer.Modules.Identity.Domain.Entities;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
+using AuctionServer.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
 
 namespace AuctionServer.Modules.Identity.Tests.IntegrationTests;
 
@@ -106,21 +103,5 @@ public class BotProvisioningApiTests(CustomApi factory)
         Assert.Equal("This email is taken", body?.Error);
     }
 
-    private static string CreateBotToken()
-    {
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(CustomApi.TestJwtKey);
-        var tokenDescriptor = new SecurityTokenDescriptor
-        {
-            Subject = new ClaimsIdentity([
-                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-                new Claim(ClaimTypes.Role, "Bot")
-            ]),
-            Issuer = "AuctionServer",
-            Audience = "AuctionServer.Client",
-            Expires = DateTime.UtcNow.AddMinutes(15),
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-        };
-        return tokenHandler.WriteToken(tokenHandler.CreateToken(tokenDescriptor));
-    }
+    private static string CreateBotToken() => TestTokens.Mint(Guid.NewGuid(), "Bot");
 }

@@ -99,7 +99,7 @@ The request bucket bounds how many requests start per second, and the places in 
 |---|---|---|---|
 | `authenticated` | the address, for requests with an `Authorization` header | 60 per second | every `/api/` call with a bearer token, burst 120 |
 | `anonymous` | the address, for requests without that header | 20 per second | every `/api/` call without it, burst 40 |
-| `login` | the address | 1 per second | only `/api/users/login`, `/api/users/register`, Keycloak's token endpoint and its `login-actions` pages, burst 5 |
+| `login` | the address | 1 per second | only `/api/users/login`, `/api/users/register` and Keycloak's token endpoint, burst 5 |
 
 The 45 per second bucket is below the 60 for authenticated calls, which is where nearly all fleet traffic goes. Calls without a bearer token fall into the anonymous zone, and the bucket does not know that. The resync `GET /api/auctions` is one such call, once a minute, and `POST /api/users/bots` carries `X-Api-Key` and no `Authorization` header, so it is anonymous as well and is not in the login zone. The 1.2 second gate on provisioning is therefore the fleet's own choice, and the gate keeps provisioning and login together at no more than about 0.83 calls per second, under the 1 per second of the login zone. The token request is in that zone, because its location in `server-common.conf` applies the `login` zone and no other.
 

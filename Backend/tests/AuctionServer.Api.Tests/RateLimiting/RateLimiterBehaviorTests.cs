@@ -1,13 +1,16 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
+using AuctionServer.Modules.Identity.Application.Queries.GetUserIdByEmail;
+using AuctionServer.TestSupport;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AuctionServer.Api.Tests.RateLimiting;
 
 public class RateLimiterBehaviorTests(RateLimitedApi api) : IClassFixture<RateLimitedApi>
 {
-    private async Task<HttpClient> RegisterAndLoginAsync()
+    private async Task<HttpClient> RegisterAsync()
     {
         var client = api.Factory.CreateClient();
         var email = $"limiter{Guid.NewGuid():N}@test.pl";
@@ -23,10 +26,12 @@ public class RateLimiterBehaviorTests(RateLimitedApi api) : IClassFixture<RateLi
         });
         Assert.Equal(HttpStatusCode.Created, register.StatusCode);
 
-        var login = await client.PostAsJsonAsync("/api/users/login", new { Email = email, Password = "Passw0rd!" });
-        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        var payload = await login.Content.ReadFromJsonAsync<JsonElement>();
-        var token = payload.GetProperty("token").GetString();
+        using var scope = api.Factory.Services.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        var userId = await sender.Send(new GetUserIdByEmailQuery(email));
+        Assert.NotNull(userId);
+
+        var token = TestTokens.Mint(userId.Value);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
@@ -37,7 +42,7 @@ public class RateLimiterBehaviorTests(RateLimitedApi api) : IClassFixture<RateLi
     [Fact]
     public async Task HotWrites_OverTheBucket_ShouldGet429WithJsonError()
     {
-        var client = await RegisterAndLoginAsync();
+        var client = await RegisterAsync();
 
         for (var i = 0; i < 3; i++)
             Assert.NotEqual(HttpStatusCode.TooManyRequests, (await HotWriteAsync(client)).StatusCode);
@@ -52,7 +57,7 @@ public class RateLimiterBehaviorTests(RateLimitedApi api) : IClassFixture<RateLi
     [Fact]
     public async Task Reads_ShouldStayUnlimited()
     {
-        var client = await RegisterAndLoginAsync();
+        var client = await RegisterAsync();
 
         for (var i = 0; i < 10; i++)
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auctions?limit=5")).StatusCode);
@@ -61,11 +66,11 @@ public class RateLimiterBehaviorTests(RateLimitedApi api) : IClassFixture<RateLi
     [Fact]
     public async Task HotWrites_OfAnotherUser_ShouldHaveTheirOwnBucket()
     {
-        var first = await RegisterAndLoginAsync();
+        var first = await RegisterAsync();
         for (var i = 0; i < 4; i++) await HotWriteAsync(first);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await HotWriteAsync(first)).StatusCode);
 
-        var second = await RegisterAndLoginAsync();
+        var second = await RegisterAsync();
 
         Assert.NotEqual(HttpStatusCode.TooManyRequests, (await HotWriteAsync(second)).StatusCode);
     }

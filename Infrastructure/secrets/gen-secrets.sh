@@ -9,7 +9,6 @@ generate() {
 generate postgres-password.secret 16
 generate rabbitmq-password.secret 16
 generate redis-password.secret 16
-generate jwt-key.secret 24
 generate bots-api-key.secret 16
 generate vault-root-token.secret 16
 generate restic-password.secret 16
@@ -17,6 +16,7 @@ generate keycloak-db-password.secret 16
 generate keycloak-admin-password.secret 16
 generate keycloak-api-client.secret 16
 generate keycloak-bots-client.secret 16
+generate keycloak-login-client.secret 16
 
 # External Backblaze values: the real ones are filled in on the production
 # host, the placeholders only keep the compose config valid elsewhere.

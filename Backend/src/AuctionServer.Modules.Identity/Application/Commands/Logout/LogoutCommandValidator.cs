@@ -6,6 +6,6 @@ public sealed class LogoutCommandValidator : AbstractValidator<LogoutCommand>
 {
     public LogoutCommandValidator()
     {
-        RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(4096);
     }
 }

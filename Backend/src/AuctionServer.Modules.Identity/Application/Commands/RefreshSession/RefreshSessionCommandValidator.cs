@@ -6,6 +6,6 @@ public sealed class RefreshSessionCommandValidator : AbstractValidator<RefreshSe
 {
     public RefreshSessionCommandValidator()
     {
-        RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(4096);
     }
 }

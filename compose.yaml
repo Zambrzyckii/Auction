@@ -155,9 +155,9 @@ services:
       - postgres_password
       - rabbitmq_password
       - redis_password
-      - jwt_key
       - bots_api_key
       - keycloak_api_client
+      - keycloak_login_client
     networks:
       - data
     depends_on:
@@ -179,9 +179,9 @@ services:
       - postgres_password
       - rabbitmq_password
       - redis_password
-      - jwt_key
       - bots_api_key
       - keycloak_api_client
+      - keycloak_login_client
     networks:
       - data
     depends_on:
@@ -215,10 +215,10 @@ services:
         export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db_password)"
         KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/keycloak_admin_password)"
         API_CLIENT_SECRET="$$(cat /run/secrets/keycloak_api_client)"
-        BOTS_CLIENT_SECRET="$$(cat /run/secrets/keycloak_bots_client)";
+        BOTS_CLIENT_SECRET="$$(cat /run/secrets/keycloak_bots_client)"
+        LOGIN_CLIENT_SECRET="$$(cat /run/secrets/keycloak_login_client)";
         : "$${KC_DB_PASSWORD:?}" "$${KC_BOOTSTRAP_ADMIN_PASSWORD:?}"
-        "$${API_CLIENT_SECRET:?}" "$${BOTS_CLIENT_SECRET:?}"
-        "$${SPA_ORIGIN:?}" "$${SPA_DEV_ORIGIN:?}";
+        "$${API_CLIENT_SECRET:?}" "$${BOTS_CLIENT_SECRET:?}" "$${LOGIN_CLIENT_SECRET:?}";
         exec /opt/keycloak/bin/kc.sh start --import-realm
     environment:
       KC_DB: "postgres"
@@ -234,8 +234,6 @@ services:
       KC_PROXY_TRUSTED_ADDRESSES: "172.16.80.0/24"
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
-      SPA_ORIGIN: "http://localhost:8080"
-      SPA_DEV_ORIGIN: "http://localhost:4200"
     volumes:
       - ./Infrastructure/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
       - ./Infrastructure/keycloak/providers/keycloak-bcrypt-1.8.1.jar:/opt/keycloak/providers/keycloak-bcrypt-1.8.1.jar:ro
@@ -244,6 +242,7 @@ services:
       - keycloak_admin_password
       - keycloak_api_client
       - keycloak_bots_client
+      - keycloak_login_client
     networks:
       - edge
       - data
@@ -298,7 +297,9 @@ services:
       Oidc__MetadataAddress: "http://keycloak:8080/auth/realms/auctionserver/.well-known/openid-configuration"
       Oidc__AdminAddress: "http://keycloak:8080/auth/admin/realms/auctionserver"
       Oidc__TokenAddress: "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/token"
+      Oidc__RevocationAddress: "http://keycloak:8080/auth/realms/auctionserver/protocol/openid-connect/revoke"
       Oidc__AdminClientId: "api-service"
+      Oidc__LoginClientId: "game-login"
       Oidc__ImportUsersOnStartup: "true"
       Vault__Enabled: "true"
       Vault__Address: "http://vault:8200"
@@ -467,8 +468,6 @@ secrets:
     file: ./Infrastructure/secrets/rabbitmq-password.secret
   redis_password:
     file: ./Infrastructure/secrets/redis-password.secret
-  jwt_key:
-    file: ./Infrastructure/secrets/jwt-key.secret
   bots_api_key:
     file: ./Infrastructure/secrets/bots-api-key.secret
   vault_root_token:
@@ -481,6 +480,8 @@ secrets:
     file: ./Infrastructure/secrets/keycloak-api-client.secret
   keycloak_bots_client:
     file: ./Infrastructure/secrets/keycloak-bots-client.secret
+  keycloak_login_client:
+    file: ./Infrastructure/secrets/keycloak-login-client.secret
 
 volumes:
   pgdata:

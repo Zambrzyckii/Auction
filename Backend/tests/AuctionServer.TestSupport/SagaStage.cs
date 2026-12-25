@@ -8,8 +8,6 @@ namespace AuctionServer.TestSupport;
 
 public class SagaStage<TEntryPoint> : IAsyncLifetime where TEntryPoint : class
 {
-    public const string JwtKey = "saga-stage-signing-key-long-enough-for-hmac-sha256";
-
     private static readonly string[] MessageTables =
     [
         "OutboxMessages",
@@ -34,7 +32,6 @@ public class SagaStage<TEntryPoint> : IAsyncLifetime where TEntryPoint : class
         Factory = new WebApplicationFactory<TEntryPoint>().WithWebHostBuilder(host =>
         {
             host.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
-            host.UseSetting("Jwt:Key", JwtKey);
             host.UseSetting("Database:MigrateOnStartup", "true");
         });
     }

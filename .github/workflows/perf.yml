@@ -32,8 +32,8 @@ jobs:
     steps:
       - id: inputs
         env:
-          BEFORE: ${{ inputs.before_sha || github.event.pull_request.base.sha }}
-          AFTER: ${{ inputs.after_sha || github.event.pull_request.base.sha }}
+          BEFORE: ${{ inputs.before_sha || github.sha }}
+          AFTER: ${{ inputs.after_sha || github.sha }}
           RUNS: ${{ inputs.runs || '1' }}
         run: |
           if [[ ! $RUNS =~ ^[1-5]$ ]]; then
@@ -60,6 +60,7 @@ jobs:
       - run: ./Infrastructure/secrets/gen-secrets.sh
       - run: mkdir -p Infrastructure/k6/results && chmod 777 Infrastructure/k6/results
       - name: Check images
+        if: github.event_name == 'workflow_dispatch'
         env:
           BEFORE: ${{ steps.inputs.outputs.before }}
           AFTER: ${{ steps.inputs.outputs.after }}
@@ -70,6 +71,11 @@ jobs:
               exit 1
             fi
           done
+      - name: Build image
+        if: github.event_name == 'pull_request'
+        env:
+          AFTER: ${{ steps.inputs.outputs.after }}
+        run: docker build -t "ghcr.io/zambrzyckii/auction:$AFTER" Backend
       - name: Measure
         env:
           BEFORE: ${{ steps.inputs.outputs.before }}
@@ -89,7 +95,7 @@ jobs:
             local label=$1
             export IMAGE_TAG=$2
             dc down -v
-            dc up -d --wait redis api
+            dc up -d --wait redis keycloak api
             for n in $(seq 1 "$RUNS"); do
               code=0
               dc run --rm -T -e BOTS_API_KEY="$key" k6 run mixed.js --summary-export="results/$label-$n.json" || code=$?

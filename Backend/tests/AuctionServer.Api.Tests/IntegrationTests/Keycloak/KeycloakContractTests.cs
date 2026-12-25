@@ -67,7 +67,7 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
     [InlineData("account")]
     [InlineData("account-console")]
     [InlineData("security-admin-console")]
-    [InlineData("game-spa")]
+    [InlineData("game-login")]
     public async Task PasswordGrant_WhenClientHasNoSecret_ShouldBeRejected(string clientId)
     {
         var publicUserId = Guid.NewGuid();
@@ -81,7 +81,7 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
     }
 
     [Fact]
-    public async Task AuthorizationCode_WhenUserIsAPlayer_ShouldIssueTheGameClaims()
+    public async Task PasswordGrant_WhenClientIsGameLogin_ShouldIssueTheGameClaims()
     {
         var publicUserId = Guid.NewGuid();
         var email = $"player-{publicUserId:N}@players.test";
@@ -96,7 +96,18 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
         Assert.Equal(email, Claim(token, "unique_name"));
         Assert.Equal("User", Claim(token, "role"));
         Assert.Equal(token.IssuedAt.AddMinutes(15), token.ValidTo, TimeSpan.FromSeconds(5));
-        Assert.True(response.TryGetProperty("refresh_token", out _));
+    }
+
+    [Fact]
+    public async Task PasswordGrant_WhenClientIsGameLogin_ShouldIssueARefreshTokenThatFitsTheValidators()
+    {
+        var publicUserId = Guid.NewGuid();
+        var email = $"player-{publicUserId:N}@players.test";
+        await fixture.CreateUserAsync(publicUserId, email, "User", new { type = "password", value = Password, temporary = false });
+
+        var response = await fixture.RequestPlayerTokenAsync(email, Password);
+
+        Assert.InRange(response.GetProperty("refresh_token").GetString()!.Length, 1, 4096);
     }
 
     [Fact]

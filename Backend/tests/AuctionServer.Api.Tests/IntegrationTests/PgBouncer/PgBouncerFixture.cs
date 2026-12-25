@@ -45,7 +45,6 @@ public sealed class PgBouncerFixture : IAsyncLifetime
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
-            host.UseSetting("Jwt:Key", "test-signing-key-long-enough-for-hmac-sha256");
             host.UseSetting("Database:MigrateOnStartup", "true");
         });
     }

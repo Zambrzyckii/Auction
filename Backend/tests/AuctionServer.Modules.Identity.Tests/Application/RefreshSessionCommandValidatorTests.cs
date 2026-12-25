@@ -23,17 +23,17 @@ public class RefreshSessionCommandValidatorTests
     }
 
     [Fact]
-    public void Validate_WhenTokenHasExactly128Characters_ShouldPass()
+    public void Validate_WhenTokenHasExactly4096Characters_ShouldPass()
     {
-        var result = _validator.Validate(new RefreshSessionCommand(new string('a', 128)));
+        var result = _validator.Validate(new RefreshSessionCommand(new string('a', 4096)));
 
         Assert.True(result.IsValid);
     }
 
     [Fact]
-    public void Validate_WhenTokenIsLongerThan128Characters_ShouldFail()
+    public void Validate_WhenTokenIsLongerThan4096Characters_ShouldFail()
     {
-        var result = _validator.Validate(new RefreshSessionCommand(new string('a', 129)));
+        var result = _validator.Validate(new RefreshSessionCommand(new string('a', 4097)));
 
         Assert.False(result.IsValid);
     }

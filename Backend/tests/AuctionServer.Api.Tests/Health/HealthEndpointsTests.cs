@@ -11,7 +11,6 @@ public class HealthEndpointsTests
         {
             host.UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none");
-            host.UseSetting("Jwt:Key", "test-signing-key-long-enough-for-hmac-sha256");
         });
     }
 

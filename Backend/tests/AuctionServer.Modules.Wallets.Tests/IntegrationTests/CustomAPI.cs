@@ -19,8 +19,6 @@ public sealed class HostIntegrationCollection : ICollectionFixture<CustomApi>
 
 public class CustomApi : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public const string TestJwtKey = "integration-tests-signing-key-1234567890";
-
     private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder(TestDatabase.Image)
         .WithDatabase("integration_test_user")
         .WithUsername("postgres")
@@ -32,7 +30,6 @@ public class CustomApi : WebApplicationFactory<Program>, IAsyncLifetime
         await _dbContainer.StartAsync();
 
         Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", _dbContainer.GetConnectionString());
-        Environment.SetEnvironmentVariable("Jwt__Key", TestJwtKey);
 
         using var scope = Services.CreateScope();
         var walletContext = scope.ServiceProvider.GetRequiredService<WalletDbContext>();
@@ -41,6 +38,7 @@ public class CustomApi : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseTestTokens();
         builder.ConfigureAppConfiguration((_, config) =>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -54,7 +52,6 @@ public class CustomApi : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", null);
-        Environment.SetEnvironmentVariable("Jwt__Key", null);
         await _dbContainer.DisposeAsync();
     }
 }

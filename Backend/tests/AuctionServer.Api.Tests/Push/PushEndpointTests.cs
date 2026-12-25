@@ -1,8 +1,6 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using AuctionServer.Api.Infrastructure.Push;
@@ -10,19 +8,18 @@ using AuctionServer.Api.Tests.IntegrationTests.Messaging;
 using AuctionServer.Shared.Infrastructure.Delivery;
 using AuctionServer.Shared.Integration.Events.Funds;
 using AuctionServer.Shared.Integration.Messaging;
+using AuctionServer.TestSupport;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.IdentityModel.Tokens;
 
 namespace AuctionServer.Api.Tests.Push;
 
 public class PushEndpointTests
 {
-    private const string JwtKey = "push-endpoint-tests-signing-key-long-enough-for-hmac-sha256";
     private static readonly PushOptions FastHeartbeat = new(TimeSpan.FromMilliseconds(300), 8, 4);
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(3);
 
@@ -34,7 +31,7 @@ public class PushEndpointTests
             host.UseEnvironment("Production");
             host.UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none");
-            host.UseSetting("Jwt:Key", JwtKey);
+            host.UseTestTokens();
             host.ConfigureTestServices(services =>
             {
                 services.RemoveAll<PushOptions>();
@@ -44,26 +41,8 @@ public class PushEndpointTests
             });
         });
 
-    private static string CreateToken(Guid userId, TimeSpan lifetime)
-    {
-        var handler = new JwtSecurityTokenHandler();
-        var now = DateTime.UtcNow;
-        var descriptor = new SecurityTokenDescriptor
-        {
-            Subject = new ClaimsIdentity([
-                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-                new Claim(ClaimTypes.Role, "User")
-            ]),
-            Issuer = "AuctionServer",
-            Audience = "AuctionServer.Client",
-            NotBefore = now.AddMinutes(-10),
-            IssuedAt = now.AddMinutes(-10),
-            Expires = now + lifetime,
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(JwtKey)), SecurityAlgorithms.HmacSha256Signature)
-        };
-        return handler.WriteToken(handler.CreateToken(descriptor));
-    }
+    private static string CreateToken(Guid userId, TimeSpan lifetime) =>
+        TestTokens.Mint(userId, "User", lifetime);
 
     private static async Task<HttpResponseMessage> OpenStreamAsync(HttpClient client, string? token)
     {

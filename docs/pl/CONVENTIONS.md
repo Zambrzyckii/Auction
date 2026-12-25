@@ -50,7 +50,7 @@ To reguły, których repozytorium przestrzega dziś, wzięte z kodu i historii g
 ## 5. Konfiguracja i sekrety
 
 - Ustawienia są czytane przez `IConfiguration`. Wartości lokalne pochodzą z `dotnet user-secrets` na `src/AuctionServer.Api`, CI i kontenery używają zmiennych środowiskowych z `__`, a przy włączonej sekcji `Vault` OpenBao jest dodawany jako ostatnie źródło, więc jego wartości wygrywają ze zmiennymi środowiskowymi.
-- Klucze wymagane: `ConnectionStrings:DefaultConnection`, `Jwt:Key` (co najmniej 32 znaki), `Bots:ApiKey`, `Wallets:StartingFunds`; `Jwt:Issuer` i `Jwt:Audience` mają domyślne wartości w `appsettings.json`.
+- Klucze wymagane: `ConnectionStrings:DefaultConnection`, `Bots:ApiKey`, `Wallets:StartingFunds`. `Oidc:Audience` ma domyślną wartość w `appsettings.json`.
 - Migracje są aplikowane przez `dotnet ef database update` w developmencie. Host aplikuje je też przy starcie, gdy `Database:MigrateOnStartup` jest true, co `compose.yaml` ustawia dla kontenera api.
 
 ## 6. Definition of done

@@ -31,11 +31,11 @@ AuctionServer to zgamifikowany dom aukcyjny zbudowany jako modular monolith w .N
 | [backend/pawnshop.md](backend/pawnshop.md) | Jak gracz kupuje lokal przez bramkę obrotu i zatrudnia bota oraz co dzieje się z towarem, który bot tworzy? |
 | [backend/casino.md](backend/casino.md) | Jak płyną pieniądze portfela i żetony kasyna oraz dlaczego każda gra statystycznie sprzyja kasynu? |
 | [backend/profiles.md](backend/profiles.md) | Skąd biorą się poziomy graczy i awatary oraz czemu jedyny wyłącznie konsumujący moduł trzyma pliki w SeaweedFS? |
-| [backend/identity.md](backend/identity.md) | Jak działają rejestracja, logowanie, JWT i provisioning botów? |
+| [backend/identity.md](backend/identity.md) | Jak działają rejestracja, trasy sesji oparte na Keycloaku i provisioning botów? |
 | [VISION.md](VISION.md) | Czym jest produkt, co znaczą pojęcia, co jest planowane dalej? |
 | [CONVENTIONS.md](CONVENTIONS.md) | Jak utrzymywane są kod, testy i dokumentacja, czym jest definition of done? |
 | [DECISIONS.md](DECISIONS.md) | Jakie decyzje podjęto kiedy i dlaczego? |
-| [adr/](adr) | Dziewiętnaście decyzji o trwałych konsekwencjach, w formie kontekst, decyzja i konsekwencje. |
+| [adr/](adr) | Dwadzieścia decyzji o trwałych konsekwencjach, w formie kontekst, decyzja i konsekwencje. |
 | [STATE.md](STATE.md) | Co istnieje w tej chwili, jakie jest środowisko, jaki jest następny krok? |
 | [CHANGELOG.md](CHANGELOG.md) | Jak projekt tu doszedł, kamień milowy po kamieniu milowym? |
 | [frontend/README.md](frontend/README.md), [bots/README.md](bots/README.md), [infrastructure.md](infrastructure.md) | Co robi klient frontendu, jak flota botów handluje z graczami, co backend jej oferuje i jaka platforma istnieje dziś. |
