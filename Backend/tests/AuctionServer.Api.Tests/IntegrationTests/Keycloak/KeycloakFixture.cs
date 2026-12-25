@@ -1,12 +1,9 @@
-using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Web;
 using AuctionServer.Api.Tests.IntegrationTests.Gateway;
 using AuctionServer.TestSupport;
 using Docker.DotNet.Models;
@@ -51,7 +48,6 @@ public sealed class KeycloakFixture : IAsyncLifetime
         var environment = ComposeEnvironment(service);
         PublicIssuer = $"{environment["KC_HOSTNAME"]}/realms/{Realm}";
         HealthStartPeriod = ComposeStartPeriod(service);
-        SpaOrigin = environment["SPA_ORIGIN"];
 
         _network = new NetworkBuilder()
             .WithCreateParameterModifier(network => network.IPAM = new IPAM
@@ -104,10 +100,6 @@ public sealed class KeycloakFixture : IAsyncLifetime
 
     public TimeSpan HealthStartPeriod { get; }
 
-    public string SpaOrigin { get; }
-
-    private string RedirectUri => $"{SpaOrigin}/";
-
     public HttpClient CreateClient() => new() { BaseAddress = BaseAddress };
 
     public async Task<JsonElement> RequestTokenAsync(Dictionary<string, string> form)
@@ -120,7 +112,8 @@ public sealed class KeycloakFixture : IAsyncLifetime
     public Task<HttpResponseMessage> RefreshPlayerTokenAsync(string refreshToken) => PostTokenAsync(new()
     {
         ["grant_type"] = "refresh_token",
-        ["client_id"] = "game-spa",
+        ["client_id"] = "game-login",
+        ["client_secret"] = LoginClientSecret,
         ["refresh_token"] = refreshToken
     });
 
@@ -140,15 +133,6 @@ public sealed class KeycloakFixture : IAsyncLifetime
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    public Task<JsonElement> RequestLoginTokenAsync(string email, string password) => RequestTokenAsync(new()
-    {
-        ["grant_type"] = "password",
-        ["client_id"] = "game-login",
-        ["client_secret"] = LoginClientSecret,
-        ["username"] = email,
-        ["password"] = password
-    });
-
     public Task<HttpResponseMessage> RequestPublicPasswordGrantAsync(string clientId, string email, string password) =>
         PostTokenAsync(new()
         {
@@ -158,48 +142,18 @@ public sealed class KeycloakFixture : IAsyncLifetime
             ["password"] = password
         });
 
-    public Task<HttpResponseMessage> OpenLoginPageAsync(HttpClient browser, string challenge) => browser.GetAsync(
-        $"realms/{Realm}/protocol/openid-connect/auth?client_id=game-spa&response_type=code&scope=openid" +
-        $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}&code_challenge={challenge}&code_challenge_method=S256");
-
     public async Task<JsonElement> RequestPlayerTokenAsync(string email, string password, Uri? entry = null)
     {
-        entry ??= BaseAddress;
-        var verifier = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        var response = await PostTokenAsync(new()
         {
-            BaseAddress = entry
-        };
-
-        var page = await OpenLoginPageAsync(browser, challenge);
-        await EnsureAsync(page, HttpStatusCode.OK, "Login page");
-        var form = Regex.Match(await page.Content.ReadAsStringAsync(), @"<form id=""kc-form-login""[^>]* action=""([^""]+)""");
-        if (!form.Success)
-            throw new InvalidOperationException("No login form found on the Keycloak login page.");
-
-        var login = new HttpRequestMessage(
-            HttpMethod.Post, new Uri(entry, new Uri(WebUtility.HtmlDecode(form.Groups[1].Value)).PathAndQuery))
-        {
-            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["username"] = email, ["password"] = password })
-        };
-        login.Headers.Add("Cookie", string.Join("; ", page.Headers.GetValues("Set-Cookie").Select(cookie => cookie.Split(';')[0])));
-        var redirect = await browser.SendAsync(login);
-        await EnsureAsync(redirect, HttpStatusCode.Found, "Login");
-
-        var code = HttpUtility.ParseQueryString(redirect.Headers.Location!.Query)["code"]
-            ?? throw new InvalidOperationException($"Login did not return a code: {redirect.Headers.Location}");
-        var exchange = await browser.PostAsync($"realms/{Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "authorization_code",
-                ["client_id"] = "game-spa",
-                ["code"] = code,
-                ["redirect_uri"] = RedirectUri,
-                ["code_verifier"] = verifier
-            }));
-        await EnsureAsync(exchange, HttpStatusCode.OK, "Code exchange");
-        return await exchange.Content.ReadFromJsonAsync<JsonElement>();
+            ["grant_type"] = "password",
+            ["client_id"] = "game-login",
+            ["client_secret"] = LoginClientSecret,
+            ["username"] = email,
+            ["password"] = password
+        }, entry);
+        await EnsureAsync(response, HttpStatusCode.OK, "Token request");
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     public async Task CreateUserAsync(Guid publicUserId, string email, string role, object credential)
@@ -257,9 +211,9 @@ public sealed class KeycloakFixture : IAsyncLifetime
         await _network.DisposeAsync();
     }
 
-    private async Task<HttpResponseMessage> PostTokenAsync(Dictionary<string, string> form)
+    private async Task<HttpResponseMessage> PostTokenAsync(Dictionary<string, string> form, Uri? entry = null)
     {
-        using var client = CreateClient();
+        using var client = new HttpClient { BaseAddress = entry ?? BaseAddress };
         return await client.PostAsync($"realms/{Realm}/protocol/openid-connect/token", new FormUrlEncodedContent(form));
     }
 

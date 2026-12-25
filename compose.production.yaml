@@ -20,8 +20,6 @@ services:
   keycloak:
     environment:
       KC_HOSTNAME: "https://auction-game.com/auth"
-      SPA_ORIGIN: "https://auction-game.com"
-      SPA_DEV_ORIGIN: "https://auction-game.com"
 
   bots:
     build: !reset null

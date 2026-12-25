@@ -67,7 +67,6 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
     [InlineData("account")]
     [InlineData("account-console")]
     [InlineData("security-admin-console")]
-    [InlineData("game-spa")]
     [InlineData("game-login")]
     public async Task PasswordGrant_WhenClientHasNoSecret_ShouldBeRejected(string clientId)
     {
@@ -88,7 +87,7 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
         var email = $"player-{publicUserId:N}@players.test";
         await fixture.CreateUserAsync(publicUserId, email, "User", new { type = "password", value = Password, temporary = false });
 
-        var response = await fixture.RequestLoginTokenAsync(email, Password);
+        var response = await fixture.RequestPlayerTokenAsync(email, Password);
 
         var token = AccessToken(response);
         Assert.Equal(fixture.PublicIssuer, token.Issuer);
@@ -106,28 +105,9 @@ public sealed class KeycloakContractTests(KeycloakFixture fixture)
         var email = $"player-{publicUserId:N}@players.test";
         await fixture.CreateUserAsync(publicUserId, email, "User", new { type = "password", value = Password, temporary = false });
 
-        var response = await fixture.RequestLoginTokenAsync(email, Password);
-
-        Assert.InRange(response.GetProperty("refresh_token").GetString()!.Length, 1, 4096);
-    }
-
-    [Fact]
-    public async Task AuthorizationCode_WhenUserIsAPlayer_ShouldIssueTheGameClaims()
-    {
-        var publicUserId = Guid.NewGuid();
-        var email = $"player-{publicUserId:N}@players.test";
-        await fixture.CreateUserAsync(publicUserId, email, "User", new { type = "password", value = Password, temporary = false });
-
         var response = await fixture.RequestPlayerTokenAsync(email, Password);
 
-        var token = AccessToken(response);
-        Assert.Equal(fixture.PublicIssuer, token.Issuer);
-        Assert.Equal("AuctionServer.Client", Assert.Single(token.Audiences));
-        Assert.Equal(publicUserId.ToString(), Claim(token, "nameid"));
-        Assert.Equal(email, Claim(token, "unique_name"));
-        Assert.Equal("User", Claim(token, "role"));
-        Assert.Equal(token.IssuedAt.AddMinutes(15), token.ValidTo, TimeSpan.FromSeconds(5));
-        Assert.True(response.TryGetProperty("refresh_token", out _));
+        Assert.InRange(response.GetProperty("refresh_token").GetString()!.Length, 1, 4096);
     }
 
     [Fact]

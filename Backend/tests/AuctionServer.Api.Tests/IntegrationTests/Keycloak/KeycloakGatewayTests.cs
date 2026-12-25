@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -10,7 +9,7 @@ public sealed class KeycloakGatewayTests(KeycloakFixture fixture)
     private const string Password = "Password1!";
 
     [Fact]
-    public async Task AuthorizationCode_WhenRequestsGoThroughTheGateway_ShouldIssueTokens()
+    public async Task PasswordGrant_WhenRequestsGoThroughTheGateway_ShouldIssueTokens()
     {
         var publicUserId = Guid.NewGuid();
         var email = $"player-{publicUserId:N}@players.test";
@@ -49,16 +48,5 @@ public sealed class KeycloakGatewayTests(KeycloakFixture fixture)
         Assert.Equal(
             $"https://game.example/auth/realms/{KeycloakFixture.Realm}/protocol/openid-connect/token",
             document.GetProperty("token_endpoint").GetString());
-    }
-
-    [Fact]
-    public async Task LoginPage_WhenServedThroughTheGateway_ShouldCarryOnlyKeycloakContentPolicy()
-    {
-        using var client = new HttpClient { BaseAddress = fixture.GatewayAddress };
-
-        var page = await fixture.OpenLoginPageAsync(client, new string('a', 43));
-
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        Assert.DoesNotContain("script-src", Assert.Single(page.Headers.GetValues("Content-Security-Policy")));
     }
 }
