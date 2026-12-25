@@ -2,7 +2,7 @@
 
 > English version. Polish 1:1 counterpart: [../../pl/frontend/session.md](../../pl/frontend/session.md)
 
-The client keeps a player logged in by holding a short-lived JWT and a rotated refresh token in `localStorage`, renewing the pair before the JWT expires, and attaching the JWT to every API call. This chapter covers the token storage, the `Session` signals, the silent refresh with its cross-tab lock, the HTTP interceptor, the route guard and the login and register forms. The server side of the same flow is described in [ADR-020](../adr/020-keycloak-issues-session-tokens.md) and [identity.md](../backend/identity.md). Since 2026-12-25 Keycloak issues and rotates both tokens behind the same three routes, and nothing in the client changed.
+The client keeps a player logged in by holding a short-lived JWT and a rotated refresh token in `localStorage`, renewing the pair before the JWT expires, and attaching the JWT to every API call. This chapter covers the token storage, the `Session` signals, the silent refresh with its cross-tab lock, the HTTP interceptor, the route guard and the login and register forms. The server side of the same flow is described in [ADR-020](../adr/020-keycloak-issues-session-tokens.md) and [identity.md](../backend/identity.md). Since 2026-12-25 Keycloak issues and rotates both tokens behind the same login, refresh and logout routes of Identity. The client never calls Keycloak itself, and nothing in it changed.
 
 ## Overview
 
@@ -24,7 +24,7 @@ All of the plumbing lives in [`core/auth/`](../../../Frontend/src/app/core/auth)
 
 `TokenStorage` reads and writes two keys, `auction.token` for the JWT and `auction.refresh` for the refresh token. `setRefresh` removes the key when it is given an empty or missing value, so a login response without a refresh token leaves no stale one behind.
 
-`Session` holds the JWT in a signal initialised from storage and derives the rest from its payload. `decodeJwtClaims` splits the token, decodes the middle segment as base64url and parses it as JSON. It never checks the signature, so the claims are only a display and routing aid and the server stays the authority. The claims the client reads are `nameid` (exposed as `userId`), `unique_name` (exposed as `email`), `role` and `exp`.
+`Session` holds the JWT in a signal initialised from storage and derives the rest from its payload. `decodeJwtClaims` splits the token, decodes the middle segment as base64url and parses it as JSON. It never checks the signature, so the claims are only a display and routing aid and the server stays the authority. The claims the client reads are `nameid` (exposed as `userId`), `unique_name` (exposed as `email`) and `exp`. `JwtClaims` also declares `role`, which no code reads. The client scope `game-claims` in [`realm.json`](../../../Infrastructure/keycloak/realm.json) makes Keycloak write `nameid` (the `PublicUserId`), `unique_name` (the e-mail) and `role` under these names.
 
 | Signal | Value |
 |---|---|
@@ -40,7 +40,7 @@ All of the plumbing lives in [`core/auth/`](../../../Frontend/src/app/core/auth)
 Three actions change the pair.
 
 - **Login** posts `/api/users/login`, stores the new pair through `applyTokens`, and then revokes the refresh token that was stored before.
-- **Logout** reads the refresh token, clears both keys and the signal, and then posts `/api/users/logout` with the old token without waiting for the answer. A failed revoke is ignored.
+- **Logout** reads the refresh token, clears both keys and the signal, and then posts `/api/users/logout` with the old token without waiting for the answer. A failed revoke is ignored. The revoke covers the refresh token only, so the discarded access token stays valid on the server until it expires.
 - **Register** posts `/api/users/register` and stores nothing, the form logs in afterwards.
 
 ## Silent refresh
@@ -63,6 +63,8 @@ The diagram shows one `ensureFresh()` call from the three possible callers down 
 7. On a 200, `Session.applyTokens()` writes both tokens, `SessionRefresher` records `lastRotationAt` and the `storage` event carries the new pair to the other tabs.
 8. On a 400 with an unchanged pair the refresh token is invalid, so `endSession()` clears the `Session` and the `ProfileDirectory` and redirects to `/login` with a `returnUrl`, but only when the current route sits behind `authGuard`. On a public page the player simply turns anonymous.
 9. On any other error, such as a network failure, a 429 or a 5xx, the stored pair is kept and the next attempt tries again.
+
+Steps 8 and 9 depend on how the server treats the refresh token. Keycloak rotates it on every use. A used token answers 400, and its replay ends the newer token of that session too, so the lock of step 3 also keeps two tabs from ending their own session. A session ends after 7 days without a refresh and after 365 days at the latest (`ssoSessionIdleTimeout` and `ssoSessionMaxLifespan` in [`realm.json`](../../../Infrastructure/keycloak/realm.json)). The refresh route answers 400 when Keycloak reports `invalid_grant`, for example for a used token, a token revoked by logout or one issued before 2026-12-25. Every other Keycloak failure is a 503, which keeps the stored pair, so a short outage logs nobody out. When the outage lasts until the API no longer accepts the JWT, the next call to a protected route answers 401 and the interceptor clears the session, the refresh token included.
 
 A 401 on an ordinary API call is a separate path. It takes no lock and does not rotate, see the interceptor below.
 
@@ -88,7 +90,7 @@ The push stream does not pass through the interceptor, because [`PushClient`](..
 
 ## Route guard
 
-[`authGuard`](../../../Frontend/src/app/core/auth/auth.guard.ts) reads the stored JWT and lets the navigation through in either of two cases, the JWT decodes and its `exp` is still in the future, or a refresh token is stored. The second case matters after a long pause. The JWT has expired but the session is still valid, and the interceptor renews it before the first API call of the page. When neither holds the guard returns a URL tree for `/login` with the requested URL as `returnUrl`.
+[`authGuard`](../../../Frontend/src/app/core/auth/auth.guard.ts) reads the stored JWT and lets the navigation through in either of two cases, the JWT decodes and its `exp` is still in the future, or a refresh token is stored. The second case matters after a long pause. The JWT has expired but the session may still be alive, and the interceptor renews it before the first API call of the page. Once the session has ended, that refresh answers 400 and step 8 of the silent refresh applies. When neither case holds the guard returns a URL tree for `/login` with the requested URL as `returnUrl`.
 
 `isOnGuardedRoute` walks the current router snapshot down its first children and reports whether any route has `authGuard` in `canActivate`. The refresher uses it to decide whether a failed refresh should redirect. [navigation.md](navigation.md) lists which routes are guarded.
 
