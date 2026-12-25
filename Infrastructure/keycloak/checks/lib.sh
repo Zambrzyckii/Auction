@@ -25,9 +25,16 @@ provision_bot() {
   account_body "$1" "$2" "$3" | post_json /api/users/bots -H "X-Api-Key: $(cat "$SECRETS/bots-api-key.secret")"
 }
 
+login_body() {
+  jq -n --arg email "$1" --arg password "$2" '{email: $email, password: $password}'
+}
+
 api_login() {
-  jq -n --arg email "$1" --arg password "$2" '{email: $email, password: $password}' \
-    | curl -sS -f -H 'Content-Type: application/json' -d @- "$GATEWAY/api/users/login"
+  login_body "$1" "$2" | curl -sS -f -H 'Content-Type: application/json' -d @- "$GATEWAY/api/users/login"
+}
+
+api_login_status() {
+  login_body "$1" "$2" | post_json /api/users/login
 }
 
 session_request() {

@@ -84,8 +84,10 @@ jobs:
       - run: docker compose up -d --wait --wait-timeout 300 redis gateway
       - name: Keycloak token against the api
         run: ./Infrastructure/keycloak/checks/keycloak-token.sh
-      - name: Registration reaches Keycloak
+      - name: Registration and the api session reach Keycloak
         run: ./Infrastructure/keycloak/checks/registration.sh
+      - name: Login client is recreated with kcadm
+        run: ./Infrastructure/keycloak/checks/login-client.sh
       - name: Bot provisioning restores the Keycloak account
         run: ./Infrastructure/keycloak/checks/bot-provisioning.sh
       - name: Startup import restores a missing Keycloak account
