@@ -21,6 +21,7 @@ public sealed class RateLimitedApi : IAsyncLifetime
         {
             host.UseSetting("ConnectionStrings:DefaultConnection", _postgres.GetConnectionString());
             host.UseSetting("Jwt:Key", JwtKey);
+            host.UseTestTokens();
             host.UseSetting("Database:MigrateOnStartup", "true");
             host.UseSetting("RateLimiting:Enabled", "true");
             host.UseSetting("RateLimiting:Writes:TokenLimit", "100");
