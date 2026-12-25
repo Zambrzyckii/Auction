@@ -1,6 +1,7 @@
 using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
+using AuctionServer.Modules.Identity.Infrastructure.SessionIssuer;
 using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Shared.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,8 @@ public static class IdentityModuleExtensions
         {
             services.AddSingleton<IUserDirectory, NoOpUserDirectory>();
         }
+
+        services.AddSingleton<ISessionIssuer, DisabledSessionIssuer>();
 
         services.AddOutboxProcessor<IdentityDbContext>("Identity");
         
