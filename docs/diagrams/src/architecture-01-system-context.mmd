@@ -2,7 +2,7 @@ flowchart TB
 
     Browser["Player's browser<br/>(Angular SPA)"]:::client
     Bots["Bot fleet<br/>(Python, 100 personas)"]:::client
-    Gateway["nginx gateway<br/>serves the SPA bundle, proxies /api,<br/>rate limits"]:::shared
+    Gateway["nginx gateway<br/>serves the SPA bundle, proxies /api<br/>and the Keycloak token endpoint,<br/>rate limits"]:::shared
 
     subgraph Host [" "]
         Api["AuctionServer.Api, one process<br/>Nine modules<br/>Identity, Wallets, Auctions, Inventory,<br/>Warehouses, Banking, Pawnshop,<br/>Casino, Profiles<br/><br/>Outbox, delivery and push"]:::host
@@ -10,16 +10,20 @@ flowchart TB
 
     Broker["RabbitMQ<br/>auctionserver.events, auctionserver.market"]:::shared
     Vault["OpenBao<br/>secrets, AppRole"]:::shared
+    Keycloak["Keycloak<br/>realm auctionserver,<br/>issues the tokens"]:::shared
     Telemetry["Telemetry<br/>OTel Collector, Prometheus,<br/>Tempo, Grafana"]:::shared
     Pooler[("PgBouncer")]:::db
-    Db[("PostgreSQL<br/>40 tables, 10 contexts")]:::db
+    Db[("PostgreSQL<br/>40 tables, 10 contexts,<br/>plus the keycloak database")]:::db
     Redis[("Redis<br/>read cache L2")]:::db
     Seaweed[("SeaweedFS<br/>avatars")]:::db
 
     Browser -->|"HTTPS in production, HTTP :8080 in dev<br/>serves the SPA and /api"| Gateway
     Gateway -->|"/api, /api/push unbuffered"| Api
+    Gateway -->|"token endpoint only,<br/>the bots' login"| Keycloak
+    Api -->|"signing keys, player tokens,<br/>accounts (admin API)"| Keycloak
+    Keycloak -->|"own database,<br/>no PgBouncer"| Db
     Api -.->|"SSE nudges, GET /api/push<br/>through the gateway"| Browser
-    Bots -->|"provisioning with X-Api-Key,<br/>then JWT calls"| Gateway
+    Bots -->|"provisioning with X-Api-Key,<br/>login at Keycloak,<br/>then JWT calls"| Gateway
     Broker -->|"auctionserver.market:<br/>four public auction events"| Bots
     Api -->|"outbox publish with confirms<br/>on auctionserver.events"| Broker
     Broker -->|"auctionserver.deliveries,<br/>RabbitDeliveryConsumer"| Api
@@ -27,7 +31,7 @@ flowchart TB
     Pooler -->|"transaction pooling"| Db
     Api -->|"HybridCache L2"| Redis
     Api -->|"IAvatarStorage, S3"| Seaweed
-    Api -->|"five secrets at startup"| Vault
+    Api -->|"six secrets at startup"| Vault
     Api -.->|"OTLP"| Telemetry
 
     style Host fill:#EEF2FF,stroke:#4F46E5,stroke-width:2px,color:#1E1B4B

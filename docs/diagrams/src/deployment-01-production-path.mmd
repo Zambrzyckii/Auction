@@ -12,13 +12,14 @@ flowchart TB
         Telemetry["Telemetry<br/>OTel, Prometheus, Tempo, Grafana<br/>profile observability, off"]:::shared
 
         subgraph Edge ["edge network"]
-            Gateway["nginx gateway<br/>127.0.0.1:8080,<br/>proxies /api"]:::shared
+            Gateway["nginx gateway<br/>127.0.0.1:8080, proxies /api<br/>and the Keycloak token endpoint"]:::shared
             Api["api<br/>also on the data network"]:::host
             Bots["bots<br/>also on the data network"]:::client
+            Keycloak["keycloak<br/>also on the data network"]:::shared
         end
 
         subgraph Data ["data network"]
-            Db[("PostgreSQL<br/>behind PgBouncer")]:::db
+            Db[("PostgreSQL<br/>behind PgBouncer,<br/>holds the keycloak database too")]:::db
             Backup["pgbackup"]:::shared
             Restic["restic"]:::shared
         end
@@ -31,7 +32,8 @@ flowchart TB
     Caddy -->|"proxy"| Gateway
     Caddy ~~~ Api
     Caddy ~~~ Bots
-    Backup -->|"daily pg_dump,<br/>bypasses PgBouncer"| Db
+    Caddy ~~~ Keycloak
+    Backup -->|"daily pg_dump of both databases,<br/>bypasses PgBouncer"| Db
     Restic -->|"dumps and avatars<br/>every 24 h"| B2
 
     style ProdHost fill:#F8FAFC,stroke:#475569,stroke-width:2px,color:#0F172A
