@@ -12,7 +12,7 @@ public static class AuthenticationExtensions
         var oidc = OidcOptions.Load(builder.Configuration);
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options => ConfigureOidc(options, oidc, builder.Configuration["Jwt:Audience"]))
+            .AddJwtBearer(options => ConfigureOidc(options, oidc))
             .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
                 ApiKeyAuthenticationOptions.SchemeName, options => options.ApiKey = builder.Configuration["Bots:ApiKey"]);
 
@@ -29,14 +29,14 @@ public static class AuthenticationExtensions
         return builder;
     }
 
-    private static void ConfigureOidc(JwtBearerOptions options, OidcOptions oidc, string? audience)
+    private static void ConfigureOidc(JwtBearerOptions options, OidcOptions oidc)
     {
         options.MetadataAddress = oidc.MetadataAddress;
         options.RequireHttpsMetadata = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidIssuer = oidc.Authority,
-            ValidAudience = audience
+            ValidAudience = oidc.Audience
         };
 
         options.TokenHandlers.OfType<JsonWebTokenHandler>().Single()

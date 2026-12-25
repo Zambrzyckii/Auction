@@ -4,6 +4,7 @@ public sealed class OidcOptions
 {
     public bool Enabled { get; init; }
     public string Authority { get; init; } = string.Empty;
+    public string Audience { get; init; } = string.Empty;
     public string MetadataAddress { get; init; } = string.Empty;
     public string AdminAddress { get; init; } = string.Empty;
     public string TokenAddress { get; init; } = string.Empty;
@@ -23,6 +24,8 @@ public sealed class OidcOptions
         if (!IsHttpUrl(options.Authority))
             throw new InvalidOperationException(
                 $"Oidc:Authority must be an absolute http or https url when Oidc is enabled, got '{options.Authority}'");
+        if (string.IsNullOrWhiteSpace(options.Audience))
+            throw new InvalidOperationException("Oidc:Audience must not be empty when Oidc is enabled");
         if (!IsHttpUrl(options.MetadataAddress))
             throw new InvalidOperationException(
                 $"Oidc:MetadataAddress must be an absolute http or https url when Oidc is enabled, got '{options.MetadataAddress}'");

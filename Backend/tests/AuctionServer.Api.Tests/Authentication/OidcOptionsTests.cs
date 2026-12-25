@@ -27,6 +27,7 @@ public class OidcOptionsTests
         {
             ["Enabled"] = "true",
             ["Authority"] = Authority,
+            ["Audience"] = "AuctionServer.Client",
             ["MetadataAddress"] = MetadataAddress,
             ["AdminAddress"] = AdminAddress,
             ["TokenAddress"] = TokenAddress,
@@ -77,6 +78,7 @@ public class OidcOptionsTests
 
         Assert.True(options.Enabled);
         Assert.Equal(Authority, options.Authority);
+        Assert.Equal("AuctionServer.Client", options.Audience);
         Assert.Equal(MetadataAddress, options.MetadataAddress);
         Assert.Equal(AdminAddress, options.AdminAddress);
         Assert.Equal(TokenAddress, options.TokenAddress);
@@ -118,6 +120,7 @@ public class OidcOptionsTests
 
     [Theory]
     [InlineData("Authority")]
+    [InlineData("Audience")]
     [InlineData("MetadataAddress")]
     [InlineData("AdminAddress")]
     [InlineData("TokenAddress")]
