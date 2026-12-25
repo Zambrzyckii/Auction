@@ -25,10 +25,6 @@ provision_bot() {
   account_body "$1" "$2" "$3" | post_json /api/users/bots -H "X-Api-Key: $(cat "$SECRETS/bots-api-key.secret")"
 }
 
-legacy_login() {
-  jq -n --arg email "$1" --arg password "$2" '{email: $email, password: $password}' | post_json /api/users/login
-}
-
 password_grant() {
   local email="$1" password="$2"
   shift 2
