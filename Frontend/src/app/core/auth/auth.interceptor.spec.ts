@@ -196,6 +196,27 @@ describe('authInterceptor', () => {
     expect(TestBed.inject(Router).url).toBe('/wallet');
   });
 
+  it('keeps the session when a refresh outage outlasts the access token', async () => {
+    storeExpiredPair();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/wallet');
+
+    request('/api/wallets/x');
+
+    const refresh = await vi.waitFor(() => http().expectOne('/api/users/refresh'));
+    refresh.flush(
+      { error: 'Login is temporarily unavailable' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    const req = await vi.waitFor(() => http().expectOne('/api/wallets/x'));
+    req.flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(new TokenStorage().getRefresh()).toBe('r1');
+    expect(TestBed.inject(Session).token()).toBe(REAL_TOKEN);
+    expect(router.url).toBe('/wallet');
+  });
+
   it('unsubscribing a waiting request does not cancel the shared refresh', async () => {
     storeExpiredPair();
     const client = TestBed.inject(HttpClient);
