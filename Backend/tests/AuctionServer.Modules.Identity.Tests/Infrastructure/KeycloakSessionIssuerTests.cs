@@ -203,4 +203,46 @@ public class KeycloakSessionIssuerTests
         await Assert.ThrowsAsync<IdentityException.SessionIssuerUnavailableException>(async () =>
             await CreateIssuer(handler).RenewAsync("presented-refresh", CancellationToken.None));
     }
+
+    [Fact]
+    public async Task RevokeAsync_WhenCalled_ShouldPostTheRefreshTokenToTheRevocationAddress()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(HttpStatusCode.OK);
+
+        await CreateIssuer(handler).RevokeAsync("presented-refresh", CancellationToken.None);
+
+        var request = Assert.Single(handler.Recorded);
+        var form = QueryHelpers.ParseQuery(request.Body);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal(RevocationAddress, request.Address.ToString());
+        Assert.Equal("game-login", form["client_id"].ToString());
+        Assert.Equal("login-client-secret", form["client_secret"].ToString());
+        Assert.Equal("presented-refresh", form["token"].ToString());
+        Assert.Equal("refresh_token", form["token_type_hint"].ToString());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task RevokeAsync_WhenKeycloakRefuses_ShouldThrowSessionIssuerUnavailable(HttpStatusCode status)
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.Enqueue(status, InvalidClientJson);
+
+        var thrown = await Assert.ThrowsAsync<IdentityException.SessionIssuerUnavailableException>(async () =>
+            await CreateIssuer(handler).RevokeAsync("presented-refresh", CancellationToken.None));
+
+        Assert.Equal(503, thrown.StatusCode);
+    }
+
+    [Fact]
+    public async Task RevokeAsync_WhenKeycloakIsUnreachable_ShouldThrowSessionIssuerUnavailable()
+    {
+        var handler = new FakeKeycloakHandler();
+        handler.EnqueueFailure(new HttpRequestException("Connection refused"));
+
+        await Assert.ThrowsAsync<IdentityException.SessionIssuerUnavailableException>(async () =>
+            await CreateIssuer(handler).RevokeAsync("presented-refresh", CancellationToken.None));
+    }
 }

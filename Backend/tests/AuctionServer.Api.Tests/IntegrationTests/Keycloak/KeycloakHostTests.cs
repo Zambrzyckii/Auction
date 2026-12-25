@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using AuctionServer.Api.Infrastructure.Push;
 using AuctionServer.Modules.Identity.Application.Interfaces;
@@ -59,6 +60,19 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     }
 
     private static string AccessToken(JsonElement response) => response.GetProperty("access_token").GetString()!;
+
+    private static async Task<JsonElement> LoginAsync(HttpClient client, string email, string password)
+    {
+        using var response = await client.PostAsJsonAsync("/api/users/login", new { email, password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static Task<HttpResponseMessage> RefreshAsync(HttpClient client, string refreshToken) =>
+        client.PostAsJsonAsync("/api/users/refresh", new { refreshToken });
+
+    private static Task<HttpResponseMessage> LogoutAsync(HttpClient client, string refreshToken) =>
+        client.PostAsJsonAsync("/api/users/logout", new { refreshToken });
 
     private static async Task<HttpResponseMessage> OpenStreamAsync(HttpClient client, string token)
     {
@@ -211,5 +225,83 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
         using var keptLogin = await fixture.PostBotTokenAsync(kept.Email, Password);
         Assert.False(removedLogin.IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.OK, keptLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_WhenCredentialsAreValid_ShouldReturnATokenTheApiAccepts()
+    {
+        var (publicUserId, email) = await CreateUserAsync("User");
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var session = await LoginAsync(client, email, Password);
+
+        var accessToken = session.GetProperty("token").GetString()!;
+        var token = new JsonWebToken(accessToken);
+        using var stream = await OpenStreamAsync(client, accessToken);
+        Assert.Equal(fixture.PublicIssuer, token.Issuer);
+        Assert.Equal(publicUserId.ToString(), token.GetPayloadValue<string>("nameid"));
+        Assert.Equal(email, token.GetPayloadValue<string>("unique_name"));
+        Assert.False(string.IsNullOrEmpty(session.GetProperty("refreshToken").GetString()));
+        Assert.Equal(HttpStatusCode.OK, stream.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_WhenPasswordIsWrong_ShouldAnswer400()
+    {
+        var (_, email) = await CreateUserAsync("User");
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/users/login", new { email, password = $"Wrong{Password}" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_WhenTokenIsUsedTwice_ShouldRotateOnceAndThenAnswer400()
+    {
+        var (_, email) = await CreateUserAsync("User");
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var session = await LoginAsync(client, email, Password);
+        var refreshToken = session.GetProperty("refreshToken").GetString()!;
+
+        using var rotated = await RefreshAsync(client, refreshToken);
+        using var replayed = await RefreshAsync(client, refreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        var renewed = await rotated.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(refreshToken, renewed.GetProperty("refreshToken").GetString());
+        Assert.False(string.IsNullOrEmpty(renewed.GetProperty("token").GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, replayed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_WhenTokenIsValid_ShouldEndThatSession()
+    {
+        var (_, email) = await CreateUserAsync("User");
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var session = await LoginAsync(client, email, Password);
+        var refreshToken = session.GetProperty("refreshToken").GetString()!;
+
+        using var logout = await LogoutAsync(client, refreshToken);
+        using var refreshed = await RefreshAsync(client, refreshToken);
+
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, refreshed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_WhenTokenIsUnknown_ShouldStillAnswer200()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var logout = await LogoutAsync(client, "not-a-refresh-token");
+
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
     }
 }
