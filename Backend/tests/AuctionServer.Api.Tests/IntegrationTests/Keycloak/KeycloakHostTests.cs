@@ -296,6 +296,17 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     }
 
     [Fact]
+    public async Task Refresh_WhenTokenWasNotIssuedByKeycloak_ShouldAnswer400()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var refresh = await RefreshAsync(client, "k3J9xQ2mZ7vT1bN5cR8wL0pD4sF6hG2jK9aE3uY7iO1");
+
+        Assert.Equal(HttpStatusCode.BadRequest, refresh.StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_WhenTokenIsValid_ShouldEndThatSession()
     {
         var (_, email) = await CreateUserAsync("User");
