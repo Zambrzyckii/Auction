@@ -28,10 +28,10 @@ the `http` level, `server-common.conf` the whole server body, `server-dev.conf` 
 plain port-80 server that `compose.yaml` mounts, `server-edge.conf` is the production server behind
 the host's edge Caddy (`real_ip` from its `X-Forwarded-For`) and `security-headers.conf` is the
 shared snippet with HSTS, the Content-Security-Policy and the other security headers. It serves the bundle with an `index.html` fallback
-for client routes, proxies `/api/` and `/health` to the api, proxies the login, token and discovery
-paths under `/auth/` to Keycloak and answers 404 for the rest of `/auth/`, opens `/openapi/` to
+for client routes, proxies `/api/` and `/health` to the api, proxies only the token
+endpoint under `/auth/` to Keycloak and answers 404 for the rest of `/auth/`, opens `/openapi/` to
 loopback and private networks only, limits each client address on the proxied locations (anonymous 20 r/s,
-with an `Authorization` header 60 r/s, login, register and the Keycloak login 1 r/s), caps request bodies at 64 KB
+with an `Authorization` header 60 r/s, login, register and the Keycloak token endpoint 1 r/s), caps request bodies at 64 KB
 (4 MB for the avatar upload), compresses JSON and the bundle's JS and CSS, writes one JSON access
 log line per request to stdout and re-resolves the api through Docker's DNS every 5 s. Check a change with
 the two `nginx -t` runs of the `gateway-config` job in `.github/workflows/ci.yml`, which mount the

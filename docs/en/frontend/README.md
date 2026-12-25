@@ -119,7 +119,7 @@ A text search for `it(` and `test(` counts about 2,070 cases, which is approxima
 
 - Angular 22 with the CLI defaults, plain SCSS and Signal Forms, decided on 2026-11-08, see [ADR-015](../adr/015-angular-frontend-stack.md).
 - Server-Sent Events as a one-way nudge channel, with polling kept as the source of truth, decided on 2026-11-14 and accepted on 2026-11-15, see [ADR-016](../adr/016-server-sent-events-push.md).
-- Rotated refresh tokens with a silent refresh in the client instead of a re-login every 15 minutes, accepted on 2026-11-15, see [ADR-017](../adr/017-refresh-token-rotation.md).
+- Rotated refresh tokens with a silent refresh in the client instead of a re-login every 15 minutes, accepted on 2026-11-15, see [ADR-017](../adr/017-refresh-token-rotation.md). Since 2026-12-25 Keycloak issues and rotates them behind the same routes ([ADR-020](../adr/020-keycloak-issues-session-tokens.md)).
 - Views for the remaining backend modules shipped before the market bots, on the existing API with no backend changes, decided on 2026-11-12, see the rows of that day in [DECISIONS.md](../DECISIONS.md).
 
 ## Related documents

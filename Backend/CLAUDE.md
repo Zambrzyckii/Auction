@@ -78,13 +78,13 @@ environment variables, and in Compose from OpenBao, added as the last source so 
 
 ```bash
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<npgsql-connection-string>" --project src/AuctionServer.Api
-dotnet user-secrets set "Jwt:Key" "<random-string-min-32-chars>" --project src/AuctionServer.Api
 dotnet user-secrets set "Bots:ApiKey" "<random-string>" --project src/AuctionServer.Api
 ```
 
 - A missing connection string fails fast at startup. So does a missing `Wallets:StartingFunds` and a
   missing `Warehouses`, `Banking`, `Pawnshop`, `Casino` or `Profiles` section.
-- **A missing `Jwt:Key` does not fail at startup.** The app starts and every request answers 500.
+- **Without the `Oidc` section the app accepts no bearer token**, and login and refresh answer 503.
+  Tokens come only from Keycloak, which the Compose stack runs.
 - A missing `Bots:ApiKey` also starts fine, and `POST /api/users/bots` answers 401.
 - Optional sections (`Gateway`, `Cache`, `RateLimiting`, `Observability`, `Vault`, `Oidc`,
   `TestAccount`) are off when absent and fail fast on bad values once enabled. `Messaging` defaults
@@ -138,7 +138,7 @@ The full list with reasons: [CONVENTIONS.md](../docs/en/CONVENTIONS.md#3-code-co
     - [messaging.md](../docs/en/backend/messaging.md), outbox, delivery, inbox, retries, event catalog
     - [auctions.md](../docs/en/backend/auctions.md), auction lifecycle, Dapper read path, read cache
     - [wallets.md](../docs/en/backend/wallets.md), funds locks, transfers, turnover, player levels
-    - [identity.md](../docs/en/backend/identity.md), JWT, refresh token rotation, bots, roles
+    - [identity.md](../docs/en/backend/identity.md), session routes backed by Keycloak, bots, roles
     - [inventory.md](../docs/en/backend/inventory.md), items, locks, quoting for warehouses and the pawnshop
     - [warehouses.md](../docs/en/backend/warehouses.md), [banking.md](../docs/en/backend/banking.md), [pawnshop.md](../docs/en/backend/pawnshop.md), [casino.md](../docs/en/backend/casino.md), [profiles.md](../docs/en/backend/profiles.md)
 

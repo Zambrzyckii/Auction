@@ -12,13 +12,13 @@ Git ignores the whole directory except the generator and the `*.example` templat
 
 The stack consumes the files in three ways.
 
-- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and all three vault containers read the dev root token. Keycloak reads four, its database password, the bootstrap admin password and the two client secrets, and `keycloak-db-init` reads the PostgreSQL password and the Keycloak database password. The bot fleet reads three, the bot API key, the RabbitMQ password and the secret of the `bots` client.
+- Compose file secrets mounted under `/run/secrets`. PostgreSQL and Redis read their passwords there, and all three vault containers read the dev root token. Keycloak reads five, its database password, the bootstrap admin password and the three client secrets, and `keycloak-db-init` reads the PostgreSQL password and the Keycloak database password. The bot fleet reads three, the bot API key, the RabbitMQ password and the secret of the `bots` client.
 - Plain read-only mounts for the two derived files. PgBouncer gets `pgbouncer-userlist.txt` as its `auth_file`, RabbitMQ gets `rabbitmq-defaults.conf` as a `conf.d` entry (the image hard-rejects the `RABBITMQ_DEFAULT_PASS_FILE` variable, so a config file is the supported route).
 - `vault-init` reads the same files and seeds the application secrets into OpenBao under `secret/auction/api`.
 
 To rotate an infrastructure password, edit its `.secret` file, run `gen-secrets.sh` again to refresh the derived files, recreate the affected service and restart the api (it caches values read from the vault). PostgreSQL is the exception, its data directory keeps the password from the first initialization, so a change there needs `docker volume rm proj_pgdata` (dev data is lost) or a manual `ALTER ROLE`.
 
-The four Keycloak files behave differently, because Keycloak copies three of the values into its own database on the first start.
+The five Keycloak files behave differently, because Keycloak copies four of the values into its own database on the first start.
 
 | File | When it is read | To change it later |
 |---|---|---|
@@ -26,6 +26,7 @@ The four Keycloak files behave differently, because Keycloak copies three of the
 | `keycloak-admin-password.secret` | by Keycloak only on the first start against an empty database, when it creates the bootstrap admin, and by every `kcadm` call | change the password in Keycloak, then write the same value into the file |
 | `keycloak-api-client.secret` | by Keycloak only in the realm import of the first start, and by `vault-init` as `Oidc:AdminClientSecret` | change the client secret in the realm with `kcadm`, write the same value into the file, then reseed the vault and restart the api like for any application secret |
 | `keycloak-bots-client.secret` | by Keycloak only in the realm import of the first start, and by the bot fleet on every start | change the client secret in the realm with `kcadm`, write the same value into the file, then `docker compose --profile bots up -d --force-recreate bots` |
+| `keycloak-login-client.secret` | by Keycloak only in the realm import of the first start, and by `vault-init` as `Oidc:LoginClientSecret` | change the client secret in the realm with `kcadm`, write the same value into the file, then reseed the vault and restart the api like for any application secret |
 
 A file edited alone leaves Keycloak on the old value. None of these rotations has been exercised yet. Whether the non-root `bots` user of the production image can read the copy of `keycloak-bots-client.secret` on the production host has not been checked.
 
@@ -79,6 +80,30 @@ EOF
 The realm refuses a user without `publicUserId`. The group gives the role, `/User`, `/Bot` or `/Admin`. Since 2026-12-24 Identity creates the Keycloak accounts itself, and a user made by hand with `kcadm` still exists only in Keycloak. The api accepts its token, and no module knows that `publicUserId`.
 
 Keycloak imports `Infrastructure/keycloak/realm.json` only while the realm does not exist. A later edit of the file reaches a new, empty stack and nothing else. On a running realm make the same change with `kcadm.sh update realms/auctionserver -s <key>=<value>` and keep the file in step.
+
+A realm created before 2026-12-25 has no client `game-login`, and the import does not add it. Create the secret file first and then the client, both before the deployment that needs them. The deploy does not run `gen-secrets.sh`, so on the production host the file is made by hand.
+
+```
+openssl rand -hex 16 > Infrastructure/secrets/keycloak-login-client.secret
+```
+
+```
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh create realms/auctionserver/clients -f - --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"' <<EOF
+{"clientId": "game-login", "protocol": "openid-connect", "enabled": true, "publicClient": false,
+ "secret": "$(cat Infrastructure/secrets/keycloak-login-client.secret)",
+ "standardFlowEnabled": false, "implicitFlowEnabled": false, "directAccessGrantsEnabled": true,
+ "serviceAccountsEnabled": false, "fullScopeAllowed": false, "defaultClientScopes": ["basic", "game-claims"]}
+EOF
+```
+
+The JSON repeats the client from `realm.json`, and the shell reads the secret from the file, so the value appears on no command line. The same realm still holds the client `game-spa`, which nothing uses since 2026-12-25. Look up its id and delete it.
+
+```
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh get realms/auctionserver/clients -q clientId=game-spa --fields id --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh delete realms/auctionserver/clients/<id> --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
+```
+
+CI deletes `game-login` and creates it again this way on every push, in the check `login-client.sh`. Neither step has run on the production host yet.
 
 CI runs the `get` call and the user creation on every push, in the `compose-keycloak` job. Neither has run on the production host yet, where the public address is not `localhost`. If the admin password is lost, `kc.sh bootstrap-admin user` creates a new temporary admin, which was not exercised either.
 
