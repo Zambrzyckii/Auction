@@ -89,7 +89,7 @@ jobs:
             local label=$1
             export IMAGE_TAG=$2
             dc down -v
-            dc up -d --wait redis api
+            dc up -d --wait redis keycloak api
             for n in $(seq 1 "$RUNS"); do
               code=0
               dc run --rm -T -e BOTS_API_KEY="$key" k6 run mixed.js --summary-export="results/$label-$n.json" || code=$?
