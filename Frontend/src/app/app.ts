@@ -1,7 +1,7 @@
 import { Component, effect, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { OidcSession } from './core/auth/oidc-session';
 import { Session } from './core/auth/session';
-import { SessionRefresher } from './core/auth/session-refresher';
 import { PushClient } from './core/push/push-client';
 import { HubStrip } from './features/hub/hub-strip';
 
@@ -13,11 +13,10 @@ import { HubStrip } from './features/hub/hub-strip';
 })
 export class App {
   protected readonly session = inject(Session);
-  private readonly router = inject(Router);
+  private readonly oidc = inject(OidcSession);
   private readonly push = inject(PushClient);
 
   constructor() {
-    inject(SessionRefresher);
     effect(() => {
       const token = this.session.token();
       if (token === null) {
@@ -29,7 +28,6 @@ export class App {
   }
 
   protected logout(): void {
-    this.session.logout();
-    this.router.navigateByUrl('/welcome');
+    this.oidc.logout();
   }
 }

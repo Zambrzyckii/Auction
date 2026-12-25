@@ -1,13 +1,14 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { OidcSession } from '../../core/auth/oidc-session';
 import { Session } from '../../core/auth/session';
 import { NavStrip } from '../../pixel/hub/nav-strip';
 import { HubStrip } from './hub-strip';
 import { HudData } from './hud-data';
 
 function sessionStub(loggedIn: boolean) {
-  return { isLoggedIn: () => loggedIn, logout: vi.fn() };
+  return { isLoggedIn: () => loggedIn };
 }
 
 const hudStub = {
@@ -21,7 +22,7 @@ describe('HubStrip', () => {
   let router: Router;
 
   async function setup(loggedIn: boolean, url: string) {
-    const session = sessionStub(loggedIn);
+    const oidc = { logout: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [HubStrip],
       providers: [
@@ -31,14 +32,15 @@ describe('HubStrip', () => {
           { path: 'login', children: [] },
         ]),
         { provide: HudData, useValue: hudStub },
-        { provide: Session, useValue: session },
+        { provide: Session, useValue: sessionStub(loggedIn) },
+        { provide: OidcSession, useValue: oidc },
       ],
     }).compileComponents();
     router = TestBed.inject(Router);
     await router.navigateByUrl(url);
     fixture = TestBed.createComponent(HubStrip);
     fixture.detectChanges();
-    return session;
+    return oidc;
   }
 
   function strip(): HTMLElement | null {
@@ -94,14 +96,12 @@ describe('HubStrip', () => {
     expect(strip()).toBeNull();
   });
 
-  it('logs out to welcome', async () => {
-    const session = await setup(true, '/auctions');
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+  it('logs out through Keycloak', async () => {
+    const oidc = await setup(true, '/auctions');
     const nav = fixture.debugElement.query((d) => d.componentInstance instanceof NavStrip);
 
     (nav.componentInstance as NavStrip).loggedOut.emit();
 
-    expect(session.logout).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/welcome');
+    expect(oidc.logout).toHaveBeenCalled();
   });
 });

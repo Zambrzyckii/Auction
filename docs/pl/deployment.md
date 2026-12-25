@@ -104,7 +104,7 @@ Te trzy sekrety są w środowisku GitHub `production`, a nie w repozytorium, wi�
 - Rollback uruchamia poprzedni commit z obrazami otagowanymi jego sha i zawartością jego `Bots/`, więc zakłada, że każdy wdrożony commit pochodzi z `main`, gdzie CI publikuje te obrazy.
 - Skrypt wdrożenia na hoście to kopia zainstalowana ręcznie, więc zmiana [`Infrastructure/deploy/deploy`](../../Infrastructure/deploy/deploy) działa dopiero po powtórzeniu kroku 3 z [Przygotowania hosta](#przygotowanie-hosta).
 - Członkostwo w grupie `docker` jest równoważne rootowi, więc granicą bezpieczeństwa klucza wdrożeniowego jest wymuszona komenda, a nie grupa.
-- Api nie czeka na Keycloaka. Po wdrożeniu, które odtwarza oba kontenery, token Keycloaka dostaje 401, dopóki api nie może pobrać kluczy realmu ([infrastructure.md](infrastructure.md#dostawca-oidc)). Od 2026-12-24 takich tokenów używa flota botów, a gracze nadal używają tokenów Identity. Rejestracja i provisioning bota odpowiadają 503, dopóki Keycloak nie odpowiada api.
+- Api nie czeka na Keycloaka. Po wdrożeniu, które odtwarza oba kontenery, token Keycloaka dostaje 401, dopóki api nie może pobrać kluczy realmu ([infrastructure.md](infrastructure.md#dostawca-oidc)). Od 2026-12-24 takich tokenów używa flota botów, a od 2026-12-25 także gracze w kliencie Angular. Rejestracja i provisioning bota odpowiadają 503, dopóki Keycloak nie odpowiada api.
 
 ## Powiązane dokumenty
 

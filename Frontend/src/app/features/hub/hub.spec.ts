@@ -5,8 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { pushStub, PushStub } from '../../../testing/push-stub';
+import { tokenWithClaims } from '../../../testing/token-fixture';
 import { routes } from '../../app.routes';
 import { Wallet } from '../../core/api/models';
+import { OidcSession } from '../../core/auth/oidc-session';
 import { Session } from '../../core/auth/session';
 import { TokenStorage } from '../../core/auth/token-storage';
 import { PushClient } from '../../core/push/push-client';
@@ -30,7 +32,6 @@ function sessionStub(loggedIn: boolean) {
   return {
     isLoggedIn: () => loggedIn,
     email: signal(loggedIn ? 'bob@test.local' : null),
-    logout: vi.fn(),
   };
 }
 
@@ -42,9 +43,10 @@ function routingProviders(loggedIn: boolean) {
     { provide: PushClient, useValue: pushStub() },
     { provide: HudData, useValue: hudStub() },
     { provide: Session, useValue: sessionStub(loggedIn) },
+    { provide: OidcSession, useValue: { logout: vi.fn() } },
     {
       provide: TokenStorage,
-      useValue: { get: () => null, getRefresh: () => (loggedIn ? 'refresh' : null) },
+      useValue: { get: () => (loggedIn ? tokenWithClaims({ nameid: 'x', exp: 0 }) : null) },
     },
   ];
 }
@@ -53,11 +55,13 @@ describe('Hub', () => {
   let fixture: ComponentFixture<Hub>;
   let data: HudStub;
   let session: ReturnType<typeof sessionStub>;
+  let oidc: { logout: ReturnType<typeof vi.fn> };
   let push: PushStub;
 
   beforeEach(async () => {
     data = hudStub();
     session = sessionStub(true);
+    oidc = { logout: vi.fn() };
     push = pushStub();
     await TestBed.configureTestingModule({
       imports: [Hub],
@@ -65,6 +69,7 @@ describe('Hub', () => {
         provideRouter([]),
         { provide: HudData, useValue: data },
         { provide: Session, useValue: session },
+        { provide: OidcSession, useValue: oidc },
         { provide: PushClient, useValue: push },
       ],
     }).compileComponents();
@@ -250,13 +255,10 @@ describe('Hub', () => {
     expect(navigate).toHaveBeenCalledWith('/profile');
   });
 
-  it('logs out to welcome', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-
+  it('logs out through Keycloak', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.out')!.click();
 
-    expect(session.logout).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/welcome');
+    expect(oidc.logout).toHaveBeenCalled();
   });
 });
 

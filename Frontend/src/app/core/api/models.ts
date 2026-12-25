@@ -39,11 +39,6 @@ export interface Wallet {
   readonly lifetimeTurnover: number;
 }
 
-export interface LoginResponse {
-  readonly token: string;
-  readonly refreshToken: string | null;
-}
-
 export type SocialPlatform =
   'Twitch' | 'YouTube' | 'X' | 'Instagram' | 'GitHub' | 'Steam' | 'Discord' | 'Website';
 

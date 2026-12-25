@@ -10,19 +10,24 @@ Frontend to klient gry w Angularze, aplikacja jednostronicowa w [`Frontend/`](..
 |---|---|---|
 | `@angular/common`, `compiler`, `core`, `forms`, `platform-browser`, `router` | ^22.0.0 | framework, z Signal Forms z `@angular/forms/signals` |
 | `rxjs`, `tslib` | ~7.8.0, ^2.3.0 | strumienie HTTP i helpery kompilatora |
+| `angular-auth-oidc-client` | ^22.0.4 | klient OpenID Connect stojący za logowaniem przez Keycloaka z [session.md](session.md) |
 | `@angular/build`, `@angular/cli`, `@angular/compiler-cli` | ^22.0.7, ^22.0.7, ^22.0.0 | builder aplikacji, CLI i kompilator |
 | `vitest`, `jsdom` | ^4.0.8, ^28.0.0 | runner testów i jego DOM |
+| `@playwright/test` | ^1.66.1 | sprawdzenie przepływu logowania w przeglądarce |
 | `typescript`, `prettier` | ~6.0.2, ^3.8.1 | język i formater |
 
 Wersje pochodzą z [`package.json`](../../../Frontend/package.json), a menedżerem pakietów jest `npm@12.2.1`. Nie ma zależności `zone.js`, a [`app.config.ts`](../../../Frontend/src/app/app.config.ts) nie dostarcza detekcji zmian opartej na zone, co zgadza się z domyślnym trybem zoneless, który [ADR-015](../adr/015-angular-frontend-stack.md) zapisuje dla Angulara 22. To, że domyślny jest tryb zoneless, to twierdzenie ADR, kod pokazuje tylko, że nic go nie wyłącza. Stylowanie to zwykły SCSS bez biblioteki komponentów, a formularze używają Signal Forms.
 
-[`main.ts`](../../../Frontend/src/main.ts) uruchamia `App` z `appConfig`, który rejestruje trzy providery.
+[`main.ts`](../../../Frontend/src/main.ts) uruchamia `App` z `appConfig`, który rejestruje sześć providerów.
 
 | Provider | Skutek |
 |---|---|
 | `provideBrowserGlobalErrorListeners()` | kieruje nieprzechwycone błędy do obsługi błędów Angulara |
 | `provideRouter(routes, withComponentInputBinding())` | trasy z [navigation.md](navigation.md) |
 | `provideHttpClient(withFetch(), withInterceptors([authInterceptor]))` | `HttpClient` oparty na `fetch` z interceptorem bearer z [session.md](session.md) |
+| `provideAuth({ config: oidcConfig(location.origin) })` | biblioteka OpenID Connect z ustawieniami wymienionymi w [session.md](session.md) |
+| `AbstractSecurityStorage` jako `OidcStorage` | biblioteka trzyma swoje tokeny w `localStorage`, jeden klucz na pole ([session.md](session.md#tokeny-i-magazyn)) |
+| `provideAppInitializer(() => inject(OidcSession).start())` | przywraca sesję albo kończy logowanie przed pierwszą trasą |
 
 TypeScript jest skonfigurowany w [`tsconfig.json`](../../../Frontend/tsconfig.json) z opcjami `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, `noFallthroughCasesInSwitch` oraz opcjami Angulara `strictInjectionParameters` i `strictInputAccessModifiers`. Prettier używa szerokości wydruku 100, apostrofów i parsera Angulara dla HTML ([`.prettierrc`](../../../Frontend/.prettierrc)).
 
@@ -61,10 +66,11 @@ Komponenty feature importują ramki pixel i przekazują im dane, na przykład `L
 | Komenda | Robi |
 |---|---|
 | `npm ci` | przywraca zależności z `package-lock.json` |
-| `npx ng serve` | dev server na `:4200`, z `/api` proxowanym na `http://localhost:8080` przez [`proxy.conf.json`](../../../Frontend/proxy.conf.json) |
+| `npx ng serve` | dev server na `:4200`, z `/api` i `/auth` proxowanymi na `http://localhost:8080` przez [`proxy.conf.json`](../../../Frontend/proxy.conf.json) |
 | `npx ng build` | build produkcyjny do `dist/auction-frontend/` |
 | `npm run watch` | `ng build --watch --configuration development` |
 | `npx ng test --watch=false` | zestaw Vitest w jsdom, jedno uruchomienie |
+| `npx playwright test` | sprawdzenie w przeglądarce z `e2e/`, które potrzebuje stacku na `http://localhost:8080` i zarejestrowanego gracza w `E2E_EMAIL` i `E2E_PASSWORD` |
 
 Używaj `npx ng`, a nie globalnego `ng`, jak tłumaczy `Frontend/CLAUDE.md`. Wywołania API potrzebują stacku backendu za gatewayem na `http://localhost:8080`, uruchamianego raz przez `./Infrastructure/secrets/gen-secrets.sh` i `docker compose up -d --build` z katalogu głównego repozytorium, patrz [backend/README.md](../backend/README.md).
 
@@ -74,7 +80,7 @@ Używaj `npx ng`, a nie globalnego `ng`, jak tłumaczy `Frontend/CLAUDE.md`. Wyw
 
 | Budżet | Ostrzeżenie | Błąd |
 |---|---|---|
-| paczka początkowa | 500 kB | 1 MB |
+| paczka początkowa | 650 kB | 1 MB |
 | styl dowolnego komponentu | 4 kB | 8 kB |
 
 Cztery fonty pikselowe leżą w `public/fonts/` jako pliki woff2 razem z licencjami OFL, a źródła wylicza [`Frontend/CREDITS.md`](../../../Frontend/CREDITS.md).
@@ -95,14 +101,18 @@ Zestaw działa przez builder `@angular/build:unit-test`, który `angular.json` d
 | `app.spec.ts` | 1 |
 | razem | 158 |
 
-Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przybliżeniem, bo wzorzec nie łapie `it.each(`, którego wywołania rozwijają się w czasie działania w wiele testów, więc wyszukiwanie zaniża wynik. Wspólne atrapy testowe leżą w [`src/testing/`](../../../Frontend/src/testing), czyli atrapa klienta push, atrapa `localStorage` i fikstura tokena. Job `frontend` w [`ci.yml`](../../../.github/workflows/ci.yml) uruchamia `npm ci`, `npx ng build` i `npx ng test --watch=false` na Node 26.
+Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przybliżeniem, bo wzorzec nie łapie `it.each(`, którego wywołania rozwijają się w czasie działania w wiele testów, więc wyszukiwanie zaniża wynik. Wspólne atrapy testowe leżą w [`src/testing/`](../../../Frontend/src/testing), czyli atrapa klienta push, atrapa `OidcSecurityService`, atrapa `localStorage` i fikstura tokena. Job `frontend` w [`ci.yml`](../../../.github/workflows/ci.yml) uruchamia `npm ci`, `npx ng build` i `npx ng test --watch=false` na Node 26.
+
+Drugi zestaw działa w prawdziwej przeglądarce. [`playwright.config.ts`](../../../Frontend/playwright.config.ts) kieruje Playwrighta na pliki `e2e/*.e2e.ts`, na `http://localhost:8080` i na Chrome zainstalowany na maszynie (`channel: 'chrome'`), z jednym workerem. [`keycloak-login.e2e.ts`](../../../Frontend/e2e/keycloak-login.e2e.ts) zawiera dwa testy. Pierwszy to jedna podróż z jednym logowaniem. Gracz loguje się przez Keycloaka, odświeża stronę, wraca z wygasłym access tokenem w jednej karcie, a potem w dwóch, i wylogowuje się. Drugi rejestruje nowego gracza przez formularz i idzie za nim do Keycloaka. Job `compose-keycloak` uruchamia zestaw przez [`browser-login.sh`](../../../Infrastructure/keycloak/checks/browser-login.sh), który rejestruje gracza i przekazuje dane logowania w `E2E_EMAIL` i `E2E_PASSWORD`.
+
+Podróż loguje się raz z powodu gatewaya. Jego strefa `login` pozwala na jedno żądanie na sekundę z zapasem pięciu na adres i obejmuje formularz Keycloaka, endpoint tokenów Keycloaka oraz rejestrację. Sześć testów z własnym logowaniem dostało 429 przy piątym. Nowy scenariusz dołącza więc do podróży jako krok. Gdy test zawiedzie, [`trail.ts`](../../../Frontend/e2e/trail.ts) wypisuje ścieżki stron i odpowiedzi od 400 wzwyż bez parametrów zapytania oraz błędy konsoli, ostrzeżenia konsoli i błędy strony w postaci podanej przez przeglądarkę.
 
 ## Rozdziały
 
 | Rozdział | Co wyjaśnia |
 |---|---|
 | [README.md](README.md) | ten przegląd, stos, warstwy, komendy, budowanie, wdrożenie i testy |
-| [session.md](session.md) | magazyn tokenów, ciche odświeżanie z blokadą między kartami, interceptor, guard, logowanie i rejestrację |
+| [session.md](session.md) | logowanie przez Keycloaka, magazyn i odnawianie tokenów, interceptor, guard, rejestrację i wylogowanie |
 | [data-flow.md](data-flow.md) | dostęp do API i błędy, `actionState`, polling i jego rytmy, cache nazw profili i strumień push |
 | [navigation.md](navigation.md) | tabelę tras, powłokę, pasek budynku, ulicę powitalną i hub |
 | [auctions.md](auctions.md) | listę aukcji, szczegóły z licytacją, formularz wystawienia i moje aukcje |
@@ -120,6 +130,7 @@ Tekstowe wyszukanie `it(` i `test(` zlicza około 2070 przypadków, co jest przy
 - Angular 22 z domyślnymi ustawieniami CLI, zwykły SCSS i Signal Forms, decyzja z 2026-11-08, patrz [ADR-015](../adr/015-angular-frontend-stack.md).
 - Server-Sent Events jako jednokierunkowy kanał nudge'ów z pollingiem jako źródłem prawdy, decyzja z 2026-11-14 i akceptacja 2026-11-15, patrz [ADR-016](../adr/016-server-sent-events-push.md).
 - Rotowane refresh tokeny z cichym odświeżaniem w kliencie zamiast ponownego logowania co 15 minut, akceptacja 2026-11-15, patrz [ADR-017](../adr/017-refresh-token-rotation.md).
+- Logowanie przez Keycloaka biblioteką `angular-auth-oidc-client`, decyzja z 2026-12-24. Refresh tokeny Keycloaka zastępują tę rotację w kliencie, patrz [session.md](session.md) i wiersze z tego dnia w [DECISIONS.md](../DECISIONS.md).
 - Widoki pozostałych modułów backendu weszły przed botami rynkowymi, na istniejącym API bez zmian w backendzie, decyzja z 2026-11-12, patrz wiersze z tego dnia w [DECISIONS.md](../DECISIONS.md).
 
 ## Powiązane dokumenty

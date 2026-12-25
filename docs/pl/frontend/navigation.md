@@ -6,7 +6,7 @@ Klient to aplikacja jednostronicowa, w której router mapuje adresy URL na leniw
 
 ## Trasy
 
-Wszystkie trasy są zadeklarowane w [`app.routes.ts`](../../../Frontend/src/app/app.routes.ts), a router jest skonfigurowany w [`app.config.ts`](../../../Frontend/src/app/app.config.ts) przez `provideRouter(routes, withComponentInputBinding())`. Tablica ma 23 wpisy. 21 z nich ładuje komponent leniwie przez `loadComponent` i dynamiczny `import()`, więc kod strony jest pobierany przy pierwszej wizycie. Pozostałe dwa to przekierowania. 16 tras leniwych ma `canActivate: [authGuard]`, a 5 jest publicznych.
+Wszystkie trasy są zadeklarowane w [`app.routes.ts`](../../../Frontend/src/app/app.routes.ts), a router jest skonfigurowany w [`app.config.ts`](../../../Frontend/src/app/app.config.ts) przez `provideRouter(routes, withComponentInputBinding())`. Tablica ma 24 wpisy. 21 z nich ładuje komponent leniwie przez `loadComponent` i dynamiczny `import()`, więc kod strony jest pobierany przy pierwszej wizycie. Pozostałe trzy to przekierowania. 16 tras leniwych ma `canActivate: [authGuard]`, a 5 jest publicznych.
 
 | Ścieżka | Komponent | Dostęp | Pasek |
 |---|---|---|---|
@@ -15,6 +15,7 @@ Wszystkie trasy są zadeklarowane w [`app.routes.ts`](../../../Frontend/src/app/
 | `auctions/new`, `auctions/mine` | `CreateAuction`, `MyAuctions` | guard | Auction hall |
 | `auctions/:id` | `AuctionDetail` | publiczna | Auction hall |
 | `login`, `register` | `Login`, `Register` | publiczna | brak |
+| `login/callback` | przekierowanie na adres powrotu zapisany przed logowaniem, w przeciwnym razie jak pusta ścieżka | | |
 | `welcome` | `Welcome` | publiczna | brak |
 | `hub` | `Hub` | guard | brak |
 | `inventory`, `wallet` | `Inventory`, `Wallet` | guard | Your room |
@@ -37,8 +38,8 @@ Diagram prowadzi jedną nawigację od adresu URL do wyrenderowanej strony.
 1. Pusta ścieżka uruchamia funkcję przekierowującą. Zalogowany gracz trafia na `hub`, a każdy inny na `welcome`. `isLoggedIn` sprawdza tylko, czy istnieje token z id użytkownika, więc wygasły token też się liczy, a decyzję podejmuje potem guard.
 2. Adres, którego nie dopasowała żadna trasa, wpada w trasę `**` i kończy na `auctions`.
 3. Trasa publiczna renderuje się od razu.
-4. Trasa strzeżona najpierw uruchamia `authGuard`. Wpuszcza nawigację dla ważnego JWT albo zapisanego refresh tokena, patrz [session.md](session.md), a w przeciwnym razie przekierowuje na `/login` z żądanym adresem jako `returnUrl`.
-5. Po logowaniu gracz wraca na `returnUrl`, gdy `sanitizeReturnUrl` go przyjmie, a w przeciwnym razie ląduje na `/hub`.
+4. Trasa strzeżona najpierw uruchamia `authGuard`. Wpuszcza nawigację, gdy zapisany jest token, który daje się zdekodować, wygasły lub nie, patrz [session.md](session.md), a w przeciwnym razie przekierowuje na `/login` z żądanym adresem jako `returnUrl`.
+5. Drzwi logowania wysyłają gracza do Keycloaka, który wraca na `/login/callback`. Ta trasa przekierowuje na `returnUrl`, gdy `sanitizeReturnUrl` go przyjęło, a w przeciwnym razie na `/hub`. Logowanie, które się nie powiodło, kończy na `/welcome`.
 6. Każda strona renderuje się wewnątrz poniższej powłoki, a pasek pojawia się tylko wtedy, gdy pierwszy segment adresu mapuje się na budynek.
 
 Komponenty czytają parametry tras z migawki `ActivatedRoute`, czyli `auctions/:id` w `AuctionDetail`, `warehouses/:id` w `WarehouseDetail`, `profiles/:id` w `PlayerProfile` oraz parametr zapytania `to`, który uzupełnia odbiorcę w `Transfers`. Robią to, mimo że `withComponentInputBinding()` jest włączone, a żaden komponent routowany nie używa dziś wiązania wejść.
@@ -49,7 +50,7 @@ Komponenty czytają parametry tras z migawki `ActivatedRoute`, czyli `auctions/:
 
 Górny pasek ukrywają dwie reguły w [`styles.scss`](../../../Frontend/src/styles.scss). Jedna działa, gdy strona zawiera `app-welcome`, `app-door-page` (ramkę logowania i rejestracji) albo `app-hub`, druga, gdy strona zawiera wyrenderowany pasek budynku. Każda trasa z tabeli wyżej podpada pod którąś z nich, więc górny pasek jest dziś rozwiązaniem zapasowym, a nawigacją, którą widzą gracze, są pasek budynku i sceny ulicy.
 
-`App` ma też dwie usługi w tle. Wstrzykuje `SessionRefresher` w konstruktorze, żeby timer odświeżania działał przez cały czas życia aplikacji, a efekt łączy lub rozłącza strumień push zależnie od tokena, patrz [data-flow.md](data-flow.md).
+`App` ma też jedno zadanie w tle. Efekt łączy lub rozłącza strumień push zależnie od tokena, patrz [data-flow.md](data-flow.md). Świeżość samego tokena utrzymuje `OidcSession`, która startuje przed pierwszą trasą, patrz [session.md](session.md).
 
 ## Pasek budynku
 
@@ -64,7 +65,7 @@ Górny pasek ukrywają dwie reguły w [`styles.scss`](../../../Frontend/src/styl
 | `pawnshop` | `pawn` | Pawnshop |
 | `casino` | `casino` | Card room |
 
-Każdy inny segment (`hub`, `welcome`, `login`, `register`) zwraca `null` i pasek nie jest renderowany. Pasek dostaje link powrotny (`/hub` dla zalogowanego gracza, w przeciwnym razie `/welcome`), stan zalogowania, dostępne środki i poziom, a emituje `loggedOut`, które `HubStrip` zamienia na `Session.logout()` i nawigację na `/welcome`. Środki i poziom pochodzą z `HudData`, jego polling opisuje [data-flow.md](data-flow.md).
+Każdy inny segment (`hub`, `welcome`, `login`, `register`) zwraca `null` i pasek nie jest renderowany. Pasek dostaje link powrotny (`/hub` dla zalogowanego gracza, w przeciwnym razie `/welcome`), stan zalogowania, dostępne środki i poziom, a emituje `loggedOut`, które `HubStrip` zamienia na `OidcSession.logout()`. Środki i poziom pochodzą z `HudData`, jego polling opisuje [data-flow.md](data-flow.md).
 
 ## Welcome
 

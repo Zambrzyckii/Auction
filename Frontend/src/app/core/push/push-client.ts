@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiError } from '../api/api-error';
+import { OidcSession } from '../auth/oidc-session';
 import { Session } from '../auth/session';
 import { handleUnauthorized } from '../auth/unauthorized';
 import { nextDelay } from '../polling/poll';
@@ -26,6 +27,7 @@ export function shouldReconnect(
 @Injectable({ providedIn: 'root' })
 export class PushClient {
   private readonly session = inject(Session);
+  private readonly oidc = inject(OidcSession);
   private readonly router = inject(Router);
   private readonly directory = inject(ProfileDirectory);
 
@@ -141,7 +143,7 @@ export class PushClient {
     if (status === 401) {
       this.active = false;
       if (expiresAt === null || expiresAt - now > PUSH_CLOCK_SKEW_MS) {
-        handleUnauthorized(this.router, this.session, this.directory);
+        handleUnauthorized(this.router, this.oidc, this.directory);
       }
       return;
     }

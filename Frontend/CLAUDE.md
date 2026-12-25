@@ -14,9 +14,10 @@ because a stray `/home/bob/package.json` makes `ng version` report misleading da
 
 ```bash
 npm ci                      # restore dependencies from package-lock.json
-npx ng serve                # dev server on :4200, /api proxied to the gateway (proxy.conf.json)
+npx ng serve                # dev server on :4200, /api and /auth proxied to the gateway (proxy.conf.json)
 npx ng build                # production build into dist/
 npx ng test --watch=false   # Vitest unit tests (jsdom), single run
+npx playwright test         # browser check of the Keycloak login, needs the stack on :8080
 ```
 
 API calls need the backend stack. Run `./Infrastructure/secrets/gen-secrets.sh` once, then
@@ -70,11 +71,19 @@ Tests ([canvas-scenes.md](../docs/en/frontend/canvas-scenes.md#rules-for-scenes-
 Session ([session.md](../docs/en/frontend/session.md)):
 
 - `authInterceptor` returns early for non-`/api/` URLs and `AUTH_ROUTES` before it injects
-  `SessionRefresher`. Moving that `inject` above the check risks a DI cycle (NG0200) at startup.
-- `Session` never injects `ProfileDirectory` or `SessionRefresher`, because both inject `Session`.
+  `OidcSession`. Moving that `inject` above the check risks a DI cycle (NG0200) at startup.
+- `Session` never injects `ProfileDirectory` or `OidcSession`, because both inject `Session`.
   Code that ends a session clears the directory itself.
-- A 400 from `/api/users/refresh` is the only outcome that ends the session. Network errors, 409,
-  429 and 5xx keep the pair.
+- Only `OidcSession` injects the library's `OidcSecurityService`. A spec whose code reaches
+  `OidcSession` provides `oidcStub()` from `src/testing/oidc-stub.ts`, because only `provideAuth`
+  provides what that service depends on.
+- The library's storage is `OidcStorage`, one `localStorage` key per field. With the library's
+  `DefaultLocalStorageService` two tabs overwrite each other's renewed tokens and the next renewal
+  logs the player out.
+- Any HTTP error from Keycloak's token endpoint during a renewal ends the session, a 429 or a 5xx
+  included (owner decision of 2026-12-24). Only a network failure or a timeout keeps it.
+- A browser test with its own login spends the gateway's `login` zone (1 r/s, burst 5 per address).
+  A new scenario joins the journey in `e2e/keycloak-login.e2e.ts` as a step.
 
 Push ([data-flow.md](../docs/en/frontend/data-flow.md)):
 
@@ -85,7 +94,7 @@ Push ([data-flow.md](../docs/en/frontend/data-flow.md)):
 
 - [docs/en/frontend/README.md](../docs/en/frontend/README.md), stack, layers, commands, build, deploy, tests
   - [navigation.md](../docs/en/frontend/navigation.md), routes, guards, the top bar and the nav strip
-  - [session.md](../docs/en/frontend/session.md), tokens, silent refresh, interceptor, login and logout
+  - [session.md](../docs/en/frontend/session.md), the Keycloak login, token renewal, interceptor, guard and logout
   - [data-flow.md](../docs/en/frontend/data-flow.md), API helpers, pollers, the push client and `refreshOn`
   - [design-system.md](../docs/en/frontend/design-system.md), tokens, global and lazy skins, pixel UI and browser rules
   - [canvas-scenes.md](../docs/en/frontend/canvas-scenes.md), scene boot, rooms, staging, rules for art and specs

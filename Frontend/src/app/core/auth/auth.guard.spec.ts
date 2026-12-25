@@ -29,28 +29,14 @@ describe('authGuard', () => {
     expect(String(result)).toBe('/login?returnUrl=%2Fwallet');
   });
 
-  it('redirects when the stored token is expired', () => {
+  it('lets an expired token through, its renewal belongs to the session', () => {
     // the fixture token expired on 2026-11-08
     new TokenStorage().set(REAL_TOKEN);
-    const result = runGuard('/inventory');
-    expect(result).toBeInstanceOf(UrlTree);
-    expect(String(result)).toContain('returnUrl=%2Finventory');
+    expect(runGuard('/inventory')).toBe(true);
   });
 
   it('redirects when the stored token is garbage', () => {
     new TokenStorage().set('not.a.jwt');
     expect(runGuard('/wallet')).toBeInstanceOf(UrlTree);
-  });
-
-  it('lets an expired token through when a refresh token is stored', () => {
-    const storage = new TokenStorage();
-    storage.set(REAL_TOKEN);
-    storage.setRefresh('r1');
-    expect(runGuard('/wallet')).toBe(true);
-  });
-
-  it('lets a missing token through when a refresh token is stored', () => {
-    new TokenStorage().setRefresh('r1');
-    expect(runGuard('/wallet')).toBe(true);
   });
 });
