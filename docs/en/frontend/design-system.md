@@ -90,7 +90,7 @@ The pixel-art UI pass ran on the `ui-ux` branch from 2026-11-17 ([DECISIONS.md](
 
 ## Skin rules
 
-- A page skin that would push the initial bundle past its 650 kB warning goes into its own lazy entry. A new lazy skin needs an `angular.json` `styles` entry with `inject: false` and a `bundleName`, a hide rule in `_lazy.scss`, the same selector as the last rule of its entry sheet and a `loadSkin` call from the page's scene component. `loadSkin` relies on the plain unhashed `<name>.css` that `outputHashing: all` produces for a `bundleName` entry.
+- A page skin that would push the initial bundle past its 500 kB warning goes into its own lazy entry. A new lazy skin needs an `angular.json` `styles` entry with `inject: false` and a `bundleName`, a hide rule in `_lazy.scss`, the same selector as the last rule of its entry sheet and a `loadSkin` call from the page's scene component. `loadSkin` relies on the plain unhashed `<name>.css` that `outputHashing: all` produces for a `bundleName` entry.
 - A lazy entry compiles on its own, so any partial it `@use`s that emits CSS is emitted again inside it. Lazy partials use only the CSS-free kits (`_tools`, `_counter-kit`, `_casino-kit` and `_panel-kit`) and never `_panels.scss`.
 - A lazy sheet stays in `head` after the player leaves the page and comes last in the cascade, so every rule in it is scoped to its page host through `tools.page(host)` or `tools.inside` plus the host.
 - The initial bundle sits near its warning and the component style warning is 4 kB, so heavy pages are styled from skin partials and their components carry no stylesheet. Shared card, chip and tag rules use `:is()` lists built from Sass variables, as in `_pawnshop-board.scss`, instead of repeating the long `tools.inside` prefix.

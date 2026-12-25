@@ -1,16 +1,13 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
-import { OidcSession } from './core/auth/oidc-session';
 import { Session } from './core/auth/session';
-
-const landing = () => (inject(Session).isLoggedIn() ? 'hub' : 'welcome');
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: landing,
+    redirectTo: () => (inject(Session).isLoggedIn() ? 'hub' : 'welcome'),
   },
   {
     path: 'auctions',
@@ -33,11 +30,6 @@ export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () => import('./features/auth/login').then((m) => m.Login),
-  },
-  {
-    path: 'login/callback',
-    redirectTo: () =>
-      inject(Router).parseUrl(inject(OidcSession).takeReturnUrl() ?? `/${landing()}`),
   },
   {
     path: 'register',

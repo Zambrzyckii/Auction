@@ -6,7 +6,7 @@ The client is a single-page app whose router maps URLs to lazily loaded page com
 
 ## Routes
 
-All routes are declared in [`app.routes.ts`](../../../Frontend/src/app/app.routes.ts), and the router is configured in [`app.config.ts`](../../../Frontend/src/app/app.config.ts) with `provideRouter(routes, withComponentInputBinding())`. The array has 24 entries. 21 of them load a component lazily with `loadComponent` and a dynamic `import()`, so a page's code is fetched on the first visit. The other three are redirects. 16 of the lazy routes have `canActivate: [authGuard]` and 5 are public.
+All routes are declared in [`app.routes.ts`](../../../Frontend/src/app/app.routes.ts), and the router is configured in [`app.config.ts`](../../../Frontend/src/app/app.config.ts) with `provideRouter(routes, withComponentInputBinding())`. The array has 23 entries. 21 of them load a component lazily with `loadComponent` and a dynamic `import()`, so a page's code is fetched on the first visit. The other two are redirects. 16 of the lazy routes have `canActivate: [authGuard]` and 5 are public.
 
 | Path | Component | Access | Strip |
 |---|---|---|---|
@@ -15,7 +15,6 @@ All routes are declared in [`app.routes.ts`](../../../Frontend/src/app/app.route
 | `auctions/new`, `auctions/mine` | `CreateAuction`, `MyAuctions` | guard | Auction hall |
 | `auctions/:id` | `AuctionDetail` | public | Auction hall |
 | `login`, `register` | `Login`, `Register` | public | none |
-| `login/callback` | redirect to the return address stored before the login, otherwise as the empty path | | |
 | `welcome` | `Welcome` | public | none |
 | `hub` | `Hub` | guard | none |
 | `inventory`, `wallet` | `Inventory`, `Wallet` | guard | Your room |
@@ -38,8 +37,8 @@ The diagram follows one navigation from the URL to the rendered page.
 1. An empty path runs the redirect function. A logged-in player goes to `hub` and anyone else to `welcome`. `isLoggedIn` only checks that a token with a user id exists, so an expired token still counts and the guard decides afterwards.
 2. A URL that no route matches falls to the `**` route and ends on `auctions`.
 3. A public route renders at once.
-4. A guarded route first runs `authGuard`. It lets the navigation through when a token that decodes is stored, expired or not, see [session.md](session.md), and otherwise redirects to `/login` with the requested URL as `returnUrl`.
-5. The login door sends the player to Keycloak, which returns to `/login/callback`. That route redirects to `returnUrl` when `sanitizeReturnUrl` accepted it and to `/hub` otherwise. A login that did not succeed ends on `/welcome`.
+4. A guarded route first runs `authGuard`. It lets the navigation through for a live JWT or a stored refresh token, see [session.md](session.md), and otherwise redirects to `/login` with the requested URL as `returnUrl`.
+5. After a login the player returns to `returnUrl` when `sanitizeReturnUrl` accepts it and lands on `/hub` otherwise.
 6. Every page renders inside the shell below, and the strip appears only when the first URL segment maps to a building.
 
 Components read route parameters from the `ActivatedRoute` snapshot, `auctions/:id` in `AuctionDetail`, `warehouses/:id` in `WarehouseDetail`, `profiles/:id` in `PlayerProfile`, and the `to` query parameter that pre-fills the recipient in `Transfers`. They do this although `withComponentInputBinding()` is enabled, and no routed component uses input binding today.
@@ -50,7 +49,7 @@ Components read route parameters from the `ActivatedRoute` snapshot, `auctions/:
 
 The top bar is hidden by two rules in [`styles.scss`](../../../Frontend/src/styles.scss). One applies while the page contains `app-welcome`, `app-door-page` (the login and register frame) or `app-hub`, the other while the page contains the rendered strip. Every route in the table above falls under one of them, so the bar is a fallback today and the strip or the street scenes are the navigation players see.
 
-`App` also owns one background task. An effect connects or disconnects the push stream with the token, see [data-flow.md](data-flow.md). The token itself is kept fresh by `OidcSession`, which starts before the first route, see [session.md](session.md).
+`App` also owns two background services. It injects `SessionRefresher` in its constructor so the refresh timer runs for the lifetime of the app, and an effect connects or disconnects the push stream with the token, see [data-flow.md](data-flow.md).
 
 ## Strip
 
@@ -65,7 +64,7 @@ The top bar is hidden by two rules in [`styles.scss`](../../../Frontend/src/styl
 | `pawnshop` | `pawn` | Pawnshop |
 | `casino` | `casino` | Card room |
 
-Any other segment (`hub`, `welcome`, `login`, `register`) returns `null` and the strip is not rendered. The strip receives the back link (`/hub` for a logged-in player, `/welcome` otherwise), the sign-in state, the available funds and the level, and it emits `loggedOut`, which `HubStrip` turns into `OidcSession.logout()`. The funds and the level come from `HudData`, see [data-flow.md](data-flow.md) for its polling.
+Any other segment (`hub`, `welcome`, `login`, `register`) returns `null` and the strip is not rendered. The strip receives the back link (`/hub` for a logged-in player, `/welcome` otherwise), the sign-in state, the available funds and the level, and it emits `loggedOut`, which `HubStrip` turns into `Session.logout()` and a navigation to `/welcome`. The funds and the level come from `HudData`, see [data-flow.md](data-flow.md) for its polling.
 
 ## Welcome
 
