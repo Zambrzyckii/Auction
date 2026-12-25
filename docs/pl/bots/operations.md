@@ -79,7 +79,7 @@ Plik sekretu klienta, który nie zgadza się z realmem, daje ten sam objaw. Prov
 
 ## CI
 
-Job `bots` w [`ci.yml`](../../../.github/workflows/ci.yml) działa w katalogu `Bots` na Pythonie 3.14. Instaluje pakiet przez `pip install -e ".[dev]"`, a potem uruchamia `ruff check .`, `ruff format --check .` i `pytest -q`, co obejmuje test brokera. Job `image` ma gałąź macierzy, która buduje `Bots` jako `ghcr.io/zambrzyckii/auction-bots` i wypycha go przy pushu, a job `deploy` potrzebuje zarówno joba `bots`, jak i joba `image`, a także opisanego niżej joba `compose-keycloak`.
+Job `bots` w [`ci.yml`](../../../.github/workflows/ci.yml) działa w katalogu `Bots` na Pythonie 3.14. Instaluje pakiet przez `pip install -e ".[dev]"`, a potem uruchamia `ruff check .`, `ruff format --check .` i `pytest -q`, co obejmuje test brokera. Job `image` ma gałąź macierzy, która buduje `Bots` jako `ghcr.io/zambrzyckii/auction-bots` i wypycha go przy pushu, a job `deploy` potrzebuje między innymi jobów `bots`, `image` i `compose-keycloak`.
 
 Job `compose-keycloak` też startuje flotę. Jego skrypt [`bot-fleet.sh`](../../../Infrastructure/keycloak/checks/bot-fleet.sh) uruchamia trzy boty, czeka na `fleet started` z 3 agentami, a potem uruchamia [`scripts/keycloak_token_check.py`](../../../Bots/scripts/keycloak_token_check.py) w kontenerze `bots`. Ten skrypt pobiera przez gateway token Keycloaka dla bota 000 i czyta nim inwentarz bota, co pokazuje, że API przyjmuje ten token.
 

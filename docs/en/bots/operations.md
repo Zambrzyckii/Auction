@@ -79,11 +79,11 @@ Neither case has been exercised on a running stack. No test stops Keycloak there
 
 ## CI
 
-The job `bots` in [`ci.yml`](../../../.github/workflows/ci.yml) runs in the `Bots` directory on Python 3.14. It installs the package with `pip install -e ".[dev]"` and then runs `ruff check .`, `ruff format --check .` and `pytest -q`, which includes the broker test. The `image` job has a matrix leg that builds `Bots` as `ghcr.io/zambrzyckii/auction-bots` and pushes it on a push, and the `deploy` job needs both the `bots` job and the `image` job, and the `compose-keycloak` job below.
+The job `bots` in [`ci.yml`](../../../.github/workflows/ci.yml) runs in the `Bots` directory on Python 3.14. It installs the package with `pip install -e ".[dev]"` and then runs `ruff check .`, `ruff format --check .` and `pytest -q`, which includes the broker test. The `image` job has a matrix leg that builds `Bots` as `ghcr.io/zambrzyckii/auction-bots` and pushes it on a push, and the `deploy` job needs the `bots`, `image` and `compose-keycloak` jobs, among others.
 
 The job `compose-keycloak` also starts the fleet. Its script [`bot-fleet.sh`](../../../Infrastructure/keycloak/checks/bot-fleet.sh) starts three bots, waits for `fleet started` with 3 agents and then runs [`scripts/keycloak_token_check.py`](../../../Bots/scripts/keycloak_token_check.py) inside the `bots` container. That script gets a Keycloak token for bot 000 through the gateway and reads the inventory of the bot with it, which shows that the API accepts the token.
 
-Before it starts the fleet, the same job runs [`bot-provisioning.sh`](../../../Infrastructure/keycloak/checks/bot-provisioning.sh) on the host side of provisioning. The script provisions its own account `ci-fleet-bot@bots.test` (201) and gets a token for it with the client `bots`. It then deletes the account in Keycloak, sees the token request answer 400, provisions again (409) and gets a token again, which shows that the 409 path restores the account.
+Before it starts the fleet, the same job runs [`bot-provisioning.sh`](../../../Infrastructure/keycloak/checks/bot-provisioning.sh), which checks the host side of provisioning. The script provisions its own account `ci-fleet-bot@bots.test` (201) and gets a token for it with the client `bots`. It then deletes the account in Keycloak, sees the token request answer 400, provisions again (409) and gets a token again, which shows that the 409 path restores the account.
 
 ## The live probe
 
