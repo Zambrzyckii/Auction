@@ -1,6 +1,5 @@
 using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Application.Options;
-using AuctionServer.Modules.Identity.Application.Tokens;
 using AuctionServer.Modules.Identity.Infrastructure.Persistence;
 using AuctionServer.Modules.Identity.Infrastructure.UserDirectory;
 using AuctionServer.Shared.Infrastructure.Outbox;
@@ -19,8 +18,6 @@ public static class IdentityModuleExtensions
         services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
 
         services.AddScoped<IAuthRepository, AuthRepository>();
-        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddSingleton<JwtTokenFactory>();
 
         if (userDirectoryOptions.Enabled)
         {
