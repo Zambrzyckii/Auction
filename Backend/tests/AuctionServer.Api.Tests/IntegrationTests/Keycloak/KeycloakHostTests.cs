@@ -25,7 +25,6 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
             host.UseEnvironment("Production");
             host.UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none");
-            host.UseSetting("Jwt:Key", "keycloak-host-tests-signing-key-long-enough-for-hmac-sha256");
             host.UseSetting("Oidc:Enabled", "true");
             host.UseSetting("Oidc:Authority", fixture.PublicIssuer);
             host.UseSetting("Oidc:MetadataAddress", new Uri(

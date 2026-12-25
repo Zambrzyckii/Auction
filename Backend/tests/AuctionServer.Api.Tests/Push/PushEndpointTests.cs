@@ -20,7 +20,6 @@ namespace AuctionServer.Api.Tests.Push;
 
 public class PushEndpointTests
 {
-    private const string JwtKey = "push-endpoint-tests-signing-key-long-enough-for-hmac-sha256";
     private static readonly PushOptions FastHeartbeat = new(TimeSpan.FromMilliseconds(300), 8, 4);
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(3);
 
@@ -32,7 +31,6 @@ public class PushEndpointTests
             host.UseEnvironment("Production");
             host.UseSetting("ConnectionStrings:DefaultConnection",
                 "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none");
-            host.UseSetting("Jwt:Key", JwtKey);
             host.UseTestTokens();
             host.ConfigureTestServices(services =>
             {

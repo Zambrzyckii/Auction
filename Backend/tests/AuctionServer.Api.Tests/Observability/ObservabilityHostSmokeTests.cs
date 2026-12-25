@@ -10,8 +10,7 @@ public class ObservabilityHostSmokeTests
         var baseline = new Dictionary<string, string?>
         {
             ["ConnectionStrings:DefaultConnection"] =
-                "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none",
-            ["Jwt:Key"] = "test-signing-key-long-enough-for-hmac-sha256"
+                "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none"
         };
         foreach (var (key, value) in settings) baseline[key] = value;
 

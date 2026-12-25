@@ -7,8 +7,6 @@ namespace AuctionServer.Api.Tests.RateLimiting;
 
 public sealed class RateLimitedApi : IAsyncLifetime
 {
-    public const string JwtKey = "rate-limited-api-signing-key-long-enough-for-hmac-sha256";
-
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(TestDatabase.Image)
         .WithDatabase("rate_limited_api")
         .WithUsername("postgres")
@@ -20,7 +18,6 @@ public sealed class RateLimitedApi : IAsyncLifetime
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
             host.UseSetting("ConnectionStrings:DefaultConnection", _postgres.GetConnectionString());
-            host.UseSetting("Jwt:Key", JwtKey);
             host.UseTestTokens();
             host.UseSetting("Database:MigrateOnStartup", "true");
             host.UseSetting("RateLimiting:Enabled", "true");
