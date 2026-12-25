@@ -77,6 +77,9 @@ Session ([session.md](../docs/en/frontend/session.md)):
 - Only `OidcSession` injects the library's `OidcSecurityService`. A spec whose code reaches
   `OidcSession` provides `oidcStub()` from `src/testing/oidc-stub.ts`, because only `provideAuth`
   provides what that service depends on.
+- The library's storage is `OidcStorage`, one `localStorage` key per field. With the library's
+  `DefaultLocalStorageService` two tabs overwrite each other's renewed tokens and the next renewal
+  logs the player out.
 - Any HTTP error from Keycloak's token endpoint during a renewal ends the session, a 429 or a 5xx
   included (owner decision of 2026-12-24). Only a network failure or a timeout keeps it.
 - A browser test with its own login spends the gateway's `login` zone (1 r/s, burst 5 per address).

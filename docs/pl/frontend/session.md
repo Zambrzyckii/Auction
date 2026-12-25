@@ -12,6 +12,7 @@ Cała infrastruktura siedzi w [`core/auth/`](../../../Frontend/src/app/core/auth
 |---|---|
 | [`oidc-config.ts`](../../../Frontend/src/app/core/auth/oidc-config.ts) | `oidcConfig`, ustawienia biblioteki i stałe realmu |
 | [`oidc-session.ts`](../../../Frontend/src/app/core/auth/oidc-session.ts) | `OidcSession`, most między biblioteką a `Session`, z krokiem startowym, logowaniem, wylogowaniem i odnawianiem |
+| [`oidc-storage.ts`](../../../Frontend/src/app/core/auth/oidc-storage.ts) | `OidcStorage`, magazyn, do którego pisze biblioteka, jeden klucz `localStorage` na pole |
 | [`token-storage.ts`](../../../Frontend/src/app/core/auth/token-storage.ts) | `TokenStorage`, jedyny kod dotykający `localStorage` w sprawie kopii access tokena należącej do aplikacji |
 | [`jwt.ts`](../../../Frontend/src/app/core/auth/jwt.ts) | `decodeJwtClaims`, czyta payload JWT |
 | [`session.ts`](../../../Frontend/src/app/core/auth/session.ts) | `Session`, sygnały czytane przez resztę aplikacji oraz rejestracja |
@@ -41,18 +42,20 @@ Cała infrastruktura siedzi w [`core/auth/`](../../../Frontend/src/app/core/auth
 | `autoUserInfo` | `false` | claimy pochodzą z access tokena, żądanie userinfo nie jest wysyłane |
 | `disableRefreshTokenOfflineAccessScopeWarning` | `true` | wycisza ostrzeżenie biblioteki o brakującym scope `offline_access` |
 
-`app.config.ts` dostarcza też `DefaultLocalStorageService` jako `AbstractSecurityStorage` biblioteki. Biblioteka trzyma wtedy swoje tokeny w `localStorage`, więc sesja przeżywa zamknięcie karty i jest wspólna dla wszystkich kart.
+`app.config.ts` dostarcza też `OidcStorage` jako `AbstractSecurityStorage` biblioteki. Biblioteka trzyma wtedy swoje tokeny w `localStorage`, więc sesja przeżywa zamknięcie karty i jest wspólna dla wszystkich kart.
 
 Ścieżka powrotu nie może zaczynać się od `/auth/`, bo gateway przekazuje ten prefiks do Keycloaka i router nigdy by jej nie zobaczył.
 
 ## Tokeny i magazyn
 
-Tokeny trzymają dwa wpisy w `localStorage`.
+Tokeny w `localStorage` trzyma dwóch właścicieli.
 
 | Wpis | Właściciel | Zawartość |
 |---|---|---|
-| wpis biblioteki | `angular-auth-oidc-client` | access token, id token, refresh token i czas wygaśnięcia |
+| klucze `0-game-spa.<pole>` | `angular-auth-oidc-client` przez `OidcStorage` | jeden klucz na pole biblioteki, w tym `authnResult` z access tokenem, id tokenem i refresh tokenem oraz `access_token_expires_at` |
 | `auction.token` | `TokenStorage` | kopia access tokena należąca do aplikacji |
+
+Biblioteka przekazuje swojemu magazynowi jedną wartość JSON ze wszystkimi polami, a każda zmiana jednego pola czyta tę wartość, zmienia pole i zapisuje całość z powrotem. Z bibliotecznym `DefaultLocalStorageService` druga karta, która robiła to z kopii starej o milisekundę, nadpisywała tokeny odnowione przed chwilą przez pierwszą kartę. W magazynie zostawał refresh token, który Keycloak już zużył, i następne odnowienie wylogowywało gracza. Test w przeglądarce trafił na to dwa razy 2026-12-25, za drugim razem w serii 35 odnowień z dwiema kartami pod rząd. `OidcStorage` dzieli tę wartość. `read` składa ją z kluczy zaczynających się od identyfikatora konfiguracji biblioteki, `write` porównuje każde pole z jego kluczem i zapisuje tylko pola, które się różnią, oraz usuwa klucze pól porzuconych przez bibliotekę. Karta, która zmienia jedno pole, nie dotyka już tokenów. Własna blokada biblioteki, `useRefreshTokenLock`, pilnuje tylko tego, żeby dwie karty nie odnawiały naraz, i nie obejmuje pozostałych zapisów.
 
 `TokenStorage` ma `get`, `set` i `clear`. `clear` usuwa też `auction.refresh`, klucz, pod którym klient trzymał swój refresh token przed Keycloakiem, więc przeglądarka traci tę pozostałość przy pierwszym wyczyszczeniu sesji.
 

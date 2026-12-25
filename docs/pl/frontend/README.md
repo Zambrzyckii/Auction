@@ -26,7 +26,7 @@ Wersje pochodzą z [`package.json`](../../../Frontend/package.json), a menedżer
 | `provideRouter(routes, withComponentInputBinding())` | trasy z [navigation.md](navigation.md) |
 | `provideHttpClient(withFetch(), withInterceptors([authInterceptor]))` | `HttpClient` oparty na `fetch` z interceptorem bearer z [session.md](session.md) |
 | `provideAuth({ config: oidcConfig(location.origin) })` | biblioteka OpenID Connect z ustawieniami wymienionymi w [session.md](session.md) |
-| `AbstractSecurityStorage` jako `DefaultLocalStorageService` | biblioteka trzyma swoje tokeny w `localStorage` |
+| `AbstractSecurityStorage` jako `OidcStorage` | biblioteka trzyma swoje tokeny w `localStorage`, jeden klucz na pole ([session.md](session.md#tokeny-i-magazyn)) |
 | `provideAppInitializer(() => inject(OidcSession).start())` | przywraca sesję albo kończy logowanie przed pierwszą trasą |
 
 TypeScript jest skonfigurowany w [`tsconfig.json`](../../../Frontend/tsconfig.json) z opcjami `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, `noFallthroughCasesInSwitch` oraz opcjami Angulara `strictInjectionParameters` i `strictInputAccessModifiers`. Prettier używa szerokości wydruku 100, apostrofów i parsera Angulara dla HTML ([`.prettierrc`](../../../Frontend/.prettierrc)).

@@ -190,6 +190,7 @@ Append-only log of decisions, oldest first, dated by the day the decision was ta
 | 2026-12-25 | A renewed token is applied only while `Session` still holds one, otherwise the library's tokens are removed | agent (review finding, accepted) | a refresh response that landed after a logout logged the player back in for up to 15 minutes. `auction.token` is the app's record that a session exists |
 | 2026-12-25 | A 401 for a token that was due for renewal does not end the session | agent (review finding, accepted) | after a renewal that could not reach Keycloak the request carries the expired token, and ending the session there would delete a refresh token that still works. The push client already ignores such a 401 |
 | 2026-12-25 | The library accepts an id token issued up to 300 s away from the device clock, up from its default of 120 s | agent (review finding, accepted) | a player whose clock is off by more than two minutes could not log in at all. The push client tolerates the same five minutes |
+| 2026-12-25 | The library writes to the app's own storage, `OidcStorage`, with one `localStorage` key per field, and Keycloak's refresh tokens stay single use | owner | two tabs overwrote each other's renewed tokens through the library's single JSON value, which logged the player out twice in the browser check of 2026-12-25. The alternatives were allowing a refresh token to be used twice or turning single use off in the realm, and both weaken the detection of a stolen token |
 
 ## Related documents
 

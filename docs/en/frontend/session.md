@@ -12,6 +12,7 @@ All of the plumbing lives in [`core/auth/`](../../../Frontend/src/app/core/auth)
 |---|---|
 | [`oidc-config.ts`](../../../Frontend/src/app/core/auth/oidc-config.ts) | `oidcConfig`, the settings of the library and the constants of the realm |
 | [`oidc-session.ts`](../../../Frontend/src/app/core/auth/oidc-session.ts) | `OidcSession`, the bridge between the library and `Session`, with the start step, login, logout and renewal |
+| [`oidc-storage.ts`](../../../Frontend/src/app/core/auth/oidc-storage.ts) | `OidcStorage`, the storage the library writes to, one `localStorage` key per field |
 | [`token-storage.ts`](../../../Frontend/src/app/core/auth/token-storage.ts) | `TokenStorage`, the only code that touches `localStorage` for the app's copy of the access token |
 | [`jwt.ts`](../../../Frontend/src/app/core/auth/jwt.ts) | `decodeJwtClaims`, reads the payload of a JWT |
 | [`session.ts`](../../../Frontend/src/app/core/auth/session.ts) | `Session`, the signals the rest of the app reads, plus register |
@@ -41,18 +42,20 @@ All of the plumbing lives in [`core/auth/`](../../../Frontend/src/app/core/auth)
 | `autoUserInfo` | `false` | the claims come from the access token, no userinfo request is made |
 | `disableRefreshTokenOfflineAccessScopeWarning` | `true` | silences the library's warning about the missing `offline_access` scope |
 
-`app.config.ts` also provides `DefaultLocalStorageService` as the library's `AbstractSecurityStorage`. The library then keeps its tokens in `localStorage`, so a session survives a closed tab and is shared by all tabs.
+`app.config.ts` also provides `OidcStorage` as the library's `AbstractSecurityStorage`. The library then keeps its tokens in `localStorage`, so a session survives a closed tab and is shared by all tabs.
 
 The callback path must not start with `/auth/`, because the gateway proxies that prefix to Keycloak and the router would never see it.
 
 ## Tokens and storage
 
-Two entries in `localStorage` hold tokens.
+Two owners keep tokens in `localStorage`.
 
 | Entry | Owner | Content |
 |---|---|---|
-| the library's entry | `angular-auth-oidc-client` | the access token, the id token, the refresh token and the expiry time |
+| the keys `0-game-spa.<field>` | `angular-auth-oidc-client` through `OidcStorage` | one key per field of the library, among them `authnResult` with the access token, the id token and the refresh token, and `access_token_expires_at` |
 | `auction.token` | `TokenStorage` | the app's copy of the access token |
+
+The library hands its storage one JSON value with all of its fields, and every change of one field reads that value, changes the field and writes the whole value back. With the library's `DefaultLocalStorageService` a second tab that did this from a copy a millisecond old overwrote tokens the first tab had just renewed. The store then held a refresh token Keycloak had already spent, and the next renewal logged the player out. The browser check hit it twice on 2026-12-25, the second time in a run of 35 two-tab renewals in a row. `OidcStorage` splits the value. `read` builds it from the keys that start with the library's configuration id, `write` compares each field with its key and writes only the fields that differ, and it removes the keys of fields the library dropped. A tab that changes one field no longer touches the tokens. The library's own lock, `useRefreshTokenLock`, only keeps two tabs from renewing at once and does not cover the other writes.
 
 `TokenStorage` has `get`, `set` and `clear`. `clear` also removes `auction.refresh`, the key under which the client kept its refresh token before Keycloak, so a browser loses that leftover on the first cleared session.
 

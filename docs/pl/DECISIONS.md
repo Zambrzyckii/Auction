@@ -190,6 +190,7 @@ Rejestr decyzji tylko do dopisywania, od najstarszych, z datą dnia podjęcia de
 | 2026-12-25 | Odnowiony token jest stosowany tylko wtedy, gdy `Session` nadal trzyma token, w przeciwnym razie tokeny biblioteki są usuwane | agent (ustalenie z przeglądu, zaakceptowane) | odpowiedź odświeżenia, która przyszła po wylogowaniu, logowała gracza z powrotem nawet na 15 minut. `auction.token` jest zapisem aplikacji, że sesja istnieje |
 | 2026-12-25 | 401 dla tokena, który wymagał odnowienia, nie kończy sesji | agent (ustalenie z przeglądu, zaakceptowane) | po odnowieniu, które nie dotarło do Keycloaka, żądanie niesie wygasły token, a zakończenie sesji w tym miejscu skasowałoby refresh token, który nadal działa. Klient push już pomija takie 401 |
 | 2026-12-25 | Biblioteka przyjmuje id token wydany do 300 s od zegara urządzenia, zamiast domyślnych 120 s | agent (ustalenie z przeglądu, zaakceptowane) | gracz z zegarem przestawionym o ponad dwie minuty nie mógł się zalogować wcale. Klient push toleruje te same pięć minut |
+| 2026-12-25 | Biblioteka pisze do własnego magazynu aplikacji, `OidcStorage`, z jednym kluczem `localStorage` na pole, a refresh tokeny Keycloaka zostają jednorazowe | właściciel | dwie karty nadpisywały sobie odnowione tokeny przez pojedynczą wartość JSON biblioteki, co dwa razy wylogowało gracza w teście w przeglądarce 2026-12-25. Alternatywami były zgoda na dwukrotne użycie refresh tokena albo wyłączenie jednorazowości w realmie, a obie osłabiają wykrywanie skradzionego tokena |
 
 ## Powiązane dokumenty
 
