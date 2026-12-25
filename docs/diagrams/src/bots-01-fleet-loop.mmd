@@ -17,6 +17,7 @@ flowchart TB
     Agents --> Client["GatewayClient<br/>one TokenBucket at 45 r/s, LoginGate"]:::client
     Watcher --> Client
     Client --> Gw["nginx gateway<br/>60 r/s per address for authenticated calls"]:::host --> Api["AuctionServer.Api"]:::host
+    Gw -->|"logins, password grant"| Kc["Keycloak<br/>token endpoint, client bots"]:::shared
     Api -.->|"GET /api/auctions every 60 s (resync)"| State
     Api -.->|"outbox, publisher confirms"| Rmq
 
