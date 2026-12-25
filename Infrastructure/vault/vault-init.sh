@@ -21,6 +21,7 @@ EOF
     "Jwt:Key=$(cat /run/secrets/jwt_key)" \
     "Bots:ApiKey=$(cat /run/secrets/bots_api_key)" \
     "Oidc:AdminClientSecret=$(cat /run/secrets/keycloak_api_client)" \
+    "Oidc:LoginClientSecret=$(cat /run/secrets/keycloak_login_client)" \
     "Messaging:Rabbit:Password=$(cat /run/secrets/rabbitmq_password)" \
     "Cache:Redis:ConnectionString=redis:6379,password=$(cat /run/secrets/redis_password)"
 

@@ -29,6 +29,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
     public const string Realm = "auctionserver";
     public const string ApiClientSecret = "test-api-client-secret";
     public const string BotsClientSecret = "test-bots-client-secret";
+    public const string LoginClientSecret = "test-login-client-secret";
 
     private const string PostgresPassword = "test-postgres-password";
     private const string DatabasePassword = "test-keycloak-db-password";
@@ -78,6 +79,7 @@ public sealed class KeycloakFixture : IAsyncLifetime
             .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", AdminPassword)
             .WithEnvironment("API_CLIENT_SECRET", ApiClientSecret)
             .WithEnvironment("BOTS_CLIENT_SECRET", BotsClientSecret)
+            .WithEnvironment("LOGIN_CLIENT_SECRET", LoginClientSecret)
             .WithResourceMapping(File.ReadAllBytes(Path.Combine(Files, "realm.json")), "/opt/keycloak/data/import/realm.json")
             .WithPortBinding(HttpPort, true)
             .WithPortBinding(ManagementPort, true)
@@ -137,6 +139,15 @@ public sealed class KeycloakFixture : IAsyncLifetime
         await EnsureAsync(response, HttpStatusCode.OK, "Token request");
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
+
+    public Task<JsonElement> RequestLoginTokenAsync(string email, string password) => RequestTokenAsync(new()
+    {
+        ["grant_type"] = "password",
+        ["client_id"] = "game-login",
+        ["client_secret"] = LoginClientSecret,
+        ["username"] = email,
+        ["password"] = password
+    });
 
     public Task<HttpResponseMessage> RequestPublicPasswordGrantAsync(string clientId, string email, string password) =>
         PostTokenAsync(new()

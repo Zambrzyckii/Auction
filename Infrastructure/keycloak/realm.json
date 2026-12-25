@@ -132,6 +132,19 @@
       "defaultClientScopes": ["basic", "game-claims"]
     },
     {
+      "clientId": "game-login",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${LOGIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "game-claims"]
+    },
+    {
       "clientId": "api-service",
       "protocol": "openid-connect",
       "enabled": true,
