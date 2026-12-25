@@ -12,9 +12,11 @@ namespace AuctionServer.Modules.Identity;
 public static class IdentityModuleExtensions
 {
     private static readonly TimeSpan UserDirectoryTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan SessionIssuerTimeout = TimeSpan.FromSeconds(10);
 
     public static IServiceCollection AddIdentityModule(
-        this IServiceCollection services, string connectionString, UserDirectoryOptions userDirectoryOptions)
+        this IServiceCollection services, string connectionString, UserDirectoryOptions userDirectoryOptions,
+        SessionIssuerOptions sessionIssuerOptions)
     {
         services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
 
@@ -30,7 +32,15 @@ public static class IdentityModuleExtensions
             services.AddSingleton<IUserDirectory, NoOpUserDirectory>();
         }
 
-        services.AddSingleton<ISessionIssuer, DisabledSessionIssuer>();
+        if (sessionIssuerOptions.Enabled)
+        {
+            services.AddSingleton(sessionIssuerOptions);
+            services.AddHttpClient<ISessionIssuer, KeycloakSessionIssuer>(client => client.Timeout = SessionIssuerTimeout);
+        }
+        else
+        {
+            services.AddSingleton<ISessionIssuer, DisabledSessionIssuer>();
+        }
 
         services.AddOutboxProcessor<IdentityDbContext>("Identity");
         

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using AuctionServer.Modules.Identity.Application.Interfaces;
 using AuctionServer.Modules.Identity.Application.Options;
 using AuctionServer.Modules.Identity.Application.Tokens;
 using AuctionServer.Modules.Identity.Domain.Exceptions;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace AuctionServer.Modules.Identity.Infrastructure.SessionIssuer;
 
 public sealed class KeycloakSessionIssuer(
-    HttpClient client, SessionIssuerOptions options, ILogger<KeycloakSessionIssuer> logger)
+    HttpClient client, SessionIssuerOptions options, ILogger<KeycloakSessionIssuer> logger) : ISessionIssuer
 {
     public async Task<SessionTokensDto> IssueAsync(string email, string password, CancellationToken token)
     {
@@ -43,6 +44,20 @@ public sealed class KeycloakSessionIssuer(
         return await ReadTokensAsync(response, token);
     }
 
+    public async Task RevokeAsync(string refreshToken, CancellationToken token)
+    {
+        var revocation = new Dictionary<string, string>
+        {
+            ["client_id"] = options.ClientId,
+            ["client_secret"] = options.ClientSecret,
+            ["token"] = refreshToken,
+            ["token_type_hint"] = "refresh_token"
+        };
+        using var response = await PostAsync(options.RevocationAddress, revocation, token);
+
+        EnsureAccepted(response, options.RevocationAddress);
+    }
+
     private async Task<HttpResponseMessage> PostAsync(
         string address, Dictionary<string, string> form, CancellationToken token)
     {
@@ -70,15 +85,19 @@ public sealed class KeycloakSessionIssuer(
 
     private async Task<SessionTokensDto> ReadTokensAsync(HttpResponseMessage response, CancellationToken token)
     {
-        if (!response.IsSuccessStatusCode)
-        {
-            logger.LogError("Keycloak refused the token request with status {StatusCode}", (int)response.StatusCode);
-            throw new IdentityException.SessionIssuerUnavailableException();
-        }
+        EnsureAccepted(response, options.TokenAddress);
 
         var tokens = await response.Content.ReadFromJsonAsync<KeycloakSessionTokens>(token);
         if (string.IsNullOrEmpty(tokens?.AccessToken))
             throw new InvalidOperationException("Keycloak token response carried no access token");
         return new SessionTokensDto(tokens.AccessToken, tokens.RefreshToken);
+    }
+
+    private void EnsureAccepted(HttpResponseMessage response, string address)
+    {
+        if (response.IsSuccessStatusCode) return;
+
+        logger.LogError("Keycloak refused {Address} with status {StatusCode}", address, (int)response.StatusCode);
+        throw new IdentityException.SessionIssuerUnavailableException();
     }
 }

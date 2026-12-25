@@ -77,6 +77,12 @@ public static class ModulesExtensions
             TokenAddress: oidcOptions.TokenAddress,
             ClientId: oidcOptions.AdminClientId,
             ClientSecret: oidcOptions.AdminClientSecret);
+        var sessionIssuerOptions = new SessionIssuerOptions(
+            Enabled: oidcOptions.Enabled,
+            TokenAddress: oidcOptions.TokenAddress,
+            RevocationAddress: oidcOptions.RevocationAddress,
+            ClientId: oidcOptions.LoginClientId,
+            ClientSecret: oidcOptions.LoginClientSecret);
 
         ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("en");
         builder.Services.AddValidatorsFromAssemblies(ModuleAssemblies);
@@ -88,7 +94,7 @@ public static class ModulesExtensions
 
         builder.Services.AddAuctionModule(connectionString, auctionReadCacheOptions, cacheEnabled);
         builder.Services.AddWalletsModule(connectionString, startingFunds);
-        builder.Services.AddIdentityModule(connectionString, userDirectoryOptions);
+        builder.Services.AddIdentityModule(connectionString, userDirectoryOptions, sessionIssuerOptions);
         builder.Services.AddInventoryModule(connectionString, starterItems);
         builder.Services.AddWarehousesModule(connectionString, warehousesOptions);
         builder.Services.AddBankingModule(connectionString, bankingOptions);
