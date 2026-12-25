@@ -278,7 +278,7 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
     }
 
     [Fact]
-    public async Task Refresh_WhenAUsedTokenIsReplayed_ShouldKeepTheNewerTokenWorking()
+    public async Task Refresh_WhenAUsedTokenIsReplayed_ShouldEndTheNewerTokenToo()
     {
         var (_, email) = await CreateUserAsync("User");
         await using var factory = CreateFactory();
@@ -292,7 +292,7 @@ public sealed class KeycloakHostTests(KeycloakFixture fixture)
         using var next = await RefreshAsync(client, renewed.GetProperty("refreshToken").GetString()!);
 
         Assert.Equal(HttpStatusCode.BadRequest, replayed.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, next.StatusCode);
     }
 
     [Fact]
