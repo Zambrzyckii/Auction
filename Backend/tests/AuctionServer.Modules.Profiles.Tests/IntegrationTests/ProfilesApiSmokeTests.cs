@@ -1,14 +1,11 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text;
 using System.Text.Json;
 using AuctionServer.Modules.Profiles.Domain.Entities;
 using AuctionServer.Modules.Profiles.Infrastructure.Persistence;
+using AuctionServer.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
 
 namespace AuctionServer.Modules.Profiles.Tests.IntegrationTests;
 
@@ -265,21 +262,5 @@ public class ProfilesApiSmokeTests(ProfilesCustomApi factory)
         return new MultipartFormDataContent { { file, "file", fileName } };
     }
 
-    private static string CreateTokenFor(Guid userId)
-    {
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(ProfilesCustomApi.TestJwtKey);
-        var tokenDescriptor = new SecurityTokenDescriptor
-        {
-            Subject = new ClaimsIdentity([
-                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-                new Claim(ClaimTypes.Role, "User")
-            ]),
-            Issuer = "AuctionServer",
-            Audience = "AuctionServer.Client",
-            Expires = DateTime.UtcNow.AddMinutes(15),
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-        };
-        return tokenHandler.WriteToken(tokenHandler.CreateToken(tokenDescriptor));
-    }
+    private static string CreateTokenFor(Guid userId) => TestTokens.Mint(userId);
 }

@@ -1,15 +1,12 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using System.Text;
 using AuctionServer.Modules.Wallets.Application.Queries.GetWallet;
 using AuctionServer.Modules.Wallets.Application.Queries.GetWalletTransfers;
 using AuctionServer.Modules.Wallets.Domain.Entities;
 using AuctionServer.Modules.Wallets.Infrastructure.Persistence;
+using AuctionServer.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
 
 namespace AuctionServer.Modules.Wallets.Tests.IntegrationTests;
 
@@ -146,20 +143,7 @@ public class WalletApiSmokeTests(CustomApi factory)
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    private static string CreateTokenFor(Guid userId, string role = "Bot")
-    {
-        var tokenHandler = new JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(CustomApi.TestJwtKey);
-        var tokenDescriptor = new SecurityTokenDescriptor
-        {
-            Subject = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString()), new Claim(ClaimTypes.Role, role)]),
-            Issuer = "AuctionServer",
-            Audience = "AuctionServer.Client",
-            Expires = DateTime.UtcNow.AddMinutes(15),
-            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-        };
-        return tokenHandler.WriteToken(tokenHandler.CreateToken(tokenDescriptor));
-    }
+    private static string CreateTokenFor(Guid userId, string role = "Bot") => TestTokens.Mint(userId, role);
 
     private async Task<Guid> SeedWalletAsync(decimal availableFunds)
     {
