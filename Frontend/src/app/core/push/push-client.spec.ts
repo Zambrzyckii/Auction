@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { oidcStub } from '../../../testing/oidc-stub';
 import { installStorageStub } from '../../../testing/storage-stub';
 import { tokenWithClaims } from '../../../testing/token-fixture';
 import { Session } from '../auth/session';
@@ -99,10 +97,7 @@ describe('PushClient', () => {
       }),
     );
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([{ path: 'login', children: [] }]),
-        { provide: OidcSecurityService, useValue: oidcStub() },
-      ],
+      providers: [provideRouter([{ path: 'login', children: [] }])],
     });
     client = TestBed.inject(PushClient);
   }
@@ -364,7 +359,7 @@ describe('PushClient', () => {
 
     client.disconnect();
     const other = tokenWithClaims({ nameid: USER_ID, exp: Math.floor(Date.now() / 1000) + 1200 });
-    TestBed.inject(Session).applyToken(other);
+    TestBed.inject(Session).applyTokens(other, null);
     client.connect();
     await settle();
     second.push('event: connected\ndata: {}\n\n');
@@ -412,7 +407,7 @@ describe('PushClient', () => {
     await settle();
     first.push('event: connected\ndata: {}\n\n');
     const rotated = tokenWithClaims({ nameid: USER_ID, exp: Math.floor(Date.now() / 1000) + 1200 });
-    TestBed.inject(Session).applyToken(rotated);
+    TestBed.inject(Session).applyTokens(rotated, 'r2');
 
     await vi.advanceTimersByTimeAsync(PUSH_MIN_STREAM_MS);
     first.close();
@@ -436,7 +431,7 @@ describe('PushClient', () => {
     expect(fetchCalls.length).toBe(1);
 
     const rotated = tokenWithClaims({ nameid: USER_ID, exp: Math.floor(Date.now() / 1000) + 600 });
-    TestBed.inject(Session).applyToken(rotated);
+    TestBed.inject(Session).applyTokens(rotated, 'r2');
     client.connect();
     await settle();
 
@@ -451,7 +446,7 @@ describe('PushClient', () => {
     await settle();
 
     const other = tokenWithClaims({ nameid: 'other', exp: Math.floor(Date.now() / 1000) + 600 });
-    TestBed.inject(Session).applyToken(other);
+    TestBed.inject(Session).applyTokens(other, 'r9');
     client.connect();
     await settle();
 

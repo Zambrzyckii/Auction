@@ -52,7 +52,7 @@ Odłożone celowo, bez rozpoczętej pracy:
 
 Rozpoczęte i nieukończone:
 
-- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a api przyjmuje jej tokeny, a od 2026-12-24 Identity zapisuje w niej swoje konta i flota botów tam się loguje. Od 2026-12-25 klient Angular loguje się przez Keycloaka. Przed nami reszta kroku trzeciego, w której wydawanie tokenów przez Identity i `Jwt:Key` znikają ([infrastructure.md](infrastructure.md#dostawca-oidc)).
+- **Keycloak/OIDC** jako wystawca zastępujący własnoręczne wydawanie JWT. Od 2026-12-23 usługa działa w stacku, a api przyjmuje jej tokeny, a od 2026-12-24 Identity zapisuje w niej swoje konta i flota botów tam się loguje. Przed nami krok trzeci, w którym klient Angular loguje się przez Keycloaka, a wydawanie tokenów przez Identity i `Jwt:Key` znikają ([infrastructure.md](infrastructure.md#dostawca-oidc)).
 
 ## 5. Co istnieje dziś
 

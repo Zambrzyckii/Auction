@@ -1,10 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
 import { installStorageStub } from '../../../testing/storage-stub';
-import { OidcSession } from '../../core/auth/oidc-session';
+import { tokenWithClaims } from '../../../testing/token-fixture';
+import { routes } from '../../app.routes';
 import { Register, isBirthdayBeforeToday, isPasswordStrong } from './register';
 
 function isoDaysFromToday(days: number): string {
@@ -45,20 +45,11 @@ describe('isBirthdayBeforeToday', () => {
 });
 
 describe('Register', () => {
-  const login = vi.fn();
-
   beforeEach(async () => {
     installStorageStub();
-    login.mockReset();
-    login.mockReturnValue(of(undefined));
     await TestBed.configureTestingModule({
       imports: [Register],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: OidcSession, useValue: { login } },
-      ],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -83,7 +74,7 @@ describe('Register', () => {
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
   }
 
-  it('registers and starts the Keycloak login with the email filled in', async () => {
+  it('registers, auto-logs-in and navigates to the hub', async () => {
     const fixture = TestBed.createComponent(Register);
     await fillAndSubmit(fixture);
 
@@ -99,24 +90,12 @@ describe('Register', () => {
     });
     registerReq.flush(null, { status: 201, statusText: 'Created' });
 
-    await vi.waitFor(() =>
-      expect(login).toHaveBeenCalledExactlyOnceWith('/hub', 'probe2@test.local'),
-    );
-  });
-
-  it('says the account is ready when the Keycloak login cannot start', async () => {
-    login.mockReturnValue(throwError(() => new Error('Keycloak is unreachable')));
-    const fixture = TestBed.createComponent(Register);
-    await fillAndSubmit(fixture);
-
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/users/register')
-      .flush(null, { status: 201, statusText: 'Created' });
-
     await vi.waitFor(() => {
-      const text = (fixture.nativeElement as HTMLElement).querySelector('.error')?.textContent;
-      expect(text).toContain('Your account is ready');
+      // the token must be alive, or authGuard bounces the /hub navigation back to login
+      const liveToken = tokenWithClaims({ nameid: 'x', exp: Math.floor(Date.now() / 1000) + 600 });
+      http.expectOne('/api/users/login').flush({ token: liveToken });
     });
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/hub'));
   });
 
   it('shows the taken-email message on a 409', async () => {
@@ -131,7 +110,6 @@ describe('Register', () => {
       const text = (fixture.nativeElement as HTMLElement).querySelector('.error')?.textContent;
       expect(text).toContain('already taken');
     });
-    expect(login).not.toHaveBeenCalled();
   });
 
   it('does not call the API while the form is invalid', async () => {

@@ -1,33 +1,39 @@
 sequenceDiagram
-    participant C as Caller<br/>app start or auth interceptor
-    participant O as OidcSession
-    participant L as angular-auth-oidc-client<br/>its tokens in localStorage
-    participant K as Keycloak<br/>token endpoint
-    participant S as Session<br/>auction.token
+    participant C as Caller<br/>effect timer or auth interceptor
+    participant R as SessionRefresher<br/>and Session
+    participant L as Web Lock<br/>auction.refresh
+    participant S as localStorage<br/>TokenStorage
+    participant API as POST<br/>/api/users/refresh
     participant T as Other tab
 
-    C->>O: start() at the start of the app<br/>fresh() before an /api call
-    O->>S: is a renewal due?<br/>at start: no valid access token, a refresh token stored<br/>in fresh(): the token is within 60 s of exp
-    alt no renewal due
-        O-->>C: fresh() gives the stored access token, no request<br/>start() keeps a valid token, and clears Session<br/>when no refresh token is stored
-    else a renewal is due
-        O->>L: checkAuthIncludingServer() at start<br/>forceRefreshSession() in fresh(),<br/>one shared in-flight promise per tab
-        Note over L,T: useRefreshTokenLock lets one tab renew at a time
-        L->>K: grant_type=refresh_token<br/>the refresh token works once
-        alt 200
-            K-->>L: new access token and refresh token
-            L-->>O: isAuthenticated$ emits true
-            O->>S: Session.applyToken()<br/>only while Session still holds a token
-            S-->>T: storage event<br/>the other tab runs syncFromStorage()
-            O-->>C: fresh() gives the new access token
-        else any HTTP error: 400, 429, 5xx
-            K-->>L: the error
-            L-->>O: the library drops its session<br/>isAuthenticated$ emits false
-            O->>S: end()<br/>Session.clear(), ProfileDirectory.clear()
-            O-->>C: fresh() gives no token, and a redirect to /login<br/>only when on a guarded route
-        else network failure or timeout
-            L-->>O: the library keeps its session
-            O-->>C: fresh() gives the old token<br/>the next call tries again
+    C->>R: ensureFresh()<br/>at startup, from the timer 60 s before exp,<br/>and from the interceptor before an /api call
+    R->>S: shouldRefresh()<br/>refresh token stored, access token within 60 s of exp,<br/>last rotation 30 s or more ago
+    alt shouldRefresh() is false
+        R-->>C: the stored access token, no request
+    else shouldRefresh() is true
+        R->>L: withRefreshLock(rotate)<br/>one shared in-flight promise per tab
+        Note over L,T: another tab may hold the lock and rotate first, this tab waits<br/>without navigator.locks the task runs at once
+        L-->>R: lock granted
+        R->>S: rotate() reads the pair again
+        alt access token fresh again, or refresh token gone
+            R->>R: Session.syncFromStorage()<br/>adopt what the other tab wrote
+            R-->>C: the stored access token
+        else the pair still needs rotating
+            R->>API: {refreshToken: the stored value, called posted}
+            alt stored refresh token no longer equals posted<br/>(on a 200 or on an error)
+                R->>R: another tab rotated meanwhile<br/>syncFromStorage(), adopt its pair
+                R-->>C: the stored access token
+            else 200
+                API-->>R: new token and refresh token
+                R->>S: Session.applyTokens() writes both<br/>lastRotationAt is set
+                S-->>T: storage event<br/>the other tab runs syncFromStorage()
+                R-->>C: the new access token
+            else 400 and the pair is unchanged
+                R->>S: endSession()<br/>Session.clear(), ProfileDirectory.clear()
+                R-->>C: null, and a redirect to /login<br/>only when on a guarded route
+            else any other error: network, 429, 5xx
+                R-->>C: the stored token<br/>the pair is kept for the next attempt
+            end
         end
     end
-    Note over C,K: the library also renews by its own periodic check, with the same outcomes<br/>a 401 on an /api call is a separate path, handleUnauthorized()<br/>forgets the session and redirects to /login, it does not renew
+    Note over C,API: a 401 on an /api call is a separate path, handleUnauthorized()<br/>clears the session and redirects to /login, it takes no lock and does not rotate

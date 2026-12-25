@@ -52,7 +52,7 @@ Parked on purpose, with no work started:
 
 Started and not finished:
 
-- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack and the api accepts its tokens, and since 2026-12-24 Identity writes its accounts to it and the bot fleet logs in there. Since 2026-12-25 the Angular client logs in through Keycloak. The rest of step three is ahead, in which Identity's token issuing and `Jwt:Key` go away ([infrastructure.md](infrastructure.md#oidc-provider)).
+- **Keycloak/OIDC** as the issuer replacing the hand-rolled JWT. Since 2026-12-23 the service runs in the stack and the api accepts its tokens, and since 2026-12-24 Identity writes its accounts to it and the bot fleet logs in there. Step three is ahead, in which the Angular client logs in through Keycloak and Identity's token issuing and `Jwt:Key` go away ([infrastructure.md](infrastructure.md#oidc-provider)).
 
 ## 5. What exists today
 
