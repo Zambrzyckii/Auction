@@ -1,6 +1,4 @@
-using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -9,26 +7,12 @@ namespace AuctionServer.Api.Infrastructure.Authentication;
 
 public static class AuthenticationExtensions
 {
-    public const string LegacyScheme = "Legacy";
-    public const string OidcScheme = "Oidc";
-
     public static WebApplicationBuilder AddApiAuthentication(this WebApplicationBuilder builder)
     {
         var oidc = OidcOptions.Load(builder.Configuration);
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddPolicyScheme(JwtBearerDefaults.AuthenticationScheme, null, options =>
-                options.ForwardDefaultSelector = context => SelectScheme(context.Request, oidc))
-            .AddJwtBearer(LegacyScheme, options =>
-                options.TokenValidationParameters = new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
-                    ValidIssuer = builder.Configuration["Jwt:Issuer"],
-                    ValidAudience = builder.Configuration["Jwt:Audience"]
-                })
-            .AddJwtBearer(OidcScheme, options =>
-                ConfigureOidc(options, oidc, builder.Configuration["Jwt:Audience"]))
+            .AddJwtBearer(options => ConfigureOidc(options, oidc, builder.Configuration["Jwt:Audience"]))
             .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
                 ApiKeyAuthenticationOptions.SchemeName, options => options.ApiKey = builder.Configuration["Bots:ApiKey"]);
 
@@ -43,24 +27,6 @@ public static class AuthenticationExtensions
         });
 
         return builder;
-    }
-
-    private static string SelectScheme(HttpRequest request, OidcOptions oidc)
-    {
-        if (!AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var header)
-            || !header.Scheme.Equals(JwtBearerDefaults.AuthenticationScheme, StringComparison.OrdinalIgnoreCase)
-            || header.Parameter is null)
-            return LegacyScheme;
-
-        try
-        {
-            var token = new JsonWebToken(header.Parameter);
-            return token.Issuer == oidc.Authority ? OidcScheme : LegacyScheme;
-        }
-        catch (Exception exception) when (exception is ArgumentException or FormatException)
-        {
-            return LegacyScheme;
-        }
     }
 
     private static void ConfigureOidc(JwtBearerOptions options, OidcOptions oidc, string? audience)
