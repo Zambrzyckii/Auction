@@ -5,7 +5,7 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   workers: 1,
   reporter: [['list', { printSteps: true }]],
-  timeout: 60_000,
+  timeout: 240_000,
   use: {
     baseURL: 'http://localhost:8080',
     channel: 'chrome',

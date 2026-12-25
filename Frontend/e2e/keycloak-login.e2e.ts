@@ -64,18 +64,22 @@ test('a player logs in, returns and logs out', async ({ page, context }) => {
       if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
     });
 
-    const before = await storedToken(page);
-    await expireAccessToken(page);
+    for (let round = 1; round <= 40; round++) {
+      trail.push(`round ${round}`);
+      const before = await storedToken(page);
+      await expireAccessToken(page);
 
-    await Promise.all([page.reload(), second.reload()]);
+      await Promise.all([page.reload(), second.reload()]);
 
-    await expect.poll(() => storedToken(page)).not.toBe(before);
-    expect(await storedToken(page)).not.toBeNull();
-    await page.reload();
-    await second.reload();
-    await expectLoggedIn(page);
-    await expectLoggedIn(second);
-    expect(refused).toEqual([]);
+      await expect.poll(() => storedToken(page)).not.toBe(before);
+      expect(await storedToken(page)).not.toBeNull();
+      await page.reload();
+      await second.reload();
+      await expectLoggedIn(page);
+      await expectLoggedIn(second);
+      expect(refused).toEqual([]);
+      await page.waitForTimeout(600);
+    }
     await second.close();
   });
 
