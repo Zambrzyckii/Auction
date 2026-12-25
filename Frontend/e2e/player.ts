@@ -62,11 +62,8 @@ export async function expireAccessToken(page: Page): Promise<void> {
     let count = 0;
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index) ?? '';
-      const raw = window.localStorage.getItem(key) ?? '';
-      if (!raw.includes('access_token_expires_at')) continue;
-      const data = JSON.parse(raw);
-      data.access_token_expires_at = Date.now() - 1000;
-      window.localStorage.setItem(key, JSON.stringify(data));
+      if (!key.endsWith('.access_token_expires_at')) continue;
+      window.localStorage.setItem(key, String(Date.now() - 1000));
       count += 1;
     }
     return count;

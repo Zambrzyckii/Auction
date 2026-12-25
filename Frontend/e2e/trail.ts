@@ -45,11 +45,14 @@ export async function reportStorage(context: BrowserContext): Promise<void> {
       if (value === null) return `${key} removed`;
       try {
         const data = JSON.parse(value);
-        if (data === null || typeof data !== 'object' || !('authnResult' in data)) return null;
-        const left = Math.round((data.access_token_expires_at - Date.now()) / 1000);
-        const access = mark(data.authnResult?.access_token);
-        const refresh = mark(data.authnResult?.refresh_token);
-        return `oidc access ${access} refresh ${refresh} expires in ${left} s`;
+        if (key.endsWith('.authnResult')) {
+          const access = mark(data?.access_token);
+          return `oidc tokens access ${access} refresh ${mark(data?.refresh_token)}`;
+        }
+        if (key.endsWith('.access_token_expires_at')) {
+          return `oidc expires in ${Math.round((data - Date.now()) / 1000)} s`;
+        }
+        return null;
       } catch {
         return null;
       }
