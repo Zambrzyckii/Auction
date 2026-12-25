@@ -128,7 +128,7 @@ When one of the last two is above zero, a warning line lists the `PublicUserId` 
 
 The error line `Importing users into the user directory failed` means the run stopped before the end, most often because Keycloak did not answer, which a `Keycloak did not answer` line next to it confirms. The api keeps running and does not retry. The import runs again at the next start, so wait until `docker compose ps keycloak` shows `healthy` and run `docker compose restart api`. The api does not wait for Keycloak, so a start that brings up both can end in this line.
 
-CI restores one deleted account this way in the `compose-keycloak` job. The import has not run on the production host yet.
+CI restores one deleted account this way in the `compose-keycloak` job. The import ran on the production host on 2026-12-24.
 
 ## Database backups
 
@@ -142,7 +142,7 @@ docker compose exec pgbackup /backup.sh
 
 ## Off-host copies
 
-The production override runs `restic` (`restic/restic:0.20.0`), which copies the `pgbackups` and `seaweeddata` volumes to a Backblaze B2 bucket once at container start and then every 24 hours, encrypted client side with the password from `restic-password.secret` and pruned to 7 daily, 4 weekly and 6 monthly snapshots. The secret files are deliberately not backed up: every value is regenerable, at the price of logging players out through a new JWT key. The Keycloak values are the exception. The admin password and the two client secrets also live in the Keycloak database, so a restored database next to freshly generated files leaves them out of step, and each then needs the rotation from [Secret files](#secret-files). The avatar volume is copied while SeaweedFS runs, which is acceptable for avatars. Keep a copy of `restic-password.secret` away from the host, because without it the repository cannot be read.
+The production override runs `restic` (`restic/restic:0.20.0`), which copies the `pgbackups` and `seaweeddata` volumes to a Backblaze B2 bucket once at container start and then every 24 hours, encrypted client side with the password from `restic-password.secret` and pruned to 7 daily, 4 weekly and 6 monthly snapshots. The secret files are deliberately not backed up: every value is regenerable. Since 2026-12-25 that no longer logs players out, because no signing key sits among the files. The Keycloak values are the exception. The admin password and the three client secrets also live in the Keycloak database, so a restored database next to freshly generated files leaves them out of step, and each then needs the rotation from [Secret files](#secret-files). The avatar volume is copied while SeaweedFS runs, which is acceptable for avatars. Keep a copy of `restic-password.secret` away from the host, because without it the repository cannot be read.
 
 The service exports the S3 credentials only in its own shell, so an ad-hoc command exports them again:
 
