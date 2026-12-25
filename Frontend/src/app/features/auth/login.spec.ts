@@ -1,8 +1,11 @@
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
-import { OidcSession } from '../../core/auth/oidc-session';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { installStorageStub } from '../../../testing/storage-stub';
+import { tokenWithClaims } from '../../../testing/token-fixture';
+import { routes } from '../../app.routes';
+import { TokenStorage } from '../../core/auth/token-storage';
 import { Login, sanitizeReturnUrl } from './login';
 
 describe('sanitizeReturnUrl', () => {
@@ -33,78 +36,64 @@ describe('sanitizeReturnUrl', () => {
 });
 
 describe('Login', () => {
-  const login = vi.fn();
+  beforeEach(async () => {
+    installStorageStub();
+    await TestBed.configureTestingModule({
+      imports: [Login],
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+  });
 
-  let harness: RouterTestingHarness;
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  async function openDoor(url: string): Promise<HTMLElement> {
-    login.mockReset();
-    login.mockReturnValue(of(undefined));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([{ path: 'login', component: Login }]),
-        { provide: OidcSession, useValue: { login } },
-      ],
+  async function fillAndSubmit(fixture: ComponentFixture<Login>): Promise<void> {
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const inputs = el.querySelectorAll('input');
+    inputs[0].value = 'probe1@test.local';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = 'Zaq1@wsxCde3';
+    inputs[1].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+  }
+
+  it('logs in, stores the token and navigates away', async () => {
+    const fixture = TestBed.createComponent(Login);
+    await fillAndSubmit(fixture);
+
+    const req = TestBed.inject(HttpTestingController).expectOne('/api/users/login');
+    expect(req.request.body).toEqual({ email: 'probe1@test.local', password: 'Zaq1@wsxCde3' });
+    // the token must be alive, or authGuard bounces the /hub navigation back to login
+    const liveToken = tokenWithClaims({ nameid: 'x', exp: Math.floor(Date.now() / 1000) + 600 });
+    req.flush({ token: liveToken });
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/hub'));
+    expect(new TokenStorage().get()).toBe(liveToken);
+  });
+
+  it('shows neutral invalid credentials on a 400', async () => {
+    const fixture = TestBed.createComponent(Login);
+    await fillAndSubmit(fixture);
+
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/users/login')
+      .flush({ error: 'Invalid email or password.' }, { status: 400, statusText: 'Bad Request' });
+
+    await vi.waitFor(() => {
+      const text = (fixture.nativeElement as HTMLElement).querySelector('.error')?.textContent;
+      expect(text).toContain('Invalid credentials');
     });
-    harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(url, Login);
-    return harness.routeNativeElement as HTMLElement;
-  }
-
-  function enter(door: HTMLElement): void {
-    door.querySelector('form')!.dispatchEvent(new Event('submit'));
-  }
-
-  it('asks for no credentials of its own', async () => {
-    const door = await openDoor('/login');
-
-    expect(door.querySelectorAll('input').length).toBe(0);
-    expect(login).not.toHaveBeenCalled();
+    expect(new TokenStorage().get()).toBeNull();
   });
 
-  it('starts the Keycloak login with the hub as the return address', async () => {
-    const door = await openDoor('/login');
-
-    enter(door);
-
-    expect(login).toHaveBeenCalledExactlyOnceWith('/hub');
-  });
-
-  it('passes the page the player came from as the return address', async () => {
-    const door = await openDoor('/login?returnUrl=%2Fwallet');
-
-    enter(door);
-
-    expect(login).toHaveBeenCalledExactlyOnceWith('/wallet');
-  });
-
-  it('falls back to the hub for a return address outside the game', async () => {
-    const door = await openDoor('/login?returnUrl=https:%2F%2Fevil.test');
-
-    enter(door);
-
-    expect(login).toHaveBeenCalledExactlyOnceWith('/hub');
-  });
-
-  it('disables the button once the login has started', async () => {
-    const door = await openDoor('/login');
-
-    enter(door);
-    await harness.fixture.whenStable();
-
-    const button = door.querySelector<HTMLButtonElement>('button[type="submit"]');
-    expect(button?.disabled).toBe(true);
-  });
-
-  it('frees the button and says so when Keycloak is unreachable', async () => {
-    const door = await openDoor('/login');
-    login.mockReturnValue(throwError(() => new Error('Keycloak is unreachable')));
-
-    enter(door);
-    await harness.fixture.whenStable();
-
-    const button = door.querySelector<HTMLButtonElement>('button[type="submit"]');
-    expect(button?.disabled).toBe(false);
-    expect(door.querySelector('.error')?.textContent).toContain('Login is unavailable');
+  it('does not call the API while the form is invalid', async () => {
+    const fixture = TestBed.createComponent(Login);
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    TestBed.inject(HttpTestingController).expectNone('/api/users/login');
   });
 });

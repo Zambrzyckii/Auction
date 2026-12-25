@@ -158,7 +158,7 @@ describe('ProfileDirectory', () => {
   it('forgets the names on logout', () => {
     const directory = setup();
     directory.remember(A, 'alice');
-    TestBed.inject(Session).clear();
+    TestBed.inject(Session).logout();
     TestBed.tick();
     expect(directory.label(A)).toBe('aaaaaaaa');
   });
@@ -168,7 +168,7 @@ describe('ProfileDirectory', () => {
     directory.ensure([A]);
     flushBatch();
     const request = http.expectOne(batchUrl(A));
-    TestBed.inject(Session).clear();
+    TestBed.inject(Session).logout();
     TestBed.tick();
     request.flush([summary(A, 'alice')]);
     expect(directory.label(A)).toBe('aaaaaaaa');
