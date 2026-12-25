@@ -64,7 +64,7 @@ test('a player logs in, returns and logs out', async ({ page, context }) => {
       if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
     });
 
-    for (const round of [1, 2, 3]) {
+    for (let round = 1; round <= 12; round++) {
       trail.push(`round ${round}`);
       const before = await storedToken(page);
       await expireAccessToken(page);
