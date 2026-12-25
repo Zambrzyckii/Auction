@@ -19,7 +19,7 @@ flowchart TB
         end
 
         subgraph Data ["data network"]
-            Db[("PostgreSQL<br/>behind PgBouncer,<br/>holds the keycloak database too")]:::db
+            Db[("PostgreSQL<br/>api through PgBouncer,<br/>keycloak directly")]:::db
             Backup["pgbackup"]:::shared
             Restic["restic"]:::shared
         end
