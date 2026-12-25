@@ -10,16 +10,19 @@ public class IdentitySmokeTests(SmokeStageFixture stage)
     [Fact]
     public async Task Login_WhenPlayerIsRegistered_ShouldReturnJwtAndRefreshToken()
     {
-        var player = await stage.RegisterPlayerAsync();
+        var registered = await stage.RegisterPlayerAsync();
 
-        Assert.NotEqual(Guid.Empty, player.UserId);
+        var player = await stage.LoginAsync(registered.Email, registered.Username);
+
+        Assert.Equal(registered.UserId, player.UserId);
         Assert.False(string.IsNullOrEmpty(player.RefreshToken));
     }
 
     [Fact]
     public async Task Refresh_WithIssuedRefreshToken_ShouldRotateTheSession()
     {
-        var player = await stage.RegisterPlayerAsync();
+        var registered = await stage.RegisterPlayerAsync();
+        var player = await stage.LoginAsync(registered.Email, registered.Username);
 
         var response = await stage.CreateClient().PostAsJsonAsync("/api/users/refresh", new { player.RefreshToken });
 
@@ -32,9 +35,11 @@ public class IdentitySmokeTests(SmokeStageFixture stage)
     [Fact]
     public async Task RegisterBot_WithApiKey_ShouldCreateBotWithoutRefreshToken()
     {
-        var bot = await stage.RegisterBotAsync();
+        var registered = await stage.RegisterBotAsync();
 
-        Assert.NotEqual(Guid.Empty, bot.UserId);
+        var bot = await stage.LoginAsync(registered.Email, registered.Username);
+
+        Assert.Equal(registered.UserId, bot.UserId);
         Assert.Null(bot.RefreshToken);
     }
 
