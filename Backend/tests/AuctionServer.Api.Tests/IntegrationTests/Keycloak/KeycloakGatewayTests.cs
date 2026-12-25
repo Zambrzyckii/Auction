@@ -1,5 +1,5 @@
-using System.Net.Http.Json;
-using System.Text.Json;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 
 namespace AuctionServer.Api.Tests.IntegrationTests.Keycloak;
 
@@ -9,7 +9,7 @@ public sealed class KeycloakGatewayTests(KeycloakFixture fixture)
     private const string Password = "Password1!";
 
     [Fact]
-    public async Task PasswordGrant_WhenRequestsGoThroughTheGateway_ShouldIssueTokens()
+    public async Task PasswordGrant_WhenRequestsGoThroughTheGateway_ShouldIssueTokensOfThePublicIssuer()
     {
         var publicUserId = Guid.NewGuid();
         var email = $"player-{publicUserId:N}@players.test";
@@ -17,36 +17,18 @@ public sealed class KeycloakGatewayTests(KeycloakFixture fixture)
 
         var response = await fixture.RequestPlayerTokenAsync(email, Password, fixture.GatewayAddress);
 
-        Assert.True(response.TryGetProperty("access_token", out _));
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(response.GetProperty("access_token").GetString()!);
+        Assert.Equal(fixture.PublicIssuer, token.Issuer);
         Assert.True(response.TryGetProperty("refresh_token", out _));
     }
 
     [Fact]
-    public async Task DiscoveryDocument_WhenFetchedThroughTheGateway_ShouldKeepTheGatewayPort()
+    public async Task DiscoveryDocument_WhenRequestedThroughTheGateway_ShouldNotBeRouted()
     {
         using var client = new HttpClient { BaseAddress = fixture.GatewayAddress };
 
-        var document = await client.GetFromJsonAsync<JsonElement>(
-            $"realms/{KeycloakFixture.Realm}/.well-known/openid-configuration");
+        var response = await client.GetAsync($"realms/{KeycloakFixture.Realm}/.well-known/openid-configuration");
 
-        Assert.Equal(fixture.PublicIssuer, document.GetProperty("issuer").GetString());
-        Assert.StartsWith(fixture.GatewayAddress.ToString(), document.GetProperty("token_endpoint").GetString());
-    }
-
-    [Fact]
-    public async Task DiscoveryDocument_WhenTheEdgeForwardsHttps_ShouldUseTheHttpsAddress()
-    {
-        using var client = new HttpClient { BaseAddress = fixture.GatewayAddress };
-        var request = new HttpRequestMessage(
-            HttpMethod.Get, $"realms/{KeycloakFixture.Realm}/.well-known/openid-configuration");
-        request.Headers.Host = "game.example";
-        request.Headers.Add("X-Forwarded-Proto", "https");
-
-        var response = await client.SendAsync(request);
-
-        var document = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(
-            $"https://game.example/auth/realms/{KeycloakFixture.Realm}/protocol/openid-connect/token",
-            document.GetProperty("token_endpoint").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
