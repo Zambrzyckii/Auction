@@ -25,6 +25,15 @@ provision_bot() {
   account_body "$1" "$2" "$3" | post_json /api/users/bots -H "X-Api-Key: $(cat "$SECRETS/bots-api-key.secret")"
 }
 
+api_login() {
+  jq -n --arg email "$1" --arg password "$2" '{email: $email, password: $password}' \
+    | curl -sS -f -H 'Content-Type: application/json' -d @- "$GATEWAY/api/users/login"
+}
+
+session_request() {
+  jq -n --arg refreshToken "$2" '{refreshToken: $refreshToken}' | post_json "/api/users/$1"
+}
+
 password_grant() {
   local email="$1" password="$2"
   shift 2
