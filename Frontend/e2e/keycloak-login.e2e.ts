@@ -12,12 +12,13 @@ import {
   submitKeycloakForm,
   walletAnswer,
 } from './player';
-import { followTrail, printTrailOnFailure } from './trail';
+import { followTrail, printTrailOnFailure, reportStorage } from './trail';
 
 let trail: string[];
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page, context }) => {
   trail = [];
+  await reportStorage(context);
   followTrail(page, trail, 'tab 1');
 });
 
@@ -58,21 +59,27 @@ test('a player logs in, returns and logs out', async ({ page, context }) => {
     followTrail(second, trail, 'tab 2');
     await second.goto('/hub');
     await expectLoggedIn(second);
-    const before = await storedToken(page);
     const refused: number[] = [];
     context.on('response', (response) => {
       if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
     });
-    await expireAccessToken(page);
 
-    await Promise.all([page.reload(), second.reload()]);
+    for (const round of [1, 2, 3]) {
+      trail.push(`round ${round}`);
+      const before = await storedToken(page);
+      await expireAccessToken(page);
 
-    await expect.poll(() => storedToken(page)).not.toBe(before);
-    await page.reload();
-    await second.reload();
-    await expectLoggedIn(page);
-    await expectLoggedIn(second);
-    expect(refused).toEqual([]);
+      await Promise.all([page.reload(), second.reload()]);
+
+      await expect.poll(() => storedToken(page)).not.toBe(before);
+      expect(await storedToken(page)).not.toBeNull();
+      await page.reload();
+      await second.reload();
+      await expectLoggedIn(page);
+      await expectLoggedIn(second);
+      expect(refused).toEqual([]);
+      await page.waitForTimeout(1200);
+    }
     await second.close();
   });
 
