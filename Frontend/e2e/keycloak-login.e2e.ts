@@ -64,7 +64,7 @@ test('a player logs in, returns and logs out', async ({ page, context }) => {
       if (isRenewal(response) && response.status() !== 200) refused.push(response.status());
     });
 
-    for (let round = 1; round <= 12; round++) {
+    for (let round = 1; round <= 40; round++) {
       trail.push(`round ${round}`);
       const before = await storedToken(page);
       await expireAccessToken(page);
@@ -78,7 +78,7 @@ test('a player logs in, returns and logs out', async ({ page, context }) => {
       await expectLoggedIn(page);
       await expectLoggedIn(second);
       expect(refused).toEqual([]);
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(600);
     }
     await second.close();
   });
