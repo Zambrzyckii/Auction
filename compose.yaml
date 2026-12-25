@@ -155,7 +155,6 @@ services:
       - postgres_password
       - rabbitmq_password
       - redis_password
-      - jwt_key
       - bots_api_key
       - keycloak_api_client
       - keycloak_login_client
@@ -180,7 +179,6 @@ services:
       - postgres_password
       - rabbitmq_password
       - redis_password
-      - jwt_key
       - bots_api_key
       - keycloak_api_client
       - keycloak_login_client
@@ -470,8 +468,6 @@ secrets:
     file: ./Infrastructure/secrets/rabbitmq-password.secret
   redis_password:
     file: ./Infrastructure/secrets/redis-password.secret
-  jwt_key:
-    file: ./Infrastructure/secrets/jwt-key.secret
   bots_api_key:
     file: ./Infrastructure/secrets/bots-api-key.secret
   vault_root_token:

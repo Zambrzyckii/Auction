@@ -8,7 +8,7 @@ public sealed class VaultConfigurationProviderTests : IDisposable
 {
     private const string LoginResponse = """{"auth":{"client_token":"test-token"}}""";
     private const string SecretsResponse =
-        """{"data":{"data":{"Jwt:Key":"from-vault","ConnectionStrings:DefaultConnection":"Host=x"}}}""";
+        """{"data":{"data":{"Oidc:LoginClientSecret":"from-vault","ConnectionStrings:DefaultConnection":"Host=x"}}}""";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("vault-provider-tests-").FullName;
     private readonly FakeVaultHandler _handler = new();
@@ -40,8 +40,8 @@ public sealed class VaultConfigurationProviderTests : IDisposable
 
         provider.Load();
 
-        Assert.True(provider.TryGet("Jwt:Key", out var jwtKey));
-        Assert.Equal("from-vault", jwtKey);
+        Assert.True(provider.TryGet("Oidc:LoginClientSecret", out var loginClientSecret));
+        Assert.Equal("from-vault", loginClientSecret);
         Assert.True(provider.TryGet("connectionstrings:defaultconnection", out var connectionString));
         Assert.Equal("Host=x", connectionString);
     }

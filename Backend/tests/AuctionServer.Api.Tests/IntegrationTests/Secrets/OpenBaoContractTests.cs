@@ -32,8 +32,8 @@ public sealed class OpenBaoContractTests(OpenBaoFixture fixture) : IDisposable
 
         provider.Load();
 
-        Assert.True(provider.TryGet("Jwt:Key", out var jwtKey));
-        Assert.Equal("from-openbao", jwtKey);
+        Assert.True(provider.TryGet("Oidc:LoginClientSecret", out var loginClientSecret));
+        Assert.Equal("from-openbao", loginClientSecret);
         Assert.True(provider.TryGet("Bots:ApiKey", out var apiKey));
         Assert.Equal("bao-bot-key", apiKey);
     }

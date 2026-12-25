@@ -18,7 +18,6 @@ EOF
 
   bao kv put -mount=secret auction/api \
     "ConnectionStrings:DefaultConnection=Host=pgbouncer;Port=6432;Database=auctionserver;Username=auction;Password=$(cat /run/secrets/postgres_password);No Reset On Close=true" \
-    "Jwt:Key=$(cat /run/secrets/jwt_key)" \
     "Bots:ApiKey=$(cat /run/secrets/bots_api_key)" \
     "Oidc:AdminClientSecret=$(cat /run/secrets/keycloak_api_client)" \
     "Oidc:LoginClientSecret=$(cat /run/secrets/keycloak_login_client)" \

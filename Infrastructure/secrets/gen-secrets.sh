@@ -9,7 +9,6 @@ generate() {
 generate postgres-password.secret 16
 generate rabbitmq-password.secret 16
 generate redis-password.secret 16
-generate jwt-key.secret 24
 generate bots-api-key.secret 16
 generate vault-root-token.secret 16
 generate restic-password.secret 16

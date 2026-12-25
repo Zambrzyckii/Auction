@@ -34,7 +34,7 @@ public sealed class OpenBaoFixture : IAsyncLifetime
             """echo 'path "secret/data/auction/*" { capabilities = ["read"] }' | bao policy write auction-api -""",
             raw: true);
         await BaoAsync("write auth/approle/role/auction-api token_policies=auction-api");
-        await BaoAsync("""kv put -mount=secret auction/api 'Jwt:Key=from-openbao' 'Bots:ApiKey=bao-bot-key'""");
+        await BaoAsync("""kv put -mount=secret auction/api 'Oidc:LoginClientSecret=from-openbao' 'Bots:ApiKey=bao-bot-key'""");
         await BaoAsync("""kv put -mount=secret outside/forbidden 'Hidden=yes'""");
 
         RoleId = await BaoAsync("read -field=role_id auth/approle/role/auction-api/role-id");
