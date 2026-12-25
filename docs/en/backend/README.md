@@ -131,7 +131,7 @@ The diagram shows the path of a request through the six middlewares in `Program.
 1. `UseForwardedHeaders` reads `X-Forwarded-For` and `X-Forwarded-Proto` from the networks listed in `Gateway:TrustedNetworks`. It is configured only when `Gateway:Enabled` is true, which Compose sets.
 2. `UseExceptionHandler` wraps everything that follows. [`GlobalExceptionHandler`](../../../Backend/src/AuctionServer.Api/Infrastructure/GlobalExceptionHandler.cs) turns exceptions into the JSON error contract below.
 3. `UseCors` applies the default policy, which allows the origins from `Cors:AllowedOrigins` with any header and method.
-4. `UseAuthentication` runs the default scheme, one JWT bearer scheme that validates a token against Keycloak's signing keys from `Oidc:MetadataAddress`. It expects the issuer `Oidc:Authority` and the audience `Oidc:Audience` and rejects a token without the `nameid` claim. Until 2026-12-25 a policy scheme chose between this scheme and one for the tokens Identity signed with `Jwt:Key`. That second scheme and its key are gone. When a request carries `X-Api-Key`, the `ApiKey` scheme runs as well, which compares the header with `Bots:ApiKey` in constant time and yields a principal named `bot-provisioner`.
+4. `UseAuthentication` runs the default scheme, one JWT bearer scheme that validates a token against Keycloak's signing keys from `Oidc:MetadataAddress`. It expects the issuer `Oidc:Authority` and the audience `Oidc:Audience` and rejects a token without the `nameid` claim. Until 2026-12-25 a policy scheme chose between this scheme and one for the tokens Identity signed with `Jwt:Key`. That second scheme and its key are gone. The `ApiKey` scheme does not run at this step. `UseAuthorization` runs it for the one endpoint whose policy names it, `POST /api/users/bots`, where it compares the `X-Api-Key` header with `Bots:ApiKey` in constant time and yields a principal named `bot-provisioner`.
 5. `UseAuthorization` applies `RequireAuthorization()` (any authenticated user), the `Bot` policy (`RequireRole("Bot")`) or the `BotProvisioning` policy (the `ApiKey` scheme plus an authenticated user) declared on each endpoint. Anonymous endpoints have no requirement.
 6. `UseRateLimiter` is added only when `RateLimiting:Enabled` is true, which Compose sets and the default `appsettings.json` does not. One global limiter gives every signed-in user a token bucket per request class, `writes`, `hot-writes` or `uploads`, classified by [`RateLimitingExtensions.Classify`](../../../Backend/src/AuctionServer.Api/Infrastructure/RateLimiting/RateLimitingExtensions.cs). Only POST, PUT and DELETE are classified, so reads and anonymous calls always pass, and a rejection is 429 (see the error contract). The routes behind each class and the Compose values are described in [infrastructure.md](../infrastructure.md#per-user-rate-limits).
 7. The matched endpoint is one of three kinds. The health routes `/health`, `/health/live` and `/health/ready` are anonymous and answer from the health checks. `GET /api/push` is the Server-Sent Events stream and requires a JWT. Every other route is mapped by a module's `Map<Name>Endpoints` method under its prefix (`/api/users`, `/api/wallets`, `/api/auctions`, `/api/inventory`, `/api/warehouses`, `/api/bank`, `/api/pawnshop`, `/api/casino`, `/api/profiles`), reads the caller's `PublicUserId` from `ClaimTypes.NameIdentifier`, builds a command or query and calls `ISender.Send`.
@@ -167,14 +167,14 @@ The host-level tests of Identity and Wallets (`WalletApiSmokeTests`, `HostSmokeT
 | `AuctionServer.Modules.Auctions.Tests` | 142 | 102 | 40 |
 | `AuctionServer.Modules.Banking.Tests` | 98 | 80 | 18 |
 | `AuctionServer.Modules.Casino.Tests` | 237 | 204 | 33 |
-| `AuctionServer.Modules.Identity.Tests` | 175 | 132 | 43 |
+| `AuctionServer.Modules.Identity.Tests` | 146 | 122 | 24 |
 | `AuctionServer.Modules.Inventory.Tests` | 127 | 80 | 47 |
 | `AuctionServer.Modules.Pawnshop.Tests` | 141 | 114 | 27 |
 | `AuctionServer.Modules.Profiles.Tests` | 180 | 96 | 84 |
 | `AuctionServer.Modules.Wallets.Tests` | 203 | 115 | 88 |
 | `AuctionServer.Modules.Warehouses.Tests` | 126 | 96 | 30 |
 | `AuctionServer.Shared.Infrastructure.Tests` | 39 | 10 | 29 |
-| `AuctionServer.Api.Tests` | 227 | 140 | 87 |
+| `AuctionServer.Api.Tests` | 232 | 141 | 91 |
 
 ```bash
 dotnet test AuctionServer.slnx                                                                       # everything, needs Docker
@@ -190,7 +190,7 @@ The CI workflow ([`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)
 2. [Auctions](auctions.md) - auctions, bidding, item-lock saga, closer, Dapper read path.
 3. [Inventory](inventory.md) - items, rarity, crafting, shop, locks and transfers.
 4. [Wallets](wallets.md) - available and locked funds, settlement.
-5. [Identity](identity.md) - registration, login, JWT, bot provisioning.
+5. [Identity](identity.md) - registration, login through Keycloak, bot provisioning.
 6. [Warehouses](warehouses.md) - warehouse wars: pool, lobby, entry stakes, fast bidding, hidden manifest.
 7. [Banking](banking.md) - bank loans: turnover-gated offers, maturity collection, penalties and retries.
 8. [Pawnshop](pawnshop.md) - premises, bot ladder, timed stock, withdrawal or automatic sale.

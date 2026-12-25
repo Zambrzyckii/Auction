@@ -4,7 +4,7 @@ flowchart TB
     B{"Authorization: Bearer header?"}
     Jwt["JwtBearer handler<br/>signing keys of the Keycloak realm, issuer Oidc:Authority,<br/>audience Oidc:Audience"]:::host
     Claims["ClaimsPrincipal<br/>Name = Email, NameIdentifier = PublicUserId, Role"]:::identity
-    K{"X-Api-Key header?"}
+    K{"X-Api-Key header?<br/>read only for policy BotProvisioning"}
     Key["ApiKeyAuthenticationHandler<br/>FixedTimeEquals against Bots:ApiKey"]:::host
     Prov["principal Name = bot-provisioner<br/>authentication type ApiKey"]:::identity
     PAuth["RequireAuthorization()<br/>all routes of Warehouses, Banking, Pawnshop, Casino, Inventory (group),<br/>Profiles except the avatar download, GET /api/push,<br/>Wallets except POST /api/wallets/funds,<br/>POST /api/auctions, POST /api/auctions/{id}/bid, GET /api/auctions/mine"]:::shared

@@ -131,7 +131,7 @@ Diagram pokazuje drogę żądania przez sześć middleware'ów w kolejności z `
 1. `UseForwardedHeaders` czyta `X-Forwarded-For` i `X-Forwarded-Proto` z sieci wymienionych w `Gateway:TrustedNetworks`. Jest konfigurowany tylko wtedy, gdy `Gateway:Enabled` ma wartość true, co ustawia Compose.
 2. `UseExceptionHandler` otacza wszystko, co następuje dalej. [`GlobalExceptionHandler`](../../../Backend/src/AuctionServer.Api/Infrastructure/GlobalExceptionHandler.cs) zamienia wyjątki na opisany niżej kontrakt błędów w JSON.
 3. `UseCors` stosuje politykę domyślną, która dopuszcza źródła z `Cors:AllowedOrigins` z dowolnym nagłówkiem i metodą.
-4. `UseAuthentication` uruchamia schemat domyślny, czyli jeden schemat JWT bearer, który waliduje token kluczami podpisu Keycloaka z `Oidc:MetadataAddress`. Oczekuje wystawcy `Oidc:Authority` i odbiorcy `Oidc:Audience` oraz odrzuca token bez claimu `nameid`. Do 2026-12-25 schemat polityki wybierał między tym schematem a schematem dla tokenów, które Identity podpisywało kluczem `Jwt:Key`. Ten drugi schemat i jego klucz zniknęły. Gdy żądanie niesie `X-Api-Key`, działa też schemat `ApiKey`, który porównuje nagłówek z `Bots:ApiKey` w stałym czasie i daje principal o nazwie `bot-provisioner`.
+4. `UseAuthentication` uruchamia schemat domyślny, czyli jeden schemat JWT bearer, który waliduje token kluczami podpisu Keycloaka z `Oidc:MetadataAddress`. Oczekuje wystawcy `Oidc:Authority` i odbiorcy `Oidc:Audience` oraz odrzuca token bez claimu `nameid`. Do 2026-12-25 schemat polityki wybierał między tym schematem a schematem dla tokenów, które Identity podpisywało kluczem `Jwt:Key`. Ten drugi schemat i jego klucz zniknęły. Schemat `ApiKey` nie działa na tym etapie. Uruchamia go `UseAuthorization` dla jedynego endpointu, którego polityka go wskazuje, `POST /api/users/bots`, gdzie porównuje nagłówek `X-Api-Key` z `Bots:ApiKey` w stałym czasie i daje principal o nazwie `bot-provisioner`.
 5. `UseAuthorization` stosuje `RequireAuthorization()` (dowolny uwierzytelniony użytkownik), politykę `Bot` (`RequireRole("Bot")`) albo politykę `BotProvisioning` (schemat `ApiKey` plus uwierzytelniony użytkownik), zadeklarowane na każdym endpoincie. Endpointy anonimowe nie mają wymagań.
 6. `UseRateLimiter` jest dodawany tylko wtedy, gdy `RateLimiting:Enabled` ma wartość true, co ustawia Compose, a domyślny `appsettings.json` nie. Jeden globalny limiter daje każdemu zalogowanemu użytkownikowi token bucket na klasę żądań, `writes`, `hot-writes` lub `uploads`, klasyfikowaną przez [`RateLimitingExtensions.Classify`](../../../Backend/src/AuctionServer.Api/Infrastructure/RateLimiting/RateLimitingExtensions.cs). Klasyfikowane są tylko POST, PUT i DELETE, więc odczyty i wywołania anonimowe zawsze przechodzą, a odrzucenie to 429 (zobacz kontrakt błędów). Trasy każdej klasy i wartości z Compose opisuje [infrastructure.md](../infrastructure.md#limity-per-użytkownik).
 7. Dopasowany endpoint jest jednego z trzech rodzajów. Trasy zdrowia `/health`, `/health/live` i `/health/ready` są anonimowe i odpowiadają z health checków. `GET /api/push` to strumień Server-Sent Events i wymaga JWT. Każda inna trasa jest mapowana metodą `Map<Name>Endpoints` modułu pod jego prefiksem (`/api/users`, `/api/wallets`, `/api/auctions`, `/api/inventory`, `/api/warehouses`, `/api/bank`, `/api/pawnshop`, `/api/casino`, `/api/profiles`), odczytuje `PublicUserId` wołającego z `ClaimTypes.NameIdentifier`, buduje komendę lub zapytanie i woła `ISender.Send`.
@@ -167,14 +167,14 @@ Testy na poziomie hosta w Identity i Wallets (`WalletApiSmokeTests`, `HostSmokeT
 | `AuctionServer.Modules.Auctions.Tests` | 142 | 102 | 40 |
 | `AuctionServer.Modules.Banking.Tests` | 98 | 80 | 18 |
 | `AuctionServer.Modules.Casino.Tests` | 237 | 204 | 33 |
-| `AuctionServer.Modules.Identity.Tests` | 175 | 132 | 43 |
+| `AuctionServer.Modules.Identity.Tests` | 146 | 122 | 24 |
 | `AuctionServer.Modules.Inventory.Tests` | 127 | 80 | 47 |
 | `AuctionServer.Modules.Pawnshop.Tests` | 141 | 114 | 27 |
 | `AuctionServer.Modules.Profiles.Tests` | 180 | 96 | 84 |
 | `AuctionServer.Modules.Wallets.Tests` | 203 | 115 | 88 |
 | `AuctionServer.Modules.Warehouses.Tests` | 126 | 96 | 30 |
 | `AuctionServer.Shared.Infrastructure.Tests` | 39 | 10 | 29 |
-| `AuctionServer.Api.Tests` | 227 | 140 | 87 |
+| `AuctionServer.Api.Tests` | 232 | 141 | 91 |
 
 ```bash
 dotnet test AuctionServer.slnx                                                                       # wszystko, wymaga Dockera
@@ -190,7 +190,7 @@ Workflow CI ([`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)) ur
 2. [Auctions](auctions.md) - aukcje, licytacja, saga blokady przedmiotu, closer, ścieżka odczytu Dapperem.
 3. [Inventory](inventory.md) - przedmioty, rzadkość, crafting, sklep, blokady i transfery.
 4. [Wallets](wallets.md) - środki dostępne i zablokowane, rozliczenie.
-5. [Identity](identity.md) - rejestracja, logowanie, JWT, provisioning botów.
+5. [Identity](identity.md) - rejestracja, logowanie przez Keycloaka, provisioning botów.
 6. [Warehouses](warehouses.md) - wojny magazynowe: pula, lobby, wpisowe, szybka licytacja, ukryty manifest.
 7. [Banking](banking.md) - pożyczki bankowe: oferty bramkowane obrotem, pobranie w terminie zapadalności, kary i ponowienia.
 8. [Pawnshop](pawnshop.md) - lokal, drabinka botów, towar czasowy, wycofanie albo automatyczna sprzedaż.
