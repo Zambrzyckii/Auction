@@ -67,6 +67,14 @@ docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycl
 - `--no-config` loguje na to jedno wywołanie i nie zapisuje pliku sesji.
 - `--server` to własny adres Keycloaka wewnątrz kontenera, a `--realm master` to realm, do którego loguje się administrator. Realm, na którym wywołanie pracuje, siedzi w ścieżce, `realms/auctionserver`.
 
+Na hoście produkcyjnym stack działa jako projekt Compose `auctions`, uruchomiony z nakładką produkcyjną i `IMAGE_TAG` ([deployment.md](deployment.md#komenda-wdrożenia)). Komendy na tej stronie są napisane dla stacku uruchomionego zwykłym `docker compose up -d`. Wywołanie `kcadm.sh` trafia do kontenera produkcyjnego bez nazwy projektu, nakładki i tagu przez `docker exec -i`, a kontener znajdują etykiety Compose.
+
+```
+docker ps -q --filter label=com.docker.compose.project=auctions --filter label=com.docker.compose.service=keycloak
+```
+
+W miejsce `docker compose exec -T keycloak` wstaw `docker exec -i <id kontenera>`, a resztę wywołania zostaw bez zmian.
+
 Żeby utworzyć użytkownika, wyślij JSON na standardowe wejście przez `-f -`.
 
 ```
@@ -103,9 +111,9 @@ docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycl
 docker compose exec -T keycloak sh -c 'KC_CLI_PASSWORD="$(cat /run/secrets/keycloak_admin_password)" /opt/keycloak/bin/kcadm.sh delete realms/auctionserver/clients/<id> --no-config --server http://localhost:8080/auth --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
 ```
 
-CI przy każdym pushu usuwa `game-login` i tworzy go w ten sposób ponownie, w sprawdzeniu `login-client.sh`. Żaden z tych kroków nie był jeszcze uruchomiony na hoście produkcyjnym.
+CI przy każdym pushu usuwa `game-login` i tworzy go w ten sposób ponownie, w sprawdzeniu `login-client.sh`. Na hoście produkcyjnym plik sekretu i klient powstały 2026-12-25, przez `docker exec` opisany wyżej. Usunięcie `game-spa` nie było tam jeszcze uruchomione.
 
-CI wykonuje wywołanie `get` i tworzenie użytkownika przy każdym pushu, w jobie `compose-keycloak`. Żadne z nich nie było jeszcze uruchomione na hoście produkcyjnym, gdzie adres publiczny nie jest `localhost`. Gdy hasło administratora przepadnie, `kc.sh bootstrap-admin user` tworzy nowego tymczasowego administratora, co również nie było ćwiczone.
+CI wykonuje wywołanie `get` i tworzenie użytkownika przy każdym pushu, w jobie `compose-keycloak`. Na hoście produkcyjnym, gdzie adres publiczny nie jest `localhost`, `kcadm.sh` zadziałał po raz pierwszy 2026-12-25, dla `get` i `create` klienta. Tworzenie użytkownika nie było tam uruchomione. Gdy hasło administratora przepadnie, `kc.sh bootstrap-admin user` tworzy nowego tymczasowego administratora, co również nie było ćwiczone.
 
 ## Import użytkowników przy starcie
 
