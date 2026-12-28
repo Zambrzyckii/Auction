@@ -6,7 +6,7 @@ This document states what AuctionServer is meant to become, defines the vocabula
 
 ## 1. What is AuctionServer
 
-AuctionServer is a gamified auction house: registered users receive a wallet with virtual money, collect items of four rarity tiers, craft and sell them, and trade them through timed auctions with anti-sniping, automatic closing and exactly-once settlement. It is a portfolio and learning project: the goal is not the number of features but a backend whose module boundaries, event-driven integration and correctness guarantees (idempotency, optimistic concurrency, atomic writes) hold up under inspection.
+AuctionServer is a gamified auction house: registered users receive a wallet with virtual money, collect items of four rarity tiers, craft and sell them, and trade them through timed auctions with anti-sniping, automatic closing and exactly-once settlement. The priority is not the number of features but a backend with strict module boundaries, event-driven integration and firm correctness guarantees (idempotency, optimistic concurrency, atomic writes).
 
 ## 2. Glossary
 

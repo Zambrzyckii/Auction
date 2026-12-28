@@ -6,7 +6,7 @@ Ten dokument mówi, czym AuctionServer ma się stać, definiuje słownictwo uży
 
 ## 1. Czym jest AuctionServer
 
-AuctionServer to zgamifikowany dom aukcyjny: zarejestrowani użytkownicy dostają portfel z wirtualnymi pieniędzmi, zbierają przedmioty czterech poziomów rzadkości, craftują je i sprzedają oraz handlują nimi przez aukcje czasowe z ochroną anty-snajperską, automatycznym zamykaniem i rozliczeniem dokładnie raz. To projekt portfolio i nauki: celem nie jest liczba funkcji, lecz backend, którego granice modułów, integracja oparta na zdarzeniach i gwarancje poprawności (idempotencja, optymistyczna współbieżność, atomowe zapisy) wytrzymują dokładne oględziny.
+AuctionServer to zgamifikowany dom aukcyjny: zarejestrowani użytkownicy dostają portfel z wirtualnymi pieniędzmi, zbierają przedmioty czterech poziomów rzadkości, craftują je i sprzedają oraz handlują nimi przez aukcje czasowe z ochroną anty-snajperską, automatycznym zamykaniem i rozliczeniem dokładnie raz. Priorytetem nie jest liczba funkcji, lecz backend ze ścisłymi granicami modułów, integracją opartą na zdarzeniach i mocnymi gwarancjami poprawności (idempotencja, optymistyczna współbieżność, atomowe zapisy).
 
 ## 2. Słowniczek
 

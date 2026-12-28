@@ -110,7 +110,7 @@ Trzy zdarzenia wokół pożyczki mają też trasę push w `PushRoutes` hosta, a 
 
 Zaakceptowane ryzyka, zapisane przez właściciela 2026-10-15:
 
-- Pranie pożyczek przez konta jednorazowe pozostaje możliwe: rejestracja jest darmowa, więc gracz może pożyczyć, przelać kapitał na drugie konto i porzucić dług, a samą bramkę obrotu da się wyhodować wash-tradingiem aukcjami między własnymi kontami (przelewy są wyłączone z obrotu, rozliczenia aukcji nie). Zaakceptowane, dopóki w gospodarce grają boty na skalę portfolio; odłożone mitygacje to wymóg wieku konta, blokada przelewów przy otwartej pożyczce i obrót ważony kontrahentami.
+- Pranie pożyczek przez konta jednorazowe pozostaje możliwe: rejestracja jest darmowa, więc gracz może pożyczyć, przelać kapitał na drugie konto i porzucić dług, a samą bramkę obrotu da się wyhodować wash-tradingiem aukcjami między własnymi kontami (przelewy są wyłączone z obrotu, rozliczenia aukcji nie). Zaakceptowane, dopóki w gospodarce grają boty przy obecnej skali; odłożone mitygacje to wymóg wieku konta, blokada przelewów przy otwartej pożyczce i obrót ważony kontrahentami.
 - Bank ignoruje `IsSuspendedWallet` przy wypłacie i pobraniu, spójnie z każdą inną ścieżką uznań w Wallets.
 - Ręcznie wskrzeszony martwy wiersz outboxa może powtórzyć wiadomość pobrania po tym, jak keeper już to pobranie wycofał; matematyka timeoutów pokrywa tylko wiadomości, które umierają same. Wskrzeszanie martwych wiadomości to działanie operatora, nie ścieżka gry.
 

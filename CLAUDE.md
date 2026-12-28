@@ -40,7 +40,7 @@ cd Backend && dotnet build AuctionServer.slnx
   system is built, `docs/en/VISION.md` for the target architecture and the roadmap. The original design note
   (`AGENTS.md`) was deleted on 2026-08-15; these pages replaced it. Read `Backend/CLAUDE.md`'s
   "Aspirational vs. implemented" section before building on any roadmap claim.
-- **`README.md`** — recruitment-facing project overview (stack, architecture, done-vs-planned, how to run).
+- **`README.md`** — player-facing project overview (game pitch, live link, documentation index, screenshots).
   Written for human readers; when it and the code drift apart, update it rather than trust it.
 
 Where a document and the code disagree, the code wins — and the disagreement is worth reporting.

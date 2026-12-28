@@ -110,7 +110,7 @@ Three of the events around a loan also have a push route in the host's `PushRout
 
 Accepted risks, recorded by the owner on 2026-10-15:
 
-- Loan laundering through throwaway accounts stays possible: registration is free, so a player can borrow, transfer the principal to a second account and abandon the debt, and the turnover gate itself can be farmed by wash-trading auctions between own accounts (transfers are excluded from turnover, auction settlements are not). Accepted while the economy is played by bots at portfolio scale; the deferred mitigations are an account-age requirement, a transfer block while a loan is open and counterparty-weighted turnover.
+- Loan laundering through throwaway accounts stays possible: registration is free, so a player can borrow, transfer the principal to a second account and abandon the debt, and the turnover gate itself can be farmed by wash-trading auctions between own accounts (transfers are excluded from turnover, auction settlements are not). Accepted while the economy is played by bots at the current scale; the deferred mitigations are an account-age requirement, a transfer block while a loan is open and counterparty-weighted turnover.
 - The bank ignores `IsSuspendedWallet` on disbursement and collection, consistent with every other credit path in Wallets.
 - A dead outbox row revived by hand can replay a collection message after the keeper has already aborted that collection; the timeout math only covers messages that die on their own. Reviving dead letters is an operator action, not a game path.
 
